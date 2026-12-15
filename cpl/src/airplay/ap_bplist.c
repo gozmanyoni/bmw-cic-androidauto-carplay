@@ -498,6 +498,7 @@ struct dec {
     size_t table;       /* offset table position */
     size_t num_objects;
     int offset_size, ref_size;
+    size_t *budget;     /* objects left to decode: shared references must not blow up exponentially */
 };
 
 static bool dec_be(const struct dec *d, size_t pos, size_t size, uint64_t *out)
@@ -593,10 +594,11 @@ static char *key_text(const struct ap_pl *key)
 static struct ap_pl *dec_object(const struct dec *d, uint64_t index, int depth)
 {
     uint64_t off;
-    if (depth > MAX_DEPTH || index >= d->num_objects ||
+    if (depth > MAX_DEPTH || index >= d->num_objects || *d->budget == 0 ||
         !dec_be(d, d->table + (size_t)index * (size_t)d->offset_size, (size_t)d->offset_size, &off) ||
         off >= d->len)
         return NULL;
+    --*d->budget;
     size_t pos = (size_t)off;
     int type = d->buf[pos] >> 4, low = d->buf[pos] & 0x0F;
     size_t count;
@@ -704,6 +706,8 @@ struct ap_pl *ap_bplist_decode(const uint8_t *buf, size_t len)
         return NULL;
     d.table = (size_t)table;
     d.num_objects = (size_t)num;
+    size_t budget = 8 * d.num_objects + 4096;
+    d.budget = &budget;
     return dec_object(&d, top, 0);
 }
 

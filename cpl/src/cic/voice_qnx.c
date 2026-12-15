@@ -1018,14 +1018,15 @@ void voice_stream_close(struct voice_stream *s)
     unsigned queued;
     if (!s)
         return;
+    /* Log before marking it closed: once closed, the play thread may free s at any time. */
     pthread_mutex_lock(&g_v.lock);
-    s->closed = 1;
     queued = s->count;
-    pthread_mutex_unlock(&g_v.lock);
     LOGI(TAG, "%s closed: %lu packets, %lu silent ones dropped, %u ms still queued (plays out)", s->label, s->packets,
          s->silent, queued * 1000u / VQ_RATE);
     if (s->lost || s->bad)
         LOGI(TAG, "%s: %lu packets lost (%lu filled in), %lu not decoded", s->label, s->lost, s->concealed, s->bad);
+    s->closed = 1;
+    pthread_mutex_unlock(&g_v.lock);
 }
 
 void voice_connection(int on)

@@ -18,8 +18,12 @@ submodules), the c64avc decoder from `com/c64avc/` and the RTL8821CU firmware fr
   Only the GNU tools are run (no qcc, no licence check).
 - **TI C6000 code generation tools 7.4.24** (the last release for the plain C64x): `TI_CGT` points at it.
 - Python 3.9+, and Pillow for `cpl/tools/make_oem_icon.py`.
-- An **MFi identity** (`certificate.p7b`, `identity.pk8`) in a directory of your own, outside the repo: `MFI_DIR`.
-  Without it the stick is built without `MFI/`.
+- An **MFi identity** (`certificate.p7b`, `identity.pk8`: an Apple MFi accessory certificate and its private key,
+  PKCS#8 DER) in a directory of your own, outside the repo: `MFI_DIR`. Without it the stick is built without `MFI/`
+  and CarPlay will not connect. **It is not provided by this project**; only use credentials you are entitled to,
+  and never commit or publish them.
+- The **CIC coding** in the [top-level README](../README.md#required-cic-coding) (`REMOTE_HMI`, `SVS`).
+- Optional, for wireless: an RTL8821CU Wi-Fi + Bluetooth USB dongle (see [Wireless](#wireless)).
 
 ## Building the stick
 
@@ -32,10 +36,65 @@ MFI_DIR=/path/to/mfi ICONS_DIR=/path/to/icons \
     python3 cpl/tools/build.py --out /path/to/out
 ```
 
+`make_oem_icon.py` downloads an SF Symbols glyph by default; Apple licenses those for Apple-platform apps only, so
+for anything you share pass your own picture with `--input my_icon.png`. `DSP_BUILD` is where the c64avc blobs were
+built (`com/c64avc/scripts/dsp_build.sh`, see [com/c64avc/README.md](../com/c64avc/README.md); default `build/dsp`).
+
 The stick is `out/usb/` (copy its contents to the root of a FAT32 stick); `out/cic_cpl-<version>.zip` is the same
 without the MFi identity, `out/cic_cpl-recovery.zip` is a stick that uninstalls CarPlay, and `out/cic_cpl-fs0.zip`
 is a read-only stick that dumps `/dev/fs0` (also buildable standalone with `cpl/tools/build_fs0_stick.py`). `--no-blob`
 builds without the DSP decoder blobs (the TI tools are then not needed).
+
+## Installing
+
+1. Copy **the contents** of `out/usb/` to the root of an empty FAT32 USB stick (`copie_scr.sh`, `VERSION`, `CPL/`,
+   `CPLSET/`, `ICONS/` and, from `MFI_DIR`, `MFI/`).
+2. With the car on and the CIC fully started, plug the stick in. The CIC runs `copie_scr.sh`: it installs only what
+   changed and **reboots the CIC once** if anything did. It never modifies the stock DSP image or HmiMain (a patched
+   copy of the DSP image is kept on the HDD).
+3. Read `CPLINSTALL.TXT` on the stick: `INSTALLED ...` lines, and no `WARNING no MFI/` or `CPL_INSTALL_STOPPED`.
+4. Remove the stick: the car's USB port is needed for the iPhone (wired) or the dongle (wireless).
+
+Installed: `Plugins/CPL/CPPlugin.{so,xml,manifest}` on the flash, everything else in `/mnt/hbdebug/cpl/` (pairing
+state in `/mnt/hbdebug/cpl/state`, kept across installs). Android Auto (`../aa/`) is installed by its own stick and
+both can be installed side by side.
+
+## Using it
+
+**Multimedia → Apple CarPlay** shows **Connect**, **Disconnect**, **Auto-open** and **Logging**, and a status line.
+
+1. Press **Connect**, then plug in the iPhone (wired), or with the dongle plugged in, pair the iPhone with the car
+   name from `CPLSET/name.txt` (default "BMW") over Bluetooth (wireless).
+2. Accept the iPhone's prompts (Trust / Use CarPlay). The first pairing takes longer; it is then kept.
+3. The iDrive controller, the steering-wheel keys and the voice button (Siri) go to CarPlay; **MENU** returns to the
+   car's UI and the Apple CarPlay entry brings CarPlay back. Music, calls and Siri use the car's audio.
+   (TODO: steps 1 and 3 are read from the code, not yet confirmed in a car; corrections welcome.)
+4. **Auto-open** starts CarPlay by itself when an iPhone is connected (off by default: `CPLSET/autostart.off`).
+
+## Stick settings (`CPLSET/`)
+
+| File | Meaning |
+|---|---|
+| `name.txt` | car name shown on the iPhone (default `BMW`) |
+| `drive.txt` | `0` left-hand drive, `1` right-hand drive |
+| `maxfps.txt` | highest frame rate asked of the iPhone (default 25) |
+| `autostart.off` | present: Auto-open off |
+| `logs.on` | present: logging on |
+| `nosvs.on` | see [Troubleshooting](#troubleshooting) |
+
+A setting removed from the stick is removed from the car at the next install (except `name.txt`, `drive.txt` and
+`logs.on`, which are only ever set). `switches.list` names further switch files the stick manages.
+
+## Logs
+
+With logging on (the **Logging** button or `CPLSET/logs.on`), CarPlay writes to `/mnt/hbdebug/cpl/logs/`. The next
+time a CarPlay stick is installed, the logs (with `sloginfo` and any crash dumps) are moved to `CPLOGS/<n>/` on the
+stick. Attach them, with `CPLINSTALL.TXT`, to bug reports.
+
+## Uninstalling
+
+Copy the contents of `out/cic_cpl-recovery.zip` to a FAT32 stick and plug it in: it removes only CarPlay's
+directories (the plugin on the flash and `/mnt/hbdebug/cpl`) and reboots.
 
 ## Supported HmiMain builds
 
@@ -89,6 +148,14 @@ T2UB Nano. Other RTL8821CU Wi-Fi + Bluetooth dongles should work but are unteste
 
 GPL-3.0 (`LICENSE`), except `src/dsp/` (cicaalive and dspload, AAPlugin's code with our changes: PolyForm
 Noncommercial 1.0.0, `src/dsp/LICENSE.md`). The third-party components are in `../NOTICE`.
+
+## Credits
+
+**Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)**, through
+[xcertplay](https://github.com/shilapi/xcertplay) (GPL-3.0, by shilapi) and
+[DiPlay](https://github.com/shihabal3amri/DiPlay) (GPL-3.0, by shihabal3amri), whose receiver this is a C port of.
+Android Auto side and the CIC groundwork: [josemalm32/bmw-cic-androidauto](https://github.com/josemalm32/bmw-cic-androidauto)
+(PolyForm Noncommercial). Details and the open licensing items: [../NOTICE](../NOTICE), sections 9 and 10.
 
 ## References
 

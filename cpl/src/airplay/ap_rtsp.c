@@ -74,6 +74,8 @@ size_t ap_rtsp_parse(const uint8_t *buf, size_t len, struct ap_rtsp_msg *msg)
     long body_len = cl ? strtol(cl, NULL, 10) : 0;
     if (body_len < 0)
         body_len = 0;
+    if ((unsigned long)body_len > AP_RTSP_MAX_MESSAGE)
+        return 0;   /* never complete: the caller's AP_RTSP_MAX_MESSAGE cap closes the connection */
     if (header_len + (size_t)body_len > len)
         return 0;
     msg->body = buf + header_len;

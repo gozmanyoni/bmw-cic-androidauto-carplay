@@ -212,3 +212,62 @@ Not included and not covered
 BMW CIC firmware (HmiMain, stock DSP image, system libraries) and any Apple
 MFi certificate or private key (MFI/certificate.p7b, MFI/identity.pk8) are not
 included in this distribution and are not covered by these licenses.
+
+
+9. CarPlay protocol implementation: DiPlay and xcertplay
+--------------------------------------------------------
+Much of cpl/src is a C port of DiPlay's Kotlin receiver: the AirPlay pairing,
+crypto, timing channel, audio streams and receiver identity
+(cpl/src/airplay/ap_pairing.c, ap_crypto.c, ap_ntp.c, ap_audio.c,
+ap_identity.c), the local MFi authentication (cpl/src/mfi/mfi_local.c) and the
+iAP2 link, control client and wire format (cpl/src/iap2/iap2_link.c,
+iap2_client.c, iap2_wire.h, iap2_filetransfer.h). The default External
+Accessory protocol name "com.shilapi.xcertplay" and the HID device names come
+from xcertplay.
+
+  DiPlay - https://github.com/shihabal3amri/DiPlay
+    Copyright (C) shihabal3amri and the DiPlay contributors
+    GNU General Public License version 3
+  xcertplay - https://github.com/shilapi/xcertplay
+    Copyright (C) shilapi and the xcertplay contributors
+    GNU General Public License version 3
+    (DiPlay is a modified version of xcertplay.)
+
+LIVI. The CarPlay receiver lineage goes back to LIVI: xcertplay credits LIVI,
+and DiPlay (and so this port) is treated here as a work based on LIVI. LIVI's
+GPL section 7(b) term asks every work containing LIVI or a part of it, in any
+language, to keep the following line in its legal notices and documentation;
+it is kept here, in cpl/README.md and in the release zip:
+
+  Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
+
+  LIVI - Copyright (C) 2025-2026 Lasse Heitgres
+    GNU General Public License version 3 or later; with the additional
+    section 7(b) attribution term above.
+
+Protocol research also credited by xcertplay: Showcase
+(https://github.com/amineross/showcase).
+
+
+10. Open licensing items (read before redistributing binaries)
+--------------------------------------------------------------
+* PolyForm code inside the GPL CarPlay binaries. cpl/src/plugin/cpl_hmi.cpp
+  (built into libcicplay.so and included by CPPlugin.cpp) uses
+  cpl/src/plugin/cpl_state.h, iba_firmware.h, iba_marshal.h, iba_profiles.h
+  and auto_player.h, which are derived from AAPlugin (Copyright (c) 2026
+  josemalm32, PolyForm Noncommercial 1.0.0). The GPL does not allow the
+  noncommercial restriction, and only josemalm32 can relicense that code.
+  Until josemalm32 makes those parts available under GPL-3.0 as well (for
+  example "PolyForm-Noncommercial-1.0.0 OR GPL-3.0-only"), or they are
+  rewritten, CPPlugin.so and libcicplay.so should only be built and used
+  privately, for noncommercial purposes, and not distributed as GPL software.
+* aa/certs/AAHU.CRT and AAHU.KEY are a third-party Android Auto head-unit
+  certificate and private key committed upstream; aa/NOTICE.md says no such
+  certificate is included. They are not licensed by this project.
+* cpl/tools/make_oem_icon.py downloads an Apple SF Symbols glyph from a
+  third-party mirror; SF Symbols are licensed by Apple for use in apps on
+  Apple platforms only. Use your own icon for anything you distribute.
+* Apple MFi accessory credentials (certificate.p7b, identity.pk8) are not
+  included and must never be committed or distributed.
+* com/c64avc: naming in the decoder suggests an earlier port of the Android
+  libavc decoder (Apache-2.0); its provenance is not documented.

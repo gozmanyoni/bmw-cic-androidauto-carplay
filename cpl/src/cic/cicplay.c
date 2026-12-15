@@ -112,6 +112,9 @@ static long long mono_ms(void)
  * airplay_stop / iap2_client_stop. */
 static struct airplay_server *g_airplay = NULL;
 static struct iap2_client *g_iap2 = NULL;
+/* Held while g_iap2 is used outside g_lock (attaching the AirPlay iAP tunnel) and while it is
+ * stopped, so a Bluetooth reconnect can never attach to a client being freed. Order: g_iap2_use, then g_lock. */
+static pthread_mutex_t g_iap2_use = PTHREAD_MUTEX_INITIALIZER;
 static int g_wireless_mode = 0;
 static struct cp_wireless *g_wireless = NULL;
 static struct cp_stream *g_pending_bt_stream = NULL;
@@ -679,6 +682,7 @@ static void on_iap_tunnel(void *user, struct cp_stream *stream)
     struct iap2_client *iap;
     int wl;
     (void)user;
+    pthread_mutex_lock(&g_iap2_use);
     pthread_mutex_lock(&g_lock);
     wl = g_wireless_mode;
     iap = g_iap2;
@@ -688,8 +692,10 @@ static void on_iap_tunnel(void *user, struct cp_stream *stream)
             LOGW(TAG, "iap2_attach_tunnel failed: closing tunnel stream");
             stream->close(stream);
         }
+        pthread_mutex_unlock(&g_iap2_use);
         return;
     }
+    pthread_mutex_unlock(&g_iap2_use);
     /* Wired iAP2 stays on USB; the tunnel is a wireless-only path. */
     stream->close(stream);
 }
@@ -1463,12 +1469,14 @@ static void *worker(void *arg)
             g_pending_bt_stream = NULL;
             pthread_mutex_unlock(&g_lock);
             if (bt_stream) {
+                pthread_mutex_lock(&g_iap2_use);
                 pthread_mutex_lock(&g_lock);
                 struct iap2_client *old_iap2 = g_iap2;
                 g_iap2 = NULL;
                 pthread_mutex_unlock(&g_lock);
                 if (old_iap2)
                     iap2_client_stop(old_iap2);
+                pthread_mutex_unlock(&g_iap2_use);
 
                 struct iap2_wireless_config wic;
                 memset(&wic, 0, sizeof(wic));
@@ -1585,6 +1593,7 @@ stop:
         pthread_mutex_unlock(&g_lock);
         airplay_stop(airplay);
 
+        pthread_mutex_lock(&g_iap2_use);
         pthread_mutex_lock(&g_lock);
         iap2 = g_iap2;
         g_iap2 = NULL;
@@ -1595,6 +1604,7 @@ stop:
         pthread_mutex_unlock(&g_lock);
         if (iap2)
             iap2_client_stop(iap2);
+        pthread_mutex_unlock(&g_iap2_use);
         if (pending_bt)
             pending_bt->close(pending_bt);
 
@@ -1608,6 +1618,7 @@ stop:
         if (rtl_qnx)
             cp_rtl_qnx_close(rtl_qnx);
     } else {
+        pthread_mutex_lock(&g_iap2_use);
         pthread_mutex_lock(&g_lock);
         iap2 = g_iap2;
         g_iap2 = NULL;
@@ -1617,6 +1628,7 @@ stop:
         pthread_mutex_unlock(&g_lock);
         if (iap2)
             iap2_client_stop(iap2);
+        pthread_mutex_unlock(&g_iap2_use);
         if (usb_open)
             usb_iphone_close(&usb);
         airplay_stop(airplay);

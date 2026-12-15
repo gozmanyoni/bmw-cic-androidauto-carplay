@@ -181,9 +181,11 @@ static void parse_packages(struct ap_iap *iap, struct ap_buf *plain)
         uint32_t type = ((uint32_t)p[16] << 24) | ((uint32_t)p[17] << 16) |
                         ((uint32_t)p[18] << 8) | p[19];
         if (total < PACKAGE_HEADER_LEN || total > MAX_PACKAGE) {
-            LOGW(TAG, "iAP tunnel: implausible package length %zu; waiting for more data", total);
+            LOGW(TAG, "iAP tunnel: implausible package length %zu; dropping %zu buffered bytes", total,
+                 plain->len - pos);
             cp_log_hex(CP_LOG_WARN, TAG, "package header", p, PACKAGE_HEADER_LEN,
                        PACKAGE_HEADER_LEN);
+            pos = plain->len;   /* out of step: waiting would only grow the buffer forever */
             break;
         }
         if (plain->len - pos < total)

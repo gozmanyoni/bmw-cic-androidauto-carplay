@@ -17,7 +17,7 @@ own video DSP (TI DM642) for decoding, the car's audio path and the iDrive contr
 | Leave / return to AA (MENU, Back, AA exit icon) | ✅ |
 | Phone calls | via the car's Bluetooth (HFP), as usual |
 | Microphone / Assistant / voice search | ❌ not implemented |
-| Full screen 1280x480 | ❌ DSP limit (see [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)) |
+| Full screen 1280x480 | ❌ DSP limit (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)) |
 
 Known issues: occasional short audio cuts or video freezes when the DSP is at 100%
 (maps with a lot of movement), and about 0.5 s of latency.
@@ -43,15 +43,17 @@ Known issues: occasional short audio cuts or video freezes when the DSP is at 10
 
 **Multimedia → Android Auto** shows a page with:
 
-* **Conectar Android Auto** (connect): starts AA. Plug the phone into the USB port;
+* **Connect**: starts AA. Plug the phone into the USB port;
   AA appears after a few seconds. The iDrive rotary, push and directions go to the
-  phone. **MENU** or **Volver** (back) return to the car UI without closing AA;
-  pressing *Conectar* again brings AA back.
-* **Logs ON/OFF**: enables or disables logging. **By default nothing is written
-  anywhere.** With logs ON, files go to `/mnt/hbdebug/aap/logs/`; the next time the
-  CIC boots with the install stick plugged in, they are copied to the stick
-  (`AALOGS/`) and deleted from the CIC.
-* **Estado** (status): one line describing what is happening.
+  phone. **MENU** or **Back** return to the car UI without closing AA;
+  pressing *Connect* again brings AA back. **Disconnect** ends the session.
+* **Zoom Mode**, **Switch Audio** (BT audio / AA audio), **Autoconnect**.
+* **Logging**: enables or disables logging. **By default nothing is written
+  anywhere.** With logging on, files go to `/mnt/hbdebug/aap/logs/`; the next time the
+  installer runs from the stick, they are copied to it (`AALOGS/`) and deleted from the CIC.
+* A status line describing what is happening.
+
+CarPlay is a separate plugin with its own stick: see [../cpl/README.md](../cpl/README.md).
 
 Status texts follow the language set on the CIC (read from the HMI when the page
 opens and on every button press): English, Spanish, German, French, Italian, Dutch
@@ -68,7 +70,10 @@ those addresses are added.
 3. Add **your own Android Auto head-unit certificate** (PEM) to the stick root as
    `AAHU.CRT` and `AAHU.KEY`. **It is not part of this project**; without it the
    phone rejects the connection.
-4. With the car on, plug in the stick and **restart the CIC**. The CIC only runs
+4. With the car on, plug in the stick and **restart the CIC** (TODO: the header of
+   `installer/copie_scr.plain.sh` says the stick runs when plugged in *after* the CIC
+   has fully started; if nothing happens one way, try the other and look for
+   `AAINSTALL.TXT` on the stick). The CIC only runs
    `copie_scr.sh` while booting; a stick inserted later is ignored.
 5. The installer copies only what changed and **reboots the CIC by itself** only if
    it installed something. It leaves `AAINSTALL.TXT` on the stick.
@@ -157,7 +162,9 @@ If the `certs/` folder (create it next to `tools/`) contains one `*.crt` and one
 `*.key` (PEM), `build.py` copies them to the stick root as `AAHU.CRT` / `AAHU.KEY`,
 so both `out/usb/` and the zip are ready to use with no manual step. If either is
 missing the build still works and just reminds you to add them by hand.
-`certs/` is in `.gitignore` and is never pushed, but **a zip built this way contains
+`certs/` is in `.gitignore`, **but `certs/AAHU.CRT` and `certs/AAHU.KEY` are already
+tracked in this repository** (a third-party key committed upstream), so `.gitignore`
+does not apply to them; never add your own key to git. **A zip built this way contains
 your private key: do not publish it** (for example as a GitHub release).
 
 ## Layout
@@ -175,7 +182,8 @@ patches/                      our patch to mbed TLS (applied to a copy at build 
 third_party/mbedtls           mbed TLS 3.6.7 (git submodule)
 tools/encdec_sh.py            copie_scr.sh encoding expected by the CIC
 tools/hmi_profile.py          finds the plugin's addresses in another HmiMain build
-docs/ARQUITECTURA.md          how it works inside (Spanish)
+docs/ARCHITECTURE.md          how it works inside (Spanish original: ARQUITECTURA.md)
+docs/FINDINGS.md              contributor findings (Spanish original: HALLAZGOS.md)
 ```
 
 ## Optional settings

@@ -247,6 +247,10 @@ static void *event_main(void *arg)
             event_message(s, &msg);
             ap_buf_consume(&plain, used);
         }
+        if (plain.len > AP_RTSP_MAX_MESSAGE || sealed.len > AP_RTSP_MAX_MESSAGE) {
+            LOGE(TAG, "event message too large");
+            break;
+        }
     }
     LOGI(TAG, "event connection closed");
     pthread_mutex_lock(&s->ev_lock);
@@ -997,6 +1001,10 @@ static void *control_main(void *arg)
         }
         if (failed)
             break;
+        if (plain.len > AP_RTSP_MAX_MESSAGE || sealed.len > AP_RTSP_MAX_MESSAGE) {
+            reason = "control message too large";
+            break;
+        }
         after_responses_sent(s);
     }
     LOGI(TAG, "session %d control closing reason=%s", s->id, reason);

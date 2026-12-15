@@ -212,6 +212,7 @@ static const cpl_hmi_ops* sh_hmi = 0;
 static unsigned long sh_lib_mtx[16];
 static int sh_lib_ready = 0;
 static volatile int g_ao_quit = 0;
+static volatile int g_ao_alive = 0;    /* ao_thread runs: its code is in this .so, so destroy waits for it */
 static volatile int sh_ao_lib_failed = 0;
 static volatile int sh_ao_state_pre = 0; /* 0 wait, 2 off, 3 crash, 5 noUSB */
 
@@ -563,10 +564,16 @@ static void nosvs_apply() {
     }
 }
 
+static void ao_thread_body();
 static void* ao_thread(void*) {
+    ao_thread_body();
+    g_ao_alive = 0;
+    return 0;
+}
+static void ao_thread_body() {
     nosvs_apply();
     for (int i = 0; i < CPL_AUTO_DELAY_S && !g_ao_quit; ++i) sleep(1);
-    if (g_ao_quit || !sh_app) return 0;
+    if (g_ao_quit || !sh_app) return;
     int waiting = 0, crash_logged = 0;
     while (!g_ao_quit && sh_app && !sh_hmi) {
         int crash = sh_file_exists(CPL_AUTO_MARK);
@@ -591,7 +598,6 @@ static void* ao_thread(void*) {
         sleep(1);
     }
     if (!g_ao_quit && sh_app && sh_hmi) sh_hmi->ao_loop(&g_ao_quit);
-    return 0;
 }
 
 } /* anonymous namespace */
@@ -615,13 +621,16 @@ extern "C" void* cpl_create(bmw::IDispatcher& dispatcher, const char* name,
     sh_app = app;
     capture_hmi_pu();
     g_ao_quit = 0;
-    sh_spawn(&ao_thread);     /* runs nosvs_apply(), then sleeps CPL_AUTO_DELAY_S */
+    g_ao_alive = 1;
+    if (sh_spawn(&ao_thread) != 0) g_ao_alive = 0;     /* runs nosvs_apply(), then sleeps CPL_AUTO_DELAY_S */
     return app;
 }
 
 extern "C" void cpl_destroy(void* app) {
     if (!app) return;
     g_ao_quit = 1;
+    /* ao_thread checks g_ao_quit every second; its code is in this .so, unloaded after destroy. */
+    for (int i = 0; g_ao_alive && i < 50; ++i) { struct timespec t = {0, 100000000L}; nanosleep(&t, 0); }
     if (sh_hmi) sh_hmi->destroy();
     sh_app = 0;
     typedef void (*DeletingDestructor)(void*);

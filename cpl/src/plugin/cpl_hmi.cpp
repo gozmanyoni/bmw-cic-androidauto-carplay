@@ -2380,7 +2380,7 @@ static void* cp_poll_thread(void*) {
     keys_restore();
     ao_done(g_session_shown);
     char rs[160]; snap(g_cp_result(), rs, sizeof rs);
-    status_show(app, rs[0] ? rs : snap(g_cp_status(), st, sizeof st));
+    if (g_app) status_show(app, rs[0] ? rs : snap(g_cp_status(), st, sizeof st));   /* not after destroy: app is deleted */
     g_ao_last_end = mono_ms();
     g_ao_need_unplug = 1;
     if (g_cp_usb_hung && g_cp_usb_hung()) {
@@ -3677,6 +3677,10 @@ static void hmi_destroy() {
         typedef void (*Dtor)(void*); ((Dtor)iba_a(0x08d6ed6cUL))(g_iba_target); g_iba_target_live = 0;
     }
     g_app = 0;
+    /* The session thread (cp_poll_thread) is detached and holds app: it notices g_app == 0 within a second;
+       let it finish before the caller deletes app. */
+    for (int i = 0; g_cp_polling && i < 50; ++i) { struct timespec t = {0, 100000000L}; nanosleep(&t, 0); }
+    if (g_cp_polling) clog("destroy: CarPlay session thread still running after 5 s");
 }
 
 static const cpl_hmi_ops kHmiOps = {

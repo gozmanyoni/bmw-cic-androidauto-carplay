@@ -13,6 +13,8 @@
 #include "ap_crypto.h"
 
 #define AP_RTSP_MAX_HEADERS 24
+/* Largest request we buffer (headers + body); an incomplete one past this ends the connection. */
+#define AP_RTSP_MAX_MESSAGE (4u * 1024u * 1024u)
 
 struct ap_rtsp_msg {
     char method[32];

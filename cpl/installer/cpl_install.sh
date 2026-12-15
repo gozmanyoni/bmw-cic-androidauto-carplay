@@ -160,8 +160,12 @@ cpl_install() {
     # The MFi identity, from the stick's MFI/: certificate.p7b and identity.pk8 (the key, PKCS#8 DER).
     MFI="$USB/MFI"
     if [ -f "$MFI/certificate.p7b" ] && [ -f "$MFI/identity.pk8" ]; then
-        inst "$MFI/certificate.p7b" "$CDIR/mfi/certificate.p7b" 600 || return 1
-        inst "$MFI/identity.pk8" "$CDIR/mfi/identity.pk8" 600 || return 1
+        # umask 077: the private key is never world-readable, not even as the .new copy before chmod.
+        OLDMASK=$(umask)
+        umask 077
+        inst "$MFI/certificate.p7b" "$CDIR/mfi/certificate.p7b" 600 || { umask "$OLDMASK"; return 1; }
+        inst "$MFI/identity.pk8" "$CDIR/mfi/identity.pk8" 600 || { umask "$OLDMASK"; return 1; }
+        umask "$OLDMASK"
     elif [ ! -f "$CDIR/mfi/identity.pk8" ]; then
         echo "WARNING no MFI/ on the stick and none installed: CarPlay will not connect"
     fi

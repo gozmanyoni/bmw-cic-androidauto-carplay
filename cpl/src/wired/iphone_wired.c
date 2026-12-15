@@ -206,6 +206,13 @@ int iphone_wired_open(struct cp_usb *usb, const struct iphone_wired_config *cfg,
         LOGE(TAG, "lockdown did not give the phone's UniqueDeviceID");
         goto fail;
     }
+    /* The UDID names a file in our pairing directory: hex digits and '-' only, never a path. */
+    for (const char *c = out->udid; *c; c++) {
+        if (!((*c >= '0' && *c <= '9') || (*c >= 'A' && *c <= 'F') || (*c >= 'a' && *c <= 'f') || *c == '-')) {
+            LOGE(TAG, "refusing UniqueDeviceID with unexpected characters");
+            goto fail;
+        }
+    }
     LOGI(TAG, "iPhone \"%s\", iOS %s, %s", out->name, out->ios, out->udid);
     snprintf(path, sizeof(path), "%s/%s.plist", dir, out->udid);
 
