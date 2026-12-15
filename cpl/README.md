@@ -77,7 +77,7 @@ both can be installed side by side.
 |---|---|
 | `name.txt` | car name shown on the iPhone (default `BMW`) |
 | `drive.txt` | `0` left-hand drive, `1` right-hand drive |
-| `maxfps.txt` | highest frame rate asked of the iPhone (default 25) |
+| `maxfps.txt` | highest frame rate offered to the iPhone, 5..60 in steps of 5 (the stick ships 25; without the file: 10) |
 | `autostart.off` | present: Auto-open off |
 | `logs.on` | present: logging on |
 | `nosvs.on` | see [Troubleshooting](#troubleshooting) |
