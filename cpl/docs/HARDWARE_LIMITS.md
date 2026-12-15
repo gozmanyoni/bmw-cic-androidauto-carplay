@@ -1,0 +1,87 @@
+# CIC video hardware and the frame-rate ceiling
+
+Research notes (December 2026) on how fast CarPlay video can be shown on the CIC HIGH. Facts are marked with
+their source; anything else is an estimate. No in-car measurement backs these numbers yet — see
+"Measure first" below.
+
+## The path
+
+```
+iPhone H.264 ──► SH7785 (SH-4A, 594 MHz, QNX)  PCI host + arbiter
+                    │ PCI 32-bit, 33 MHz (the DM642-500 supports nothing faster)
+        ┌───────────┴───────────────────────┐
+  TI DM642 @ 500 MHz (PCI master)      Fujitsu MB86297 "Carmine" (PCI target only, 32-byte FIFO)
+  c64avc decode → UYVY → PCI write ──► VRAM ──► layer L1 ──► 1280x480 LVDS ──► CID
+        │ video port (BT.656 PAL, stock DVD "tvo")
+        └──────────────► Carmine capture ──► L1  (inferred wiring)
+```
+
+## Facts
+
+| Fact | Source |
+|---|---|
+| Host CPU is an SH7785 | `cpl/src/net/cp_cycles.h:4,9` |
+| Graphics chip is the Carmine MB86297 (PCI 10cf:202b) | `cpl/src/cic/rgb_mailbox.c:27-28` |
+| Carmine is a PCI target only, with a 32-byte bidirectional FIFO and linear bursts | MB86297A hardware manual, PCI interface chapter |
+| L1 is the only layer that shows YCbCr or capture | MB86297A manual, L1 control register (L1CS) |
+| Carmine RGB capture: at most 840 valid pixels per line; BT.656 capture follows 525/625-line timing | MB86297A manual, RGBHEN note and §8.6 |
+| DSP core is 500 MHz (timer runs at CPU/8; the code counts 62.5 per µs) | SPRS200N Table 2-1; `com/c64avc/shim/shim_image.h:57-58` |
+| The –500 DM642 runs PCI at 33 MHz only and EMIF at 100 MHz (800 MB/s peak) | SPRS200N p.6, p.31 |
+| PLL multiplier is fixed by board pins (x1/x6/x12); 500 MHz is already 41.67 MHz × 12, the top of the range | SPRS200N Tables 5-12, 5-13 |
+| PCI master: up to 64K−1 bytes per transfer, 16-word (64 B) FIFO, the port's own DMA moves the data | SPRU581C Table 1, §8.1 |
+| Each 40 KiB segment is chained from the master-complete interrupt | `com/c64avc/shim/pcim.c:208-256` |
+| Typical P-picture decode 43-49 ms, peaks up to ~150 ms | `cpl/src/cic/cpl_paths.h:67-68` |
+| Output transfer ~35 ms per picture, ~40 MB/s | `cpl/src/dsp/cicaalive/live.inc:30`, `com/c64avc/shim/rgbout.h:91` |
+
+## Ceilings (estimates; fps is the slowest stage, because decode and output overlap)
+
+| | Decode today (~9-10k cycles/MB) | Decode at ~5k cycles/MB | PCI full frame, today / best (~80 MB/s) | Ceiling |
+|---|---|---|---|---|
+| 1280x480 (2400 MBs, 1.23 MB per frame) | 20-23 fps | ~35 fps | 30 / ~65 fps | ~21 fps today, 30-35 after work; 60 only for near-static screens |
+| 960x360 (1350 MBs, 0.69 MB per frame) | ~38 fps | ~60 fps | 54 / ~115 fps | ~38 fps today, ~55-60 possible |
+
+Only changed rows are sent over PCI, so mostly static screens (menus) already beat the full-frame PCI figure.
+Decoding is the binding limit at both sizes; PCI becomes the limit once decoding passes ~30 fps at 1280x480.
+
+## Options, best first
+
+1. **Profile the decoder** (software only, low risk, high effort): time each stage with `htime`; look for
+   cache stalls, QDMA waits and the L2 code re-copies after the DSP is handed to audio. Target ~5k cycles/MB
+   (TI's own C64x+ Main-profile decoder needs ~13.5k on hard D1 content, so c64avc is already competitive).
+2. **Ask the iPhone for a smaller picture** (low risk, softer image): ~1.7x less work on both decode and PCI.
+   Open question: can the screen route scale it? Carmine's hardware scaler only works on the capture path; the
+   L1 route written over PCI centres a narrow picture today, so full-screen would need the 3D engine (RGB
+   textures only) or the capture path.
+3. **Faster PCI** (medium risk, only worth it once decode is faster): master-write straight from L2, raise the
+   PCI transfer priority (TRCTL PRI/PALLOC, shared with BMW's IPC, so audio or video EDMA can starve), check the
+   latency timer. `PCIM_SEG_TIMING` class 5 in `pcim.c` already compares host-RAM vs VRAM writes, which
+   tells whether Carmine or the DSP side is slow. Expected 40 → 70-90 MB/s.
+
+Not worth it:
+- **Overclocking:** the multiplier is set by board pins (needs another oscillator), the –500 part at 1.2 V is
+  out of spec above 500 MHz, and the timer, audio and PCI timing assumptions all move.
+- **The video-port route:** it skips PCI, but Carmine's capture accepts PAL/NTSC 656 timing and ≤840 px lines,
+  so it cannot carry 960- or 1280-wide pictures.
+
+## Measure first
+
+With `logs.on` and `maxfps.txt` at 25, 30, 45 and 60, on a static menu and while panning the map, compare:
+
+- frames from the phone (`timing screen`, `ap_screen.c`);
+- frames into the ring (`timing ring`, `video_dsp.c`);
+- decoded / skipped, conversion and PCI time, flips per second (`rgb_route.c`);
+- in the DSP log (dbglvl ≥ 10): `avc: out … dec avg/max` and `rgb: out … pci us KB/s`, which give the real
+  cycles per MB and PCI MB/s;
+- with `vlead_ms.txt` = 0, the CLKBLK line's pictures shown per second, to test whether the stock video
+  service's PAL frame pool caps output at 25 or 50 fps.
+
+Still unknown on the real car: PCI clock as configured, VRAM size, CID refresh rate (computable from Carmine's
+display timing registers), and the exact video-port wiring.
+
+## Sources
+
+- TI TMS320DM642 datasheet (SPRS200N): https://www.ti.com/lit/ds/symlink/tms320dm642.pdf
+- TI C64x PCI reference guide (SPRU581C): https://www.ti.com/lit/ug/spru581c/spru581c.pdf
+- Fujitsu MB86297A Carmine hardware manual: https://www.farnell.com/datasheets/1915136.pdf
+- TI e2e, DM64x PCI bus-master throughput: https://e2e.ti.com/support/processors-group/processors/f/processors-forum/6248/dm64x-pci-bus-master-throughput
+- QNX devg-carmine driver: https://qnx.com/developers/docs/6.4.0/neutrino/utilities/d/devg-carmine.so.html
