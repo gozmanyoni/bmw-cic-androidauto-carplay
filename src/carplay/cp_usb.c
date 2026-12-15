@@ -1,6 +1,7 @@
 /* nbt_carplay: the iPhone on the car's USB port (QNX usbdi), as nbt_carplay_probe found it on the car (2026-11-23).
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
+ * Modified 2026 for the BMW CIC port: CIC io-usb; 16-bit NCM for iOS 27 (by JayJay3071 upstream) (UPSTREAM.txt, git history).
  *
  * 1. wait for an Apple device; attach to one of its interfaces (the stock iPod stack may hold others)
  * 2. if no configuration has both the USB multiplexor (ff/fe/02) and CDC NCM (02/0d): vendor request 0x52 (IN, value

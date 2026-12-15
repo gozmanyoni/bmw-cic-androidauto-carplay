@@ -1,3 +1,8 @@
+/* cic_carplay: mbed TLS configuration (the Android Auto one plus what CarPlay needs).
+ * SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 josemalm32
+ * Includes src/libcicaa/cicaa_config.h (PolyForm Noncommercial, see NOTICE.md "Open licensing item").
+ */
 #ifndef CIC_CARPLAY_TLS_CONFIG_H
 #define CIC_CARPLAY_TLS_CONFIG_H
 #include "cicaa_config.h"

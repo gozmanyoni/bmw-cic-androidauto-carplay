@@ -1,6 +1,7 @@
 /* nbt_carplay: the AirPlay receiver CarPlay talks to (step b), as xcertplay (GPL-3.0, github.com/shilapi/xcertplay).
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
+ * Modified 2026 for the BMW CIC port: pair-verify M3 buffer bound (UPSTREAM.txt, git history).
  *
  * After CarPlayStartSession (iAP2 4301: our address, port 7000 and Ed25519 key) the iPhone connects over the NCM link:
  *   GET /info              what we are: screen 1280x480, knob, audio formats, HID devices (binary plist)
@@ -667,7 +668,7 @@ static void pair_setup(struct session* s, const struct request* q, struct respon
 
 static void pair_verify(struct session* s, const struct request* q, struct response* a)
 {
-    unsigned char st[1], out[600], sub[200], data[300], nonce[12], sig[64], msg[200];
+    unsigned char st[1], out[600], sub[300], data[300], nonce[12], sig[64], msg[200];   /* sub >= data - 16: M3 decrypts into it */
     unsigned at = 0, sn = 0;
     if (tlv_get(q->body, q->body_n, T_STATE, st, 1) != 1) {
         tlv_error(a, 0);
@@ -702,7 +703,7 @@ static void pair_verify(struct session* s, const struct request* q, struct respo
         const unsigned char* ltpk;
         const int k = tlv_get(q->body, q->body_n, T_DATA, data, sizeof(data));
         nonce_label(nonce, "PV-Msg03");
-        if (k < 16 || aead_open(s->verify_key, nonce, 0, 0, data, (unsigned)k, sub)) {
+        if (k < 16 || (unsigned)k - 16 > sizeof(sub) || aead_open(s->verify_key, nonce, 0, 0, data, (unsigned)k, sub)) {
             say("airplay: pair-verify M3 not authentic");
             tlv_error(a, 4);
             return;

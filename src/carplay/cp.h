@@ -1,7 +1,8 @@
 /* nbt_carplay: wired CarPlay on the NBT. Common declarations of its parts (docs/CARPLAY.md).
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
- * (license and the section 7 permission for the head unit's libraries: NOTICE.md, "GPLv3 parts")
+ * Modified 2026 for the BMW CIC port: CIC options and paths (UPSTREAM.txt, git history).
+ * (license, credits and upstream: NOTICE.md, "GPLv3 parts (cic_carplay)"; src/carplay/UPSTREAM.txt)
  */
 #ifndef NBT_CARPLAY_CP_H
 #define NBT_CARPLAY_CP_H

@@ -8,11 +8,15 @@ Requirements (not included, get them yourself):
   * mbed TLS 3.6.7 source tree (Apache-2.0), MBEDTLS_DIR default third_party/mbedtls (git submodule, tag v3.6.7)
   * Python 3.8+
 
-Usage:  python tools/build.py [--out out]
+Optional, for CarPlay (cic_carplay, GPL-3.0-only): lwIP 2.2.1 and Monocypher 4.0.2 in one folder,
+  <deps>/lwip/src/core/init.c and <deps>/monocypher/src/monocypher.c (see README, "CarPlay").
+
+Usage:  python tools/build.py [--out out] [--carplay-deps DIR [--carplay-only]]
 Result: out/usb/  -> copy its content to the root of a FAT32 USB stick:
             copie_scr.sh   (encoded installer)
-            AAP/           (payload)
-        Add your own Android Auto head-unit certificate as AAHU.CRT + AAHU.KEY (PEM) to the stick root.
+            AAP/           (payload; AAP/cic_carplay with --carplay-deps)
+        Add your own Android Auto head-unit certificate as AAHU.CRT + AAHU.KEY (PEM) to the stick root,
+        and for CarPlay your MFi accessory certificate + key as MFI.P7B + MFI.PK8.
 """
 import argparse
 import json
@@ -176,7 +180,22 @@ def build_carplay(t, b, mbedtls, deps):
         objects.append(target)
     out = b / 'cic_carplay'
     t.run('ntosh-gcc-3.3.5', ['-m4', '-ml', '-o', out] + objects + ['-lusbdi', '-lsocket', '-lm'])
+    t.run('ntosh-strip', [out])
     return out
+
+
+def source_url():
+    """Where the GPL source of cic_carplay is published: this checkout's origin, else upstream."""
+    try:
+        url = subprocess.run(['git', '-C', str(ROOT), 'config', '--get', 'remote.origin.url'],
+                             capture_output=True, text=True).stdout.strip()
+    except OSError:
+        url = ''
+    if url.startswith('git@github.com:'):
+        url = 'https://github.com/' + url[len('git@github.com:'):]
+    if url.endswith('.git'):
+        url = url[:-4]
+    return url if url.startswith('https://') else 'https://github.com/josemalm32/bmw-cic-androidauto'
 
 
 def build_cicaalive(t, b):
@@ -261,6 +280,8 @@ def main():
     ap.add_argument('--carplay-deps', type=Path, help='also build the CarPlay receiver (cic_carplay) into the payload, using this dependency folder')
     ap.add_argument('--carplay-only', action='store_true', help='with --carplay-deps: build only cic_carplay')
     args = ap.parse_args()
+    if args.carplay_only and args.carplay_deps is None:
+        ap.error('--carplay-only needs --carplay-deps DIR')
     out = Path(args.out)
     b = out / 'build'
     b.mkdir(parents=True, exist_ok=True)
@@ -310,10 +331,10 @@ def main():
     # Optional CarPlay MFi identity: certs/*.p7b + certs/*.pk8 (private) -> MFI.P7B/MFI.PK8.
     p7b = sorted((ROOT / 'certs').glob('*.[pP]7[bB]'))
     pk8 = sorted((ROOT / 'certs').glob('*.[pP][kK]8'))
-    if carplay and p7b and pk8:
+    have_mfi = bool(carplay and p7b and pk8)
+    if have_mfi:
         shutil.copyfile(p7b[0], usb / 'MFI.P7B')
         shutil.copyfile(pk8[0], usb / 'MFI.PK8')
-        have_certs = True
         print(f'  mfi: {p7b[0].name} + {pk8[0].name} -> MFI.P7B/MFI.PK8')
     print(f'USB stick content ready in {usb}')
     # Release zip: extract to the root of the stick. Includes the license texts
@@ -326,18 +347,26 @@ def main():
         z.write(ROOT / 'LICENSE.md', 'AAPLUGIN-LICENSE.md')
         z.write(ROOT / 'NOTICE.md', 'AAPLUGIN-NOTICE.md')
         z.write(mbedtls / 'LICENSE', 'MBEDTLS-LICENSE.txt')
-        if carplay:   # cic_carplay is GPL-3.0-only
+        text = (f'AAPlugin {ver} - Android Auto for BMW CIC HIGH (CIC C1A, HmiMain 9283417A)\r\n'
+                'Extract everything to the root of a FAT32 USB stick, add your AA head-unit\r\n'
+                'certificate as AAHU.CRT + AAHU.KEY (PEM), plug it in and restart the CIC.\r\n'
+                f'Details: {source_url()}\r\n')
+        if carplay:   # cic_carplay is GPL-3.0-only; lwIP (BSD-3) and Monocypher notices are in AAPLUGIN-NOTICE.md
             z.write(SRC / 'carplay/LICENSE-GPL-3.0.txt', 'CIC_CARPLAY-LICENSE-GPL-3.0.txt')
-        z.writestr('AAPLUGIN-INSTALL.txt',
-                   f'AAPlugin {ver} - Android Auto for BMW CIC HIGH (CIC C1A, HmiMain 9283417A)\r\n'
-                   'Extract everything to the root of a FAT32 USB stick, add your AA head-unit\r\n'
-                   'certificate as AAHU.CRT + AAHU.KEY (PEM), plug it in and restart the CIC.\r\n'
-                   'Details: https://github.com/josemalm32/bmw-cic-androidauto\r\n')
+            text += ('\r\nCarPlay (AAP/cic_carplay): add your MFi accessory certificate + key as\r\n'
+                     'MFI.P7B + MFI.PK8 (not provided). cic_carplay is free software under the GNU\r\n'
+                     'GPL version 3 (CIC_CARPLAY-LICENSE-GPL-3.0.txt). Based on LIVI by Lasse Heitgres\r\n'
+                     '(https://github.com/f-io/LIVI). Its complete corresponding source code is at\r\n'
+                     f'{source_url()} (src/carplay, tag/version {ver}); lwIP 2.2.1 and Monocypher 4.0.2\r\n'
+                     'are the unmodified upstream releases (see AAPLUGIN-NOTICE.md).\r\n')
+        z.writestr('AAPLUGIN-INSTALL.txt', text)
     print(f'Release zip: {rel}')
-    if have_certs:
-        print('Certificate included in the zip (private: do not publish this zip).')
-    else:
+    if have_certs or have_mfi:
+        print('Private keys included in the zip (do not publish this zip).')
+    if not have_certs:
         print('Add AAHU.CRT and AAHU.KEY (your AA head-unit certificate, PEM) to the stick root.')
+    if carplay and not have_mfi:
+        print('For CarPlay add MFI.P7B and MFI.PK8 (your MFi accessory certificate and key) to the stick root.')
 
 
 if __name__ == '__main__':

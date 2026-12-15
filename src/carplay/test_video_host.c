@@ -1,5 +1,6 @@
 /* Host test for the shared-memory video contract used by cicaalive.
  * SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 josemalm32
  */
 #include <assert.h>
 #include "cp_screen.c"

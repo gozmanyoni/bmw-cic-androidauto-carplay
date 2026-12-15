@@ -87,9 +87,11 @@ MP=; MK=
 for F in "$USB/MFI.P7B" "$USB/mfi.p7b"; do [ -f "$F" ] && MP="$F"; done
 for F in "$USB/MFI.PK8" "$USB/mfi.pk8"; do [ -f "$F" ] && MK="$F"; done
 if [ -n "$MP" ] && [ -n "$MK" ]; then
- mkdir -p "$DIR/carplay" || { flush; exit 82; }
- inst "$MP" "$DIR/carplay/mfi.p7b" 600 || { flush; exit 82; }
- inst "$MK" "$DIR/carplay/mfi.pk8" 600 || { flush; exit 82; }
+ OLDMASK=$(umask); umask 077   # the private key is never world-readable, not even as .new
+ mkdir -p "$DIR/carplay" || { umask "$OLDMASK"; flush; exit 82; }
+ inst "$MP" "$DIR/carplay/mfi.p7b" 600 || { umask "$OLDMASK"; flush; exit 82; }
+ inst "$MK" "$DIR/carplay/mfi.pk8" 600 || { umask "$OLDMASK"; flush; exit 82; }
+ umask "$OLDMASK"
 elif [ -n "$MP$MK" ]; then
  echo "WARNING MFI.P7B and MFI.PK8 must both be on the stick: CarPlay identity not installed"
 fi

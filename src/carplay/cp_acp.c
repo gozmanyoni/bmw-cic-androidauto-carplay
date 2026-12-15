@@ -1,6 +1,7 @@
 /* nbt_carplay: the car's Apple authentication chip (ACP 2.0B on I2C bus 0, dev-i2c node below).
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
+ * Modified 2026 for the BMW CIC port: software MFi signing from an accessory certificate (.p7b) and PKCS#8 key (.pk8), no chip (UPSTREAM.txt, git history).
  *
  * Car 2026-11-23 (nbt_carplay_probe acp): registers are read by writing the register number and reading after a
  * pause (an immediate read fails with EIO while the chip wakes up); version 03 = 2.0B, protocol 2.0, RSA-1024 /

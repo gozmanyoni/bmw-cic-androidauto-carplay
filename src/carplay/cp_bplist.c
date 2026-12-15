@@ -1,6 +1,7 @@
 /* nbt_carplay: Apple binary property lists (bplist00).
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
+ * Modified 2026 for the BMW CIC port: length wrap and shared-reference limits in the decoder (UPSTREAM.txt, git history).
  *
  * Format: "bplist00", the objects, a table of their offsets, a 32-byte trailer {6 unused, offset size, reference
  * size, object count (8), top object (8), offset table start (8)}. Object markers: 08/09 false/true, 1n integer of
@@ -465,6 +466,7 @@ struct dec {
     unsigned n;
     unsigned offsize, refsize;
     unsigned long long count, table;
+    unsigned long long nodes;   /* objects decoded so far: shared references must not blow up */
 };
 
 static unsigned long long be(const unsigned char* p, unsigned bytes)
@@ -500,7 +502,7 @@ static struct bp* object(struct dec* d, unsigned long long index, int depth)
 {
     unsigned p, type, low, count, i;
     struct bp* v = 0;
-    if (depth > 32 || index >= d->count)
+    if (depth > 32 || index >= d->count || ++d->nodes > 8 * d->count + 4096)
         return 0;
     {
         const unsigned long long at = d->table + index * d->offsize;
@@ -558,11 +560,11 @@ static struct bp* object(struct dec* d, unsigned long long index, int depth)
             return bp_real(r);
         }
     case 0x4:
-        if (count_of(d, low, &p, &count) || p + count > d->n)
+        if (count_of(d, low, &p, &count) || count > d->n - p)   /* no 32-bit wrap of p + count */
             return 0;
         return bp_data(d->b + p, count);
     case 0x5:
-        if (count_of(d, low, &p, &count) || p + count > d->n)
+        if (count_of(d, low, &p, &count) || count > d->n - p)   /* no 32-bit wrap of p + count */
             return 0;
         v = make(BP_STR);
         if (!v || !(v->s = (char*)malloc(count + 1))) {
@@ -645,6 +647,7 @@ struct bp* bp_decode(const void* data, unsigned n)
     unsigned long long top;
     d.b = (const unsigned char*)data;
     d.n = n;
+    d.nodes = 0;
     if (n < 40 || memcmp(d.b, "bplist00", 8))
         return 0;
     t = d.b + n - 32;

@@ -276,6 +276,11 @@ compartirlo gratis para cualquier fin **no comercial**. Venderlo, venderlo insta
 o incluirlo en un producto o servicio de pago requiere permiso escrito de
 [josemalm32](https://github.com/josemalm32). Ver [NOTICE.md](NOTICE.md) (incluye mbed TLS, Apache-2.0).
 
+**Excepción: el receptor CarPlay** (`src/carplay/`, `cic_carplay`) es **GPL-3.0-only**
+(`src/carplay/LICENSE-GPL-3.0.txt`). Based on LIVI by Lasse Heitgres
+(https://github.com/f-io/LIVI). Ver NOTICE.md, "GPLv3 parts (cic_carplay)". Las
+instrucciones de CarPlay (experimental) están en el [README en inglés](README.md#carplay-experimental).
+
 ## Aviso
 
 Proyecto experimental, sin relación con BMW ni con Google. Modifica la flash del

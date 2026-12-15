@@ -2,6 +2,7 @@
  * on the host's loopback. The simulated chip returns a padded challenge.
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
+ * Modified 2026 for the BMW CIC port: CIC build (UPSTREAM.txt, git history).
  *
  *   test_airplay_host STATE_DIR FIFO_OR_FILE INPUT_FIFO AUDIO_DIR
  */

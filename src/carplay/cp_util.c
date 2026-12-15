@@ -1,10 +1,12 @@
 /* nbt_carplay: log, time, byte order, random numbers, small files.
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
+ * Modified 2026 for the BMW CIC (see UPSTREAM.txt): timing-jitter entropy when the system has no random device.
  */
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
+#include <sched.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,6 +16,10 @@
 #include <unistd.h>
 #include "mbedtls/ctr_drbg.h"
 #include "mbedtls/entropy.h"
+#include "mbedtls/sha256.h"
+#ifdef __QNX__
+#include <sys/neutrino.h>
+#endif
 #include "cp.h"
 
 static pthread_mutex_t g_log = PTHREAD_MUTEX_INITIALIZER;
@@ -143,22 +149,112 @@ static int entropy_read(void* ctx, unsigned char* dst, size_t size)
     return 0;
 }
 
+/* The CIC's QNX 6.3 image has neither /dev/random nor /dev/urandom. Fallback: the jitter of a cycle
+ * counter around scheduler yields and short sleeps, plus time and pid, mixed with SHA-256 and chained
+ * with a seed file in the state directory (rewritten on every start). Lab-grade, not certified. */
+static unsigned char g_pool[32];
+
+static uint64_t cycles(void)
+{
+#ifdef __QNX__
+    return ClockCycles();
+#else
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint64_t)t.tv_sec * 1000000000u + (uint64_t)t.tv_nsec;
+#endif
+}
+
+static int jitter_read(void* ctx, unsigned char* dst, size_t size)
+{
+    (void)ctx;
+    while (size) {
+        mbedtls_sha256_context h;
+        unsigned char out[32];
+        struct timespec now;
+        pid_t pid = getpid();
+        size_t k;
+        int i;
+        mbedtls_sha256_init(&h);
+        mbedtls_sha256_starts(&h, 0);
+        mbedtls_sha256_update(&h, g_pool, sizeof g_pool);
+        for (i = 0; i < 256; i++) {
+            uint64_t d = cycles();
+            if (i & 7)
+                sched_yield();
+            else {
+                struct timespec t = {0, 10000};
+                nanosleep(&t, 0);
+            }
+            d = cycles() - d;
+            mbedtls_sha256_update(&h, (const unsigned char*)&d, sizeof d);
+        }
+        clock_gettime(CLOCK_REALTIME, &now);
+        mbedtls_sha256_update(&h, (const unsigned char*)&now, sizeof now);
+        mbedtls_sha256_update(&h, (const unsigned char*)&pid, sizeof pid);
+        mbedtls_sha256_finish(&h, g_pool);             /* new pool */
+        mbedtls_sha256_starts(&h, 0);                  /* output = SHA-256(pool | 1), never the pool itself */
+        mbedtls_sha256_update(&h, g_pool, sizeof g_pool);
+        mbedtls_sha256_update(&h, (const unsigned char*)"\1", 1);
+        mbedtls_sha256_finish(&h, out);
+        mbedtls_sha256_free(&h);
+        k = size < sizeof out ? size : sizeof out;
+        memcpy(dst, out, k);
+        dst += k;
+        size -= k;
+    }
+    return 0;
+}
+
+static void seed_path(char* path, size_t n)
+{
+    snprintf(path, n, "%s/random.seed", g_opt.state_dir ? g_opt.state_dir : ".");
+}
+
 int cp_random_init(void)
 {
     const char* source = getenv("CIC_CARPLAY_ENTROPY_FILE");
     static int fd;
-    int rc;
+    char path[256];
+    unsigned char next[32];
+    int rc, sf;
 
     fd = open(source && *source ? source : "/dev/urandom", O_RDONLY);
-    if (fd < 0) {
-        say("random: no entropy source: %s", strerror(errno));
+    if (fd < 0 && !(source && *source))
+        fd = open("/dev/random", O_RDONLY);
+    mbedtls_ctr_drbg_init(&g_drbg);
+    if (fd >= 0) {
+        rc = mbedtls_ctr_drbg_seed(&g_drbg, entropy_read, &fd, (const unsigned char*)"cic-carplay", 11);
+        if (rc)
+            close(fd);
+        return rc ? -1 : 0;
+    }
+    if (source && *source) {
+        say("random: no entropy source: %s: %s", source, strerror(errno));
         return -1;
     }
-    mbedtls_ctr_drbg_init(&g_drbg);
-    rc = mbedtls_ctr_drbg_seed(&g_drbg, entropy_read, &fd, (const unsigned char*)"cic-carplay", 11);
+    /* no random device: timing jitter, chained with the previous run's seed */
+    seed_path(path, sizeof path);
+    sf = open(path, O_RDONLY);
+    if (sf >= 0) {
+        if (read(sf, g_pool, sizeof g_pool) < 0)
+            memset(g_pool, 0, sizeof g_pool);
+        close(sf);
+    }
+    rc = mbedtls_ctr_drbg_seed(&g_drbg, jitter_read, 0, (const unsigned char*)"cic-carplay", 11);
     if (rc) {
-        close(fd);
+        say("random: jitter seeding failed (%d)", rc);
         return -1;
+    }
+    say("random: no random device, using timing jitter");
+    if (!mbedtls_ctr_drbg_random(&g_drbg, next, sizeof next)) {   /* the next run starts from a new seed */
+        mkdir(g_opt.state_dir ? g_opt.state_dir : ".", 0700);
+        sf = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+        if (sf >= 0) {
+            if (write(sf, next, sizeof next) != (ssize_t)sizeof next)
+                say("random: could not save %s", path);
+            close(sf);
+        }
     }
     return 0;
 }

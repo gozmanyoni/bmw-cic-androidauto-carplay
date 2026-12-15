@@ -1,6 +1,7 @@
 /* nbt_carplay: iAP2 over the carkit service: identification, authentication with the car's chip, CarPlay start.
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
+ * Modified 2026 for the BMW CIC port: titles, cover and route guidance from iAP2 (by JayJay3071 upstream) (UPSTREAM.txt, git history).
  *
  * As nbt_carplay_probe (car 2026-11-23: identification accepted, authentication succeeded with the 2.0B chip,
  * CarPlayAvailability came), then as xcertplay's wired control client: PowerSourceUpdate, the subscriptions,

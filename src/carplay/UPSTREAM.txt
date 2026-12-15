@@ -1,4 +1,16 @@
 Upstream: https://github.com/JayJay3071/nbt-android-auto
 Revision: 3d1a4164e7b58b519f65149d558fb72983a5e6e3
 Imported src/carplay only. See per-file copyright and SPDX notices.
-Ported as a standalone experimental CIC receiver. See docs/CARPLAY_BENCH.md.
+Ported as a standalone experimental CIC receiver (cic_carplay). See README.md, "CarPlay (experimental)".
+
+Origin and credits (details: NOTICE.md, "GPLv3 parts (cic_carplay)"):
+  * nbt_carplay by Valentin Radu <valentin.radu@valinet.ro>, https://github.com/valinet/nbt-android-auto,
+    GPL-3.0-only.
+  * Changes in JayJay3071/nbt-android-auto (2026-11-24): 16-bit NCM for iOS 27 (cp_usb.c), sound FIFO
+    (cp_audio.c), titles/cover/route guidance from iAP2 (cp_iap2.c).
+  * Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
+  * Protocol reference: xcertplay (https://github.com/shilapi/xcertplay, GPL-3.0); no xcertplay code included.
+
+Changed for the CIC in this repository (each file carries a "Modified 2026" line): cp.h, cp_acp.c,
+cp_airplay.c, cp_audio.c, cp_bplist.c, cp_screen.c, cp_usb.c, cp_util.c, nbt_carplay.c,
+test_airplay_host.c. New here: carplay_tls_config.h, test_video_host.c, LICENSE-GPL-3.0.txt, UPSTREAM.txt.

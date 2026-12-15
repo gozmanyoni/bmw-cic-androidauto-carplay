@@ -1207,10 +1207,26 @@ static int carplay_video_ready() {
     }
     return ring[0] == 0x4c495631u && ring[7] > 0;
 }
+/* Reap the receiver after SIGTERM, SIGKILL after `tenths` x 100 ms; never leaves a zombie
+ * nor a stale g_cp_pid (a stale pid made the next Connect CarPlay start Android Auto). */
+static void carplay_reap(int tenths) {
+    int st = 0, i = 0;
+    if (!g_cp_pid) return;
+    while (waitpid(g_cp_pid, &st, WNOHANG) == 0 && ++i < tenths) { struct timespec t = {0, 100000000L}; nanosleep(&t, 0); }
+    if (i >= tenths) { kill(g_cp_pid, 9); waitpid(g_cp_pid, &st, 0); }
+    alog_val("cic_carplay exit status", st);
+    g_cp_pid = 0;
+}
+static void carplay_abort() {     /* display could not start: stop the receiver too */
+    if (g_cp_pid) { kill(g_cp_pid, 15 /* SIGTERM */); carplay_reap(50); }
+    unlink(AAP_CARPLAY_INPUT);
+    g_user_off = 1;
+}
 static void* carplay_poll_thread(void*) {
     int requested = 0;
     if (!dsp_patch_ensure()) {
         ui(g_app, MODEL_STATUS, "Could not load the patched DSP (reinstall)");
+        carplay_abort();
         g_aa_polling = 0;
         return 0;
     }
@@ -1220,6 +1236,7 @@ static void* carplay_poll_thread(void*) {
             if (waitpid(g_cp_pid, &st, WNOHANG) != 0) {
                 alog_val("cic_carplay exit status", st);
                 g_cp_pid = 0; unlink(AAP_CARPLAY_INPUT);
+                g_user_off = 1;     /* no Android Auto autoconnect right after an iPhone unplug */
                 ui(g_app, MODEL_STATUS, "CarPlay ended");
                 break;
             }
@@ -1232,13 +1249,7 @@ static void* carplay_poll_thread(void*) {
         sleep(1);
     }
     if (requested) auto_request(4);
-    if (g_cp_pid) {                 /* Disconnect CarPlay: SIGTERM sent; reap, force after 5 s */
-        int st = 0, i = 0;
-        while (waitpid(g_cp_pid, &st, WNOHANG) == 0 && ++i < 50) { struct timespec t = {0, 100000000L}; nanosleep(&t, 0); }
-        if (i >= 50) { kill(g_cp_pid, 9); waitpid(g_cp_pid, &st, 0); }
-        alog_val("cic_carplay exit status", st);
-        g_cp_pid = 0;
-    }
+    carplay_reap(50);               /* Disconnect CarPlay: SIGTERM sent; reap, force after 5 s */
     carplay_ring_drop();
     alog("=== CarPlay session end ===");
     g_aa_polling = 0;
@@ -1306,6 +1317,7 @@ static bool onConnect(void* obj, const bmw::Parcel&) {
         g_live_user = 1;
         g_aa_polling = 1;
         if (spawn(&carplay_poll_thread) != 0) {
+            carplay_abort();
             g_aa_polling = 0;
             ui(app, MODEL_STATUS, "Error starting CarPlay display");
         } else {
@@ -1381,6 +1393,12 @@ static bool onDisconnectButton(void* obj, const bmw::Parcel& p) { g_user_off = 1
 static bool onCarPlayConnect(void* obj, const bmw::Parcel& p) {
     bmw::PluginApp* app = static_cast<bmw::PluginApp*>(obj);
     if (g_aa_polling && !g_carplay_mode) { ui(app, MODEL_STATUS, "Disconnect Android Auto first"); return true; }
+    /* Disconnect CarPlay was just pressed: the poll thread is still reaping the old receiver. */
+    if (g_aa_polling && g_carplay_mode && !file_exists(AAP_CARPLAY_INPUT)) {
+        ui(app, MODEL_STATUS, "Closing previous video, wait a few seconds");
+        return true;
+    }
+    int started = 0;
     if (!g_cp_pid) {
         if (!file_exists(AAP_CARPLAY)) { ui(app, MODEL_STATUS, "cic_carplay missing (install)"); return true; }
         if (auto_busy_control() || g_iba.owns_resources() || g_iba_layer || g_iba_source_changed) {
@@ -1397,18 +1415,21 @@ static bool onCarPlayConnect(void* obj, const bmw::Parcel& p) {
                           "--size", size, "--state", AAP_CARPLAY_DIR, "--input", AAP_CARPLAY_INPUT, (char*)0);
         alog_val("cic_carplay pid", g_cp_pid);
         if (g_cp_pid <= 0) { g_cp_pid = 0; unlink(AAP_CARPLAY_INPUT); ui(app, MODEL_STATUS, "Error starting CarPlay"); return true; }
+        started = 1;
         status_line(app);
     }
     onConnect(obj, p);
-    if (g_carplay_mode) ui(app, MODEL_STATUS, "Connect the iPhone via USB...");
+    if (started && g_carplay_mode && g_aa_polling) ui(app, MODEL_STATUS, "Connect the iPhone via USB...");
     return true;
 }
 /* Disconnect CarPlay: stop the receiver; the CarPlay poll thread stops the display. */
 static bool onCarPlayDisconnect(void* obj, const bmw::Parcel&) {
     bmw::PluginApp* app = static_cast<bmw::PluginApp*>(obj);
+    if (g_aa_polling && !g_carplay_mode) return true;   /* Android Auto session: leave it alone */
     g_user_off = 1;
     if (g_cp_pid) { kill(g_cp_pid, 15 /* SIGTERM */); alog("Disconnect CarPlay pressed"); }
     unlink(AAP_CARPLAY_INPUT);
+    if (!g_aa_polling) carplay_reap(10);   /* no poll thread to reap it */
     g_live_user = 0;
     ui(app, MODEL_STATUS, "CarPlay disconnected");
     status_line(app);
@@ -1717,6 +1738,9 @@ extern "C" void aap_destroy(void* app) {
     if (!app) return;
     keys_restore();
     if (g_cp_pid) { kill(g_cp_pid, 15); unlink(AAP_CARPLAY_INPUT); }   /* no receiver left without its plugin */
+    /* The CarPlay poll thread is detached: let it reap the receiver and finish (it exits
+     * within ~1 s of the FIFO going away, plus at most 5 s of reaping) before unload. */
+    for (int i = 0; g_carplay_mode && g_aa_polling && i < 80; i++) { struct timespec t = {0, 100000000L}; nanosleep(&t, 0); }
     if (g_aux_tid_ok) { g_aux_stop = 1; pthread_join(g_aux_tid, 0); g_aux_tid_ok = 0; }   /* no plugin code may run after unload */
     auto_runtime_shutdown();
     if (g_iba_target_live && pthread_self() == g_iba_tid) {

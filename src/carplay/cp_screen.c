@@ -1,6 +1,7 @@
 /* nbt_carplay: the screen stream (step c): H.264 from the iPhone into nbt_decoder's FIFO.
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
+ * Modified 2026 for the BMW CIC port: video into cicaalive through shared memory; larger Annex B buffer (UPSTREAM.txt, git history).
  *
  * The iPhone connects to the port we gave in SETUP (stream type 110) and sends messages of a 128-byte header (u32 LE
  * body size at 0, opcode at 4) and a body: opcode 1 = the codec configuration (avcC: SPS and PPS), not encrypted;
@@ -294,7 +295,7 @@ static void* screen_thread(void* arg)
             free(out);
             body = (unsigned char*)malloc(cap);
             plain = (unsigned char*)malloc(cap);
-            out = (unsigned char*)malloc(cap * 2);
+            out = (unsigned char*)malloc(cap * 3);   /* annexb: 1-byte NAL lengths grow 2 -> 5 bytes */
             if (!body || !plain || !out)
                 break;
         }

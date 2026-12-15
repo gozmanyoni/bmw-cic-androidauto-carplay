@@ -1,7 +1,7 @@
 /* nbt_carplay_probe: first steps towards wired CarPlay on the NBT (2026-11-23).
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
- * (license and the section 7 permission for the head unit's libraries: NOTICE.md, "GPLv3 parts")
+ * (license, credits and upstream: NOTICE.md, "GPLv3 parts (cic_carplay)"; src/carplay/UPSTREAM.txt)
  *
  *   nbt_carplay_probe acp           the car's Apple authentication chip: version, certificate, one test signature
  *   nbt_carplay_probe usb           wait for an iPhone, print what it offers over USB (changes nothing)

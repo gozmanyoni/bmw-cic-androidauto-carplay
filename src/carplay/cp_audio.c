@@ -1,6 +1,7 @@
 /* nbt_carplay: CarPlay sound into the car (the NBT's audio manager, A2I).
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
+ * Modified 2026 for the BMW CIC port: serialised stream close; sound FIFO (by JayJay3071 upstream) (UPSTREAM.txt, git history).
  *
  * Streams (SETUP): 100 main (audioType media, default, alert, telephony, speechRecognition), 101 alternate (navigation
  * prompts). Each is RTP over UDP: a 12-byte header, the payload sealed with ChaCha20-Poly1305 (AAD = header bytes
@@ -62,6 +63,7 @@ struct queue {
 enum { Q_MEDIA, Q_PROMPT, Q_N };
 static struct queue g_q[Q_N];
 static pthread_mutex_t g_m = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t g_close = PTHREAD_MUTEX_INITIALIZER;   /* main and the AirPlay session may close at once */
 
 static void q_init(struct queue* q, const char* name, unsigned cap, unsigned reserve)
 {
@@ -299,6 +301,7 @@ int audio_stream_open(int type, const char* audio_type, unsigned long long forma
 void audio_stream_close(int type)
 {
     int i;
+    pthread_mutex_lock(&g_close);
     for (i = 0; i < 3; ++i) {
         struct stream* s = &g_s[i];
         if (!s->on || (type >= 0 && s->type != type))
@@ -318,6 +321,7 @@ void audio_stream_close(int type)
         pthread_mutex_unlock(&g_m);
         s->on = 0;
     }
+    pthread_mutex_unlock(&g_close);
 }
 
 void audio_feedback(struct bp* streams, unsigned long long ntp)

@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased (feature/carplay-cic-native)
+
+### New features
+
+- **Wired CarPlay (experimental)**: `cic_carplay` receiver (GPL-3.0-only, ported
+  from nbt-android-auto; based on LIVI by Lasse Heitgres) with **Connect CarPlay** /
+  **Disconnect CarPlay** buttons; MFi signing in software from `MFI.P7B` + `MFI.PK8`.
+  Video and iDrive only, no CarPlay audio. Build with `--carplay-deps`; see README.
+
+### Fixes
+
+- CarPlay receiver: timing-jitter random source when the CIC has no `/dev/urandom`
+  (it previously could not start); pair-verify stack overflow; bplist length wrap and
+  shared-reference blow-up; Annex B buffer overflow with 1-byte NAL lengths; audio
+  streams closed twice at shutdown.
+- Plugin: no orphaned/zombie receiver when the display cannot start; Disconnect then
+  Connect CarPlay in quick succession; Disconnect CarPlay no longer hides a running
+  Android Auto session; no AA autoconnect right after a CarPlay session; the CarPlay
+  poll thread finishes before the plugin unloads; two status texts translated.
+- Installer: the MFi key is never world-readable. build.py: `cic_carplay` stripped,
+  `--carplay-only` requires `--carplay-deps`, MFi reminders, GPL source note in the zip.
+- Licensing: NOTICE.md "GPLv3 parts (cic_carplay)" with upstream, LIVI, xcertplay,
+  lwIP and Monocypher credits; per-file modification notices.
+
 ## 1.1.2 (2026-11-26)
 
 Based on PR #23 (@dertechnikfrea) with review fixes. Not yet car-tested as a

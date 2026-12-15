@@ -102,6 +102,8 @@ static const AapText kAapTexts[] = {
  {{"CarPlay ended", "CarPlay finalizado", "CarPlay beendet", "CarPlay terminé", "CarPlay terminato", "CarPlay beëindigd", "CarPlay terminado"}},
  {{"cic_carplay missing (install)", "Falta cic_carplay (instalar)", "cic_carplay fehlt (installieren)", "cic_carplay manquant (installer)", "cic_carplay mancante (installare)", "cic_carplay ontbreekt (installeren)", "Falta cic_carplay (instalar)"}},
  {{"Error starting CarPlay", "Error al iniciar CarPlay", "Fehler beim Start von CarPlay", "Erreur au démarrage de CarPlay", "Errore avvio CarPlay", "Fout bij starten CarPlay", "Erro ao iniciar o CarPlay"}},
+ {{"Error starting CarPlay display", "Error al iniciar la pantalla de CarPlay", "Fehler beim Start der CarPlay-Anzeige", "Erreur au démarrage de l'affichage CarPlay", "Errore avvio display CarPlay", "Fout bij starten CarPlay-weergave", "Erro ao iniciar o ecrã do CarPlay"}},
+ {{"Waiting for CarPlay video...", "Esperando vídeo de CarPlay...", "Warte auf CarPlay-Video...", "En attente de la vidéo CarPlay...", "In attesa del video CarPlay...", "Wachten op CarPlay-video...", "A aguardar o vídeo do CarPlay..."}},
  {{"Screen: ", "Pantalla: ", "Bild: ", "Écran : ", "Schermo: ", "Scherm: ", "Ecrã: "}},
  {{"Normal", "Normal", "Normal", "Normal", "Normale", "Normaal", "Normal"}},
  {{"Centred", "Centrada", "Zentriert", "Centré", "Centrato", "Gecentreerd", "Centrado"}},

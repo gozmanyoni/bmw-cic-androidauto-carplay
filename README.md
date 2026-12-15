@@ -17,7 +17,7 @@ own video DSP (TI DM642) for decoding, the car's audio path and the iDrive contr
 | Leave / return to AA (MENU, Back, AA exit icon) | ✅ |
 | Phone calls | via the car's Bluetooth (HFP), as usual |
 | Microphone / Assistant / voice search | ❌ not implemented |
-| Full screen 1280x480 | ❌ DSP limit (see [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)) |
+| Full screen 1280x480 | ❌ DSP limit (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)) |
 
 Known issues: occasional short audio cuts or video freezes when the DSP is at 100%
 (maps with a lot of movement), and about 0.5 s of latency.
@@ -43,15 +43,17 @@ Known issues: occasional short audio cuts or video freezes when the DSP is at 10
 
 **Multimedia → Android Auto** shows a page with:
 
-* **Conectar Android Auto** (connect): starts AA. Plug the phone into the USB port;
+* **Connect**: starts AA. Plug the phone into the USB port;
   AA appears after a few seconds. The iDrive rotary, push and directions go to the
-  phone. **MENU** or **Volver** (back) return to the car UI without closing AA;
-  pressing *Conectar* again brings AA back.
-* **Logs ON/OFF**: enables or disables logging. **By default nothing is written
-  anywhere.** With logs ON, files go to `/mnt/hbdebug/aap/logs/`; the next time the
-  CIC boots with the install stick plugged in, they are copied to the stick
-  (`AALOGS/`) and deleted from the CIC.
-* **Estado** (status): one line describing what is happening.
+  phone. **MENU** or **Back** return to the car UI without closing AA;
+  pressing *Connect* again brings AA back. **Disconnect** ends the session.
+* **Zoom Mode**, **Switch Audio** (BT audio / AA audio), **Autoconnect**.
+* **Logging**: enables or disables logging. **By default nothing is written
+  anywhere.** With logging on, files go to `/mnt/hbdebug/aap/logs/`; the next time the
+  installer runs from the stick, they are copied to it (`AALOGS/`) and deleted from the CIC.
+* **Connect CarPlay** / **Disconnect CarPlay**: wired CarPlay, experimental and
+  optional; see [CarPlay (experimental)](#carplay-experimental).
+* A status line describing what is happening.
 
 Status texts follow the language set on the CIC (read from the HMI when the page
 opens and on every button press): English, Spanish, German, French, Italian, Dutch
@@ -70,6 +72,9 @@ those addresses are added.
    phone rejects the connection.
 4. With the car on, plug in the stick and **restart the CIC**. The CIC only runs
    `copie_scr.sh` while booting; a stick inserted later is ignored.
+   (TODO: the header of `installer/copie_scr.plain.sh` says the opposite: the stick is
+   run when plugged in *after* the CIC has fully started. If nothing happens one way,
+   try the other, and check for `AAINSTALL.TXT` on the stick.)
 5. The installer copies only what changed and **reboots the CIC by itself** only if
    it installed something. It leaves `AAINSTALL.TXT` on the stick.
 6. Remove the stick (the car has a single USB port, needed for the phone).
@@ -92,7 +97,8 @@ The ready-made `AAPlugin-<version>-usb.zip` from the GitHub Releases page contai
 the same `usb/` content.
 
 To update, repeat the steps with the new version. To uninstall, delete
-`Plugins/AAP` (remounting the flash read-write) and `/mnt/hbdebug/aap`.
+`Plugins/AAP` (remounting the flash read-write) and `/mnt/hbdebug/aap` (this also
+removes CarPlay: `cic_carplay`, the MFi files and the iPhone pairing).
 
 ## Building
 
@@ -157,8 +163,128 @@ If the `certs/` folder (create it next to `tools/`) contains one `*.crt` and one
 `*.key` (PEM), `build.py` copies them to the stick root as `AAHU.CRT` / `AAHU.KEY`,
 so both `out/usb/` and the zip are ready to use with no manual step. If either is
 missing the build still works and just reminds you to add them by hand.
-`certs/` is in `.gitignore` and is never pushed, but **a zip built this way contains
-your private key: do not publish it** (for example as a GitHub release).
+`certs/` is in `.gitignore`, **but `certs/AAHU.CRT` and `certs/AAHU.KEY` are already
+tracked in this repository** (since commit 9c6a433), so `.gitignore` does not apply to
+them; never add your own key to git. **A zip built this way contains your private
+key: do not publish it** (for example as a GitHub release). The same applies to the
+CarPlay MFi files (`certs/*.p7b` + `certs/*.pk8`, see below).
+
+## CarPlay (experimental)
+
+> **Experimental.** Wired CarPlay on the same AAPlugin page, through a separate
+> receiver program, `cic_carplay`. **Video and iDrive only: no CarPlay audio or
+> microphone in this build** (the receiver is always started with audio off; calls and
+> music stay on the car's Bluetooth). Tested so far with an iPhone 15 Pro Max on iOS 27.
+> `cic_carplay` is GPL-3.0-only, ported from
+> [nbt-android-auto](https://github.com/JayJay3071/nbt-android-auto) (Valentin Radu's
+> nbt_carplay). **Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)**;
+> protocol reference [xcertplay](https://github.com/shilapi/xcertplay). See
+> [NOTICE.md](NOTICE.md), "GPLv3 parts (cic_carplay)".
+
+### 1. What you need
+
+* Everything from [Building](#building) (QNX 6.3 SH4 toolchain, Python 3.8+, the
+  mbed TLS submodule).
+* **lwIP 2.2.1** and **Monocypher 4.0.2** (step 2).
+* **An Apple MFi accessory certificate (`.p7b`, PKCS#7) and its private key (`.pk8`,
+  PKCS#8). Not provided by this project.** The CIC has no reachable Apple
+  authentication chip, so `cic_carplay` signs in software with these files. They are
+  Apple-confidential MFi credentials: only use credentials you are entitled to use,
+  and never commit or publish them.
+  * certificate: DER or PEM, at most 1280 bytes;
+  * key: **unencrypted** PKCS#8, DER or PEM, RSA (behaves as an ACP 2.0 chip) or
+    EC P-256 (ACP 3.0).
+
+### 2. Get lwIP and Monocypher
+
+Put both in one folder (any path; here `carplay-deps/` next to the repo) so that
+`carplay-deps/lwip/src/core/init.c` and `carplay-deps/monocypher/src/monocypher.c` exist:
+
+```bash
+git clone --branch STABLE-2_2_1_RELEASE --depth 1 https://git.savannah.nongnu.org/git/lwip.git carplay-deps/lwip
+```
+
+```bash
+git clone --branch 4.0.2 --depth 1 https://github.com/LoupVaillant/Monocypher.git carplay-deps/monocypher
+```
+
+(These tags are commits `77dcd25a` and `0d85f98c`.) There is no environment
+variable for this folder: pass it with `--carplay-deps`.
+
+### 3. Build
+
+```bash
+python tools/build.py --carplay-deps carplay-deps
+```
+
+This builds the normal Android Auto payload **plus** `out/build/cic_carplay`, and
+puts it in `out/usb/AAP/`. The zip also gets `CIC_CARPLAY-LICENSE-GPL-3.0.txt` and
+the CarPlay notes in `AAPLUGIN-INSTALL.txt`.
+`--carplay-only` (together with `--carplay-deps`) only compiles `cic_carplay` and
+does **not** stage `out/usb/`: use it to check that the receiver builds.
+
+### 4. Add the MFi files
+
+Either copy them to the **stick root** yourself as `MFI.P7B` and `MFI.PK8`, or put
+exactly one `*.p7b` and one `*.pk8` in `certs/` before building; `build.py` then copies
+them to `out/usb/` (and into the zip, **which must then never be published**). Both are
+needed: with only one, the installer installs neither and writes a warning to
+`AAINSTALL.TXT`. They are installed as `/mnt/hbdebug/aap/carplay/mfi.p7b` and
+`mfi.pk8` (mode 600).
+
+### 5. Install
+
+Exactly as in [Installation](#installation). `AAINSTALL.TXT` should list
+`INSTALLED /mnt/hbdebug/aap/cic_carplay` and the two `mfi.*` files.
+
+### 6. Use it
+
+1. If Android Auto is running, press **Disconnect** first (otherwise the page says
+   "Disconnect Android Auto first").
+2. **Multimedia → Android Auto → Connect CarPlay**. Status: "Connect the iPhone via USB...".
+3. Plug the iPhone into the car's USB port. The first time, accept **Trust This
+   Computer?** on the phone. The pairing keys are created once (this takes 12–24 s on
+   the CIC) and kept in `/mnt/hbdebug/aap/carplay/`.
+4. "Waiting for CarPlay video..." and then CarPlay appears. Rotary, push, directions
+   and back go to the phone. **MENU** returns to the car UI; **Connect CarPlay** brings
+   CarPlay back. The current Zoom Mode sets the size the phone draws.
+5. **Disconnect CarPlay**, or unplugging the phone, ends the session ("CarPlay
+   disconnected" / "CarPlay ended"). Autoconnect does not start Android Auto by
+   itself after a CarPlay session; press **Connect** for that.
+
+### 7. Logs and checks
+
+Turn **Logging** on before **Connect CarPlay**. The receiver writes
+`/mnt/hbdebug/aap/logs/carplay.log` (video: `cicaalive.log`, plugin: `plugin.log`),
+copied to `AALOGS/` on the stick at the next install run. A good session logs
+`nbt_carplay: <W>x<H> at 30 fps, state in ...` and ends with `nbt_carplay: over`.
+
+Over telnet, with the phone unplugged and nothing connected:
+
+* `/mnt/hbdebug/aap/cic_carplay --probe-usb`, then plug in the iPhone: expect
+  `usb probe: multiplexor and NCM endpoints opened`.
+* `/mnt/hbdebug/aap/cic_carplay --probe-acp`: with the MFi files installed it signs a
+  test digest.
+
+### 8. Troubleshooting
+
+| Symptom | Cause / fix |
+|---|---|
+| "cic_carplay missing (install)" | built without `--carplay-deps`; rebuild and reinstall |
+| "Disconnect Android Auto first" | an AA session is running; press **Disconnect** |
+| "Closing previous video, wait a few seconds" | the previous session is still closing; press again after a few seconds |
+| "CarPlay ended" at once, `mfi:` errors in `carplay.log` | `MFI.P7B` / `MFI.PK8` missing, only one installed, wrong format, encrypted key or certificate over 1280 bytes |
+| `random: no random device, using timing jitter` | normal on the CIC (it has no `/dev/urandom`); the seed is kept in `carplay/random.seed` |
+| Phone no longer trusts the car | delete `/mnt/hbdebug/aap/carplay/pair-*` (keep `mfi.*`) and pair again |
+| No sound from CarPlay | expected: CarPlay audio is not enabled in this build |
+
+### 9. Remove CarPlay only
+
+Over telnet: `rm -f /mnt/hbdebug/aap/cic_carplay` and `rm -rf /mnt/hbdebug/aap/carplay`
+(this deletes your MFi key and the pairing). A later install from a stick that still
+has `AAP/cic_carplay` or `MFI.*` puts them back.
+
+Bench-only tools (host tests, `carplay-bench.sh`): [docs/CARPLAY_BENCH.md](docs/CARPLAY_BENCH.md).
 
 ## Layout
 
@@ -175,7 +301,9 @@ patches/                      our patch to mbed TLS (applied to a copy at build 
 third_party/mbedtls           mbed TLS 3.6.7 (git submodule)
 tools/encdec_sh.py            copie_scr.sh encoding expected by the CIC
 tools/hmi_profile.py          finds the plugin's addresses in another HmiMain build
-docs/ARQUITECTURA.md          how it works inside (Spanish)
+docs/ARCHITECTURE.md          how it works inside (Spanish original: ARQUITECTURA.md)
+docs/FINDINGS.md              contributor findings (Spanish original: HALLAZGOS.md)
+docs/CARPLAY_BENCH.md         CarPlay bench and developer notes
 ```
 
 ## Optional settings
@@ -263,6 +391,13 @@ any **noncommercial** purpose. Selling it, selling it pre-installed, or includin
 in a paid product or service requires written permission from
 [josemalm32](https://github.com/josemalm32). See [NOTICE.md](NOTICE.md) (includes
 mbed TLS, Apache-2.0).
+
+**Exception: the CarPlay receiver** (`src/carplay/`, `cic_carplay`) is **GPL-3.0-only**
+(`src/carplay/LICENSE-GPL-3.0.txt`), © Valentin Radu, the nbt-android-auto
+contributors and the CIC port's authors. Based on LIVI by Lasse Heitgres
+(https://github.com/f-io/LIVI). It is statically linked with lwIP (BSD-3-Clause) and
+Monocypher (CC0-1.0 / BSD-2-Clause). See NOTICE.md, "GPLv3 parts (cic_carplay)",
+including its open licensing item.
 
 ## Disclaimer
 

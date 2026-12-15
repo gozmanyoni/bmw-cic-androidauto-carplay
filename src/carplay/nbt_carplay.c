@@ -1,8 +1,9 @@
-/* nbt_carplay: wired CarPlay on the NBT, one iPhone session (started by native_service when an iPhone is plugged in;
- * docs/CARPLAY.md).
+/* cic_carplay (upstream nbt_carplay): wired CarPlay, one iPhone session. On the CIC it is started by the AAPlugin
+ * "Connect CarPlay" button with --size/--state/--input/--log (README.md, "CarPlay"; upstream docs/CARPLAY.md).
  * SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Valentin Radu
- * (license and the section 7 permission for the head unit's libraries: NOTICE.md, "GPLv3 parts")
+ * Modified 2026 for the BMW CIC port: CIC receiver (cic_carplay): plugin FIFO input, CIC paths, defaults and options (UPSTREAM.txt, git history).
+ * (license, credits and upstream: NOTICE.md, "GPLv3 parts (cic_carplay)"; src/carplay/UPSTREAM.txt)
  *
  *   USB (cp_usb.c)        the iPhone's CarPlay configuration: multiplexor + NCM
  *   network (cp_ncm.c)    NCM <-> lwIP, IPv6 link-local (step a)
@@ -19,7 +20,9 @@
  *   --stop-after   end N seconds (default 15) after that step worked: usb = configuration and pipes, iap2 =
  *                  CarPlayStartSession sent, net = the iPhone connected to us over NCM, airplay = pairing and the
  *                  screen stream set up, video = 60 frames written
- * Environment (native_service): NBT_AA_MEDIA_OUT (default input_stereo_1), NBT_AA_PROMPT_OUT (prompts while another
+ * CIC: also --mfi-cert/--mfi-key (default: the installed mfi.p7b/mfi.pk8 in --state), --size WxH, --log FILE,
+ * --probe-usb, --probe-acp; CIC_CARPLAY_ENTROPY_FILE overrides the random source.
+ * Environment (NBT upstream, native_service): NBT_AA_MEDIA_OUT (default input_stereo_1), NBT_AA_PROMPT_OUT (prompts while another
  * source plays, e.g. input_stereo_3), NBT_AUX_SOURCE (our main source, default f6), NBT_KNOB_INVERT=1.
  * Exit status: 0 after a session, 1 when it could not start, 2 wrong arguments.
  */
