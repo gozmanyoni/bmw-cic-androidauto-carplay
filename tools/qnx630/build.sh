@@ -7,6 +7,8 @@
 #   tools/qnx630/build.sh shell                 a shell with the toolchain on PATH
 #
 # QNX630_DIR  the tree made by extract_qnx630.py (default ~/qnx630)
+# TI_CGT      the TI C6000 7.4.24 tools for the DSP blobs (default ~/ti/c6000_7.4.24 when it has bin/cl6x; Linux
+#             installer, run in this container: see cpl/README.md). Without it, use: build.sh cpl --no-blob
 # Passed into the container when set (host directories; ones outside the repository are mounted read-only):
 # ICONS_DIR, MFI_DIR, MBEDTLS_DIR, TI_CGT, DSP_BUILD. Output goes to the build.py default inside the repository
 # unless you pass --out /src/<dir>.
@@ -21,6 +23,9 @@ fi
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1 || [ "$ROOT/tools/qnx630/Dockerfile" -nt "$ROOT/tools/qnx630/.image" ]; then
     docker build --platform linux/386 -t "$IMAGE" "$ROOT/tools/qnx630"
     touch "$ROOT/tools/qnx630/.image"
+fi
+if [ -z "${TI_CGT:-}" ] && [ -x "$HOME/ti/c6000_7.4.24/bin/cl6x" ]; then
+    TI_CGT=$HOME/ti/c6000_7.4.24
 fi
 what=${1:-cpl}
 [ $# -gt 0 ] && shift

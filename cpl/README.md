@@ -64,7 +64,19 @@ tools/qnx630/build.sh aa                                                    # AA
 `build.sh` mounts the repository at `/src` and passes `ICONS_DIR`, `MFI_DIR`, `MBEDTLS_DIR`, `TI_CGT` and
 `DSP_BUILD` through, mounting the ones outside the repository read-only. Output goes to `build.py`'s default
 (`cpl/out`, `aa/out`). `QNX630_DIR` picks another toolchain directory; `build.sh shell` opens a shell with the tools
-on `PATH`. Only the SH4 tools run in the container: the TI C6000 tools for the DSP blobs are not covered.
+on `PATH`.
+
+The TI C6000 7.4.24 tools for the DSP blobs run in the same container. Download
+`ti_cgt_c6000_7.4.24_linux_installer_x86.bin` from <https://www.ti.com/tool/download/C6000-CGT/7.4.24> (TI account
+and export approval), then install it, which accepts TI's license:
+
+```bash
+docker run --rm --platform linux/386 -v ~/Downloads/ti_cgt_c6000_7.4.24_linux_installer_x86.bin:/i.bin:ro \
+    -v ~/ti:/opt/ti qnx630-sh4 sh -c 'cp /i.bin /tmp/i && chmod +x /tmp/i && /tmp/i --mode unattended --prefix /opt/ti'
+```
+
+The installer adds `c6000_7.4.24` to the prefix, so this gives `~/ti/c6000_7.4.24`, which `build.sh` uses as `TI_CGT`
+when `TI_CGT` is not set. With it `build.sh cpl` builds the blobs too; without it, use `build.sh cpl --no-blob`.
 
 ## Installing
 
