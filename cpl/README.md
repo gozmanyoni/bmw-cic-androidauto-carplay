@@ -15,7 +15,8 @@ submodules), the c64avc decoder from `com/c64avc/` and the RTL8821CU firmware fr
 ## What you need
 
 - **QNX Momentics 6.3.0 SP3**, its SH4 GNU tools (`ntosh-gcc-3.3.5` ...): `QNX_HOST` / `QNX_TARGET` point at it.
-  Only the GNU tools are run (no qcc, no licence check).
+  Only the GNU tools are run (no qcc, no licence check). No Windows machine? See
+  [Building on macOS or Linux](#building-on-macos-or-linux-docker).
 - **TI C6000 code generation tools 7.4.24** (the last release for the plain C64x): `TI_CGT` points at it.
 - Python 3.9+, and Pillow for `cpl/tools/make_oem_icon.py`.
 - An **MFi identity** (`certificate.p7b`, `identity.pk8`: an Apple MFi accessory certificate and its private key,
@@ -44,6 +45,26 @@ The stick is `out/usb/` (copy its contents to the root of a FAT32 stick); `out/c
 without the MFi identity, `out/cic_cpl-recovery.zip` is a stick that uninstalls CarPlay, and `out/cic_cpl-fs0.zip`
 is a read-only stick that dumps `/dev/fs0` (also buildable standalone with `cpl/tools/build_fs0_stick.py`). `--no-blob`
 builds without the DSP decoder blobs (the TI tools are then not needed).
+
+### Building on macOS or Linux (Docker)
+
+The **Linux-host** ISO of QNX Momentics 6.3.0 SP3 has the same SH4 tools as 32-bit x86 Linux programs. Its 2006
+installer does not run on a current system, and is not needed: `tools/qnx630/extract_qnx630.py` unpacks the
+toolchain straight from the ISO's installer payload (the SH4 host tools and target files, the 6.3.2 Core OS update
+on the same ISO laid over them, and the `ntosh-*` names and `libX.so` links the installer would make).
+`tools/qnx630/build.sh` then runs `build.py` in a `linux/386` Docker container (QEMU on Apple Silicon, about 5 minutes
+for a full build).
+
+```bash
+python3 tools/qnx630/extract_qnx630.py /path/to/qnx-momentics-...-6.3.0-sp3-linux-host.iso   # once: -> ~/qnx630
+MFI_DIR=/path/to/mfi ICONS_DIR=/path/to/icons tools/qnx630/build.sh cpl     # or: build.sh cpl --no-blob
+tools/qnx630/build.sh aa                                                    # AAPlugin
+```
+
+`build.sh` mounts the repository at `/src` and passes `ICONS_DIR`, `MFI_DIR`, `MBEDTLS_DIR`, `TI_CGT` and
+`DSP_BUILD` through, mounting the ones outside the repository read-only. Output goes to `build.py`'s default
+(`cpl/out`, `aa/out`). `QNX630_DIR` picks another toolchain directory; `build.sh shell` opens a shell with the tools
+on `PATH`. Only the SH4 tools run in the container: the TI C6000 tools for the DSP blobs are not covered.
 
 ## Installing
 

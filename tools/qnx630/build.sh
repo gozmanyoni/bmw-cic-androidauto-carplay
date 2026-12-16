@@ -1,0 +1,45 @@
+#!/bin/sh
+# Builds with the QNX 6.3.0 SP3 SH4 toolchain in Docker (linux/386), on macOS or Linux.
+#
+#   tools/qnx630/build.sh                       cpl/tools/build.py (CarPlay)
+#   tools/qnx630/build.sh aa                    aa/tools/build.py (Android Auto)
+#   tools/qnx630/build.sh cpl --no-blob         arguments after the project go to its build.py
+#   tools/qnx630/build.sh shell                 a shell with the toolchain on PATH
+#
+# QNX630_DIR  the tree made by extract_qnx630.py (default ~/qnx630)
+# Passed into the container when set (host directories; ones outside the repository are mounted read-only):
+# ICONS_DIR, MFI_DIR, MBEDTLS_DIR, TI_CGT, DSP_BUILD. Output goes to the build.py default inside the repository
+# unless you pass --out /src/<dir>.
+set -e
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+QNX=${QNX630_DIR:-$HOME/qnx630}
+IMAGE=qnx630-sh4
+if [ ! -x "$QNX/host/linux/x86/usr/bin/ntosh-gcc-3.3.5" ]; then
+    echo "no toolchain in $QNX: python3 tools/qnx630/extract_qnx630.py <6.3.0 SP3 Linux-host ISO>" >&2
+    exit 1
+fi
+if ! docker image inspect "$IMAGE" >/dev/null 2>&1 || [ "$ROOT/tools/qnx630/Dockerfile" -nt "$ROOT/tools/qnx630/.image" ]; then
+    docker build --platform linux/386 -t "$IMAGE" "$ROOT/tools/qnx630"
+    touch "$ROOT/tools/qnx630/.image"
+fi
+what=${1:-cpl}
+[ $# -gt 0 ] && shift
+envs=""
+for v in ICONS_DIR MFI_DIR MBEDTLS_DIR TI_CGT DSP_BUILD; do
+    eval "val=\${$v:-}"
+    [ -n "$val" ] || continue
+    [ -e "$val" ] || { echo "$v=$val does not exist" >&2; exit 1; }
+    abs=$(cd "$val" && pwd)
+    case "$abs/" in
+        "$ROOT"/*) envs="$envs -e $v=/src${abs#"$ROOT"}" ;;          # inside the repo: already mounted
+        *)         envs="$envs -v $abs:/ext/$v:ro -e $v=/ext/$v" ;;  # outside (MFI_DIR...): read-only mount
+    esac
+done
+tty="-i"; [ -t 0 ] && tty="-it"
+case "$what" in
+    cpl|aa) set -- python3 "$what/tools/build.py" "$@" ;;
+    shell)  set -- bash ;;
+    *)      echo "usage: $0 [cpl|aa|shell] [build.py arguments]" >&2; exit 2 ;;
+esac
+# shellcheck disable=SC2086
+exec docker run --rm $tty --platform linux/386 -v "$QNX:/opt/qnx630:ro" -v "$ROOT:/src" -w /src $envs "$IMAGE" "$@"

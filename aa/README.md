@@ -135,6 +135,9 @@ head-unit certificates) to a copy in `out/build/`; the submodule is never modifi
 * Check: `ntosh-gcc-3.3.5 --version` must print `3.3.5 (qnx-nto)` and
   `target/qnx6/shle/lib/libc.so.2` must exist.
 
+On macOS or Linux, the Linux-host ISO of 6.3.0 SP3 works instead, through Docker and without its installer: see
+[Building on macOS or Linux](../cpl/README.md#building-on-macos-or-linux-docker) (`tools/qnx630/build.sh aa`).
+
 You also need Python 3.8 or newer.
 
 ### 3. Build
