@@ -53,7 +53,9 @@ REPO = ROOT.parent
 AA = REPO / 'aa'
 DSP = REPO / 'com/c64avc'
 SRC = ROOT / 'src'
-DSP_BUILD = Path(os.environ.get('DSP_BUILD') or REPO / 'build/dsp')
+# STAGET=1: the blobs log the decoder's stage times (com/c64avc/src/c64avc_timing.h); built apart from the normal ones
+STAGET = os.environ.get('STAGET') == '1'
+DSP_BUILD = Path(os.environ.get('DSP_BUILD') or REPO / ('build/dsp-staget' if STAGET else 'build/dsp'))
 # h264blob.bin = "AAPB" header (5 LE words: magic, format, load address, length,
 # FNV-1a 32 of the data), then blob.bin. dspload (cpl/src/dsp/dspload) checks all of it.
 BLOB_FILE_MAGIC, BLOB_FILE_FORMAT = 0x42504141, 1
@@ -545,7 +547,7 @@ def main():
     check_no_host_paths(usb, out)
 
     # The release zip is the stick without MFI/ (kept in out/usb/ only).
-    rel = out / f'cic_cpl-{cp_ver}.zip'
+    rel = out / f'cic_cpl-{cp_ver}{"-staget" if STAGET else ""}.zip'
     with zipfile.ZipFile(rel, 'w', zipfile.ZIP_DEFLATED) as z:
         for f in sorted(usb.rglob('*')):
             rel_parts = f.relative_to(usb).parts

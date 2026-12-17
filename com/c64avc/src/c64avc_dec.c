@@ -8,6 +8,7 @@
 #include <c6x.h>
 #endif
 #include "c64avc_internal.h"
+#include "c64avc_timing.h"
 
 #define C64AVC_MAGIC     0x43363441u /* 'C64A' */
 #define DBK_FLAG_INTRA   0x01u
@@ -891,6 +892,13 @@ static void dec_bs_refill(dec_bs_stream_t *bs, c64avc_cabac_t *c, int track_base
     c->end = bs->buf + bs->len;
 }
 
+/* a wait of the row's end (c64avc_timing.h) */
+#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
+#define ROW_WAIT(scr) c64avc_tm_out_wait(scr)
+#else
+#define ROW_WAIT(scr) c64avc_qdma_wait(scr)
+#endif
+
 /* End-of-MB-row pipeline (30 calls/frame, cold in SDRAM): save intra_top, deblock, row_cb, QDMA flush + L2 pad, yield.
  * Returns 1 if yield_cb may have clobbered L2SCR (caller must reload bs_buf). */
 #ifdef _TMS320C6X
@@ -918,12 +926,15 @@ static int dec_finish_mb_row(c64avc_dec_t *dec, const c64avc_sps_t *sps, uint32_
     uint8_t *right_uv = scr->ref_buf[0] + 1600u;   /* 10 * 32 = 320 B (1600..1919) */
     uint32_t r;
 
+    C64_TM_LAP(loop);
+
     /* 1. Save un-deblocked bottom row for row (mb_y + 1) intra prediction (L2 -> L2) */
     dec_copy_l2_aligned16(dec->intra_top_y, scr->row_y[15], width_px);
     dec_copy_l2_aligned16(dec->intra_top_uv, scr->row_uv[7], width_px);
 
     /* 2. Deblock MB row mb_y in-place in L2 SRAM (reads row mb_y - 1 metadata from dec->top_mb) */
     c64avc_deblock_mb_row(dec, mb_y);
+    C64_TM_LAP(dbk);
 
     /* 3. Optional direct-from-L2 finalized-row callback */
     if (dec->row_cb != NULL) {
@@ -933,6 +944,7 @@ static int dec_finish_mb_row(c64avc_dec_t *dec, const c64avc_sps_t *sps, uint32_
                     n_top,
                     scr->row_y[0], scr->row_uv[0], n_cur,
                     C64AVC_MAX_WIDTH);
+        C64_TM_START();
     }
 
     /* 4. Start dbk_top QDMA flush first so pad-strip build & top_mb copy overlap EDMA */
@@ -960,7 +972,7 @@ static int dec_finish_mb_row(c64avc_dec_t *dec, const c64avc_sps_t *sps, uint32_
 
     /* Ensure dbk_top QDMA finished before overwriting dbk_top_y/uv below */
     if (n_top > 0u) {
-        c64avc_qdma_wait(scr);
+        ROW_WAIT(scr);
     }
 
     /* 6. Submit row_y/uv (2 QDMAs <= L2ALLOC3) and overlap L2->L2 dbk_top preservation */
@@ -978,14 +990,14 @@ static int dec_finish_mb_row(c64avc_dec_t *dec, const c64avc_sps_t *sps, uint32_
             dec_copy_l2_aligned16(dec->dbk_top_uv[r], scr->row_uv[6u + r], width_px);
         }
     }
-    c64avc_qdma_wait(scr);
+    ROW_WAIT(scr);
 
     /* Flush left/right 32-byte pad strips in pairs (<= 2 QDMAs in flight for L2ALLOC3=2) */
     c64avc_qdma_copy_2d(pic->y + y_start * C64AVC_DPB_STRIDE_Y - C64AVC_PAD_Y, C64AVC_DPB_STRIDE_Y,
                         left_y, 32u, 32u, n_tot);
     c64avc_qdma_copy_2d(pic->y + y_start * C64AVC_DPB_STRIDE_Y + width_px, C64AVC_DPB_STRIDE_Y,
                         right_y, 32u, 32u, n_tot);
-    c64avc_qdma_wait(scr);
+    ROW_WAIT(scr);
     c64avc_qdma_copy_2d(pic->uv + (y_start >> 1) * C64AVC_DPB_STRIDE_UV - C64AVC_PAD_Y, C64AVC_DPB_STRIDE_UV,
                         left_uv, 32u, 32u, n_tot_uv);
     c64avc_qdma_copy_2d(pic->uv + (y_start >> 1) * C64AVC_DPB_STRIDE_UV + width_px, C64AVC_DPB_STRIDE_UV,
@@ -996,7 +1008,7 @@ static int dec_finish_mb_row(c64avc_dec_t *dec, const c64avc_sps_t *sps, uint32_
         uint8_t *puv = scr->ref_buf[1] + 1408u;
         dec_build_pad_row_y(py, scr->row_y[0], width_px);
         dec_build_pad_row_uv(puv, scr->row_uv[0], width_px);
-        c64avc_qdma_wait(scr);
+        ROW_WAIT(scr);
         c64avc_qdma_rep_row(pic->y - C64AVC_PAD_Y * C64AVC_DPB_STRIDE_Y - C64AVC_PAD_Y,
                             C64AVC_DPB_STRIDE_Y, py, C64AVC_DPB_STRIDE_Y, C64AVC_PAD_Y);
         c64avc_qdma_rep_row(pic->uv - C64AVC_PAD_UV * C64AVC_DPB_STRIDE_UV - C64AVC_PAD_Y,
@@ -1005,7 +1017,7 @@ static int dec_finish_mb_row(c64avc_dec_t *dec, const c64avc_sps_t *sps, uint32_
     if (mb_y + 1u == mb_h) {
         uint8_t *py  = scr->ref_buf[1];
         uint8_t *puv = scr->ref_buf[1] + 1408u;
-        c64avc_qdma_wait(scr);
+        ROW_WAIT(scr);
         dec_build_pad_row_y(py, scr->row_y[15], width_px);
         dec_build_pad_row_uv(puv, scr->row_uv[7], width_px);
         c64avc_qdma_rep_row(pic->y + height_px * C64AVC_DPB_STRIDE_Y - C64AVC_PAD_Y,
@@ -1015,7 +1027,9 @@ static int dec_finish_mb_row(c64avc_dec_t *dec, const c64avc_sps_t *sps, uint32_
     }
 
     /* Wait for final pad batch before audio yield (L2SCR now holds zero live state) */
-    c64avc_qdma_wait(scr);
+    ROW_WAIT(scr);
+
+    C64_TM_LAP(out);
 
     /* 8. Audio pool yield point (L2SCR now holds zero live state; detect clobber for bs_buf reload) */
     dec->cur_mb_y_done = (uint8_t)(mb_y + 1u);
@@ -1028,6 +1042,7 @@ static int dec_finish_mb_row(c64avc_dec_t *dec, const c64avc_sps_t *sps, uint32_
         }
         memcpy(scr->bs_buf[1] + DEC_BS_SENTINEL_OFF, &sent, 4u);
         dec->yield_cb(dec->yield_cb_user, mb_y);
+        C64_TM_START();
         if (dec->scr != scr || dec->scr->qdma_marker_src[0] != marker) {
             return 1;
         }
@@ -1370,7 +1385,9 @@ int c64avc_decode_nal(c64avc_dec_t *dec, const uint8_t *nal, uint32_t nal_len,
                           (int)dec->sh.cabac_init_idc);
         c64avc_cabac_slice_start(dec, pps);
 
+        C64_TM_START();
         rc = dec_decode_slice_data(dec, sps, pps, &bs);
+        C64_TM_LAP(loop);
         if (rc < 0) {
             dec->pic_active = 0u;
             dec->mbs_decoded = 0u;

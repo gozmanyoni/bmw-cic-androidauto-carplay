@@ -11,8 +11,10 @@
 #             installer, run in this container: see cpl/README.md). Without it, use: build.sh cpl --no-blob
 # Passed into the container when set (host directories; ones outside the repository are mounted read-only):
 # ICONS_DIR, MFI_DIR, MBEDTLS_DIR, TI_CGT, DSP_BUILD. Output goes to the build.py default inside the repository
-# unless you pass --out /src/<dir>.
+# unless you pass --out /cic-repo/<dir>. STAGET=1: the DSP decoder's measuring build (cpl/README.md).
 set -e
+# The mount point must not occur in any binary: build.py refuses a stick that names its repository directory (a plain
+# /src matches lwIP's relative file names).
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 QNX=${QNX630_DIR:-$HOME/qnx630}
 IMAGE=qnx630-sh4
@@ -36,10 +38,11 @@ for v in ICONS_DIR MFI_DIR MBEDTLS_DIR TI_CGT DSP_BUILD; do
     [ -e "$val" ] || { echo "$v=$val does not exist" >&2; exit 1; }
     abs=$(cd "$val" && pwd)
     case "$abs/" in
-        "$ROOT"/*) envs="$envs -e $v=/src${abs#"$ROOT"}" ;;          # inside the repo: already mounted
+        "$ROOT"/*) envs="$envs -e $v=/cic-repo${abs#"$ROOT"}" ;;          # inside the repo: already mounted
         *)         envs="$envs -v $abs:/ext/$v:ro -e $v=/ext/$v" ;;  # outside (MFI_DIR...): read-only mount
     esac
 done
+[ -z "${STAGET:-}" ] || envs="$envs -e STAGET=$STAGET"
 tty="-i"; [ -t 0 ] && tty="-it"
 case "$what" in
     cpl|aa) set -- python3 "$what/tools/build.py" "$@" ;;
@@ -47,4 +50,4 @@ case "$what" in
     *)      echo "usage: $0 [cpl|aa|shell] [build.py arguments]" >&2; exit 2 ;;
 esac
 # shellcheck disable=SC2086
-exec docker run --rm $tty --platform linux/386 -v "$QNX:/opt/qnx630:ro" -v "$ROOT:/src" -w /src $envs "$IMAGE" "$@"
+exec docker run --rm $tty --platform linux/386 -v "$QNX:/opt/qnx630:ro" -v "$ROOT:/cic-repo" -w /cic-repo $envs "$IMAGE" "$@"

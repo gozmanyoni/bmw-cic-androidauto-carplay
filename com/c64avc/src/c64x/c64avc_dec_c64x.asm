@@ -21,6 +21,14 @@
         .global _c64avc_dec_bs_refill
         .global _c64avc_dec_finish_mb_row
         .global _c64avc_dec_bs_advance_base
+; what the MB loop calls to reconstruct a batch: in the measuring build (STAGET=1) the timed wrapper
+; (c64avc_timing.c, same arguments)
+        .if $isdefed("C64_STAGE_TIMING")
+        .global _c64avc_tm_recon
+        .asg    "_c64avc_tm_recon", RECON_BATCH
+        .else
+        .asg    "_c64avc_reconstruct_mb_batch", RECON_BATCH
+        .endif
 
 ; =============================================================================
 ; void c64avc_dec_update_mb_state_c64x(c64avc_dec_t *dec [A4],
@@ -1155,7 +1163,7 @@ _sl_term_ret:
 ||        OR      .L2    B0, B1, B2            ; t4: B2 = B0 | B1 (reads old B1; if B0 -> 1 either way)
    [ B1]  B       .S1    _sl_mb_loop           ; t5: 50% (n=2,3) -> jumps at t11!
 || [!B0]  ADDK    .S2    988, B10              ; t5: mb++ (when !B0)
-   [!B2]  CALL    .S1    _c64avc_reconstruct_mb_batch ; t6: 25% (batch end) -> enters at t12!
+   [!B2]  CALL    .S1    RECON_BATCH           ; t6: 25% (batch end) -> enters at t12!
 || [!B2]  SUB     .L2X   A11, B12, B4          ; t6: batch_x0 = cx - n
 || [!B2]  AND     .L1    A15, 1, A8            ; t6: has_pref0
 || [!B2]  ADD     .D2    B15, 8, B8            ; t6: &pref0_job

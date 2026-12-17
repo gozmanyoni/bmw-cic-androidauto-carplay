@@ -50,8 +50,11 @@ mkdir -p "$O/obj"
 # tests, off at run time unless dspflags.txt has 0x400): EARLY=0 / SEGT=0 build without them.
 EARLYP=-DRGBOUT_EARLY=1; [ "${EARLY:-1}" = 0 ] && EARLYP=
 SEGTP=-DPCIM_SEG_TIMING; [ "${SEGT:-1}" = 0 ] && SEGTP=
+# STAGET=1: the measuring build with the decoder's stage times in the log ("avc: tm" lines, src/c64avc_timing.h).
+# Give it its own BUILD directory.
+STAGEP=; [ "${STAGET:-0}" = 1 ] && STAGEP="-DC64_STAGE_TIMING --asm_define=C64_STAGE_TIMING"
 CF=(-mv6400 -O3 --gcc --abi=coffabi --mem_model:data=far --mem_model:const=far
-    $EARLYP $SEGTP -DNDEBUG $IMGP
+    $EARLYP $SEGTP $STAGEP -DNDEBUG $IMGP
     --gen_func_subsections=on --interrupt_threshold=${INT_THRESHOLD:-2000}
     -I"$ROOT/src" -I"$ROOT/shim/c64x" -I"$ROOT/shim"
     --obj_directory="$O/obj" --asm_directory="$O/obj" -k ${EXTRA_CFLAGS:-})
@@ -63,6 +66,7 @@ SRCS=("$ROOT/src/c64avc_tables.c" "$ROOT/src/c64avc_bitstream.c" "$ROOT/src/c64a
       "$ROOT/shim/c64x/hscale.c" "$ROOT/shim/c64x/yuvpack.c" "$ROOT/shim/c64x/libc_min.c"
       "$ROOT/shim/shim.c" "$ROOT/shim/rgbout.c" "$ROOT/shim/pcim.c" "$ROOT/shim/clkpub.c"
       "$ROOT/shim/blob/blob_init.c" "$ROOT/shim/blob/header.c")
+[ -z "$STAGEP" ] || SRCS+=("$ROOT/src/c64avc_timing.c")
 # the hand-written C64x assembly (and any linear assembly / C next to it)
 for f in "$ROOT"/src/c64x/*.sa "$ROOT"/src/c64x/*.asm "$ROOT"/src/c64x/*.c; do
     [ -f "$f" ] && SRCS+=("$f")

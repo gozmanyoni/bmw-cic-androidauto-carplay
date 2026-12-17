@@ -5,6 +5,7 @@
  * Strict C89 + <stdint.h>, zero malloc/stdio/float.
  */
 #include "c64avc_internal.h"
+#include "c64avc_timing.h"
 #include <stddef.h>
 
 #ifdef _TMS320C6X
@@ -422,7 +423,9 @@ C64_NOINLINE void c64avc_mc_job_cold_wp(c64avc_dec_t *dec, const c64avc_mc_job_t
 
 C64_INLINE void mc_qdma_wait(c64avc_l2scr_t *scr)
 {
-#if defined(_TMS320C6X) && !defined(C64AVC_QDMA_CPU)
+#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
+    c64avc_tm_mc_wait(scr);
+#elif defined(_TMS320C6X) && !defined(C64AVC_QDMA_CPU)
     volatile uint32_t *msrc = (volatile uint32_t *)&scr->qdma_marker_src[0];
     volatile uint32_t *mdst = (volatile uint32_t *)&scr->qdma_marker_dst[0];
     uint32_t seq = *msrc + 1u;

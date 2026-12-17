@@ -37,6 +37,7 @@
 #include "rgbout.h"
 #include "pcim.h"
 #include "avcd_c64avc.h"
+#include "c64avc_timing.h"
 
 /* ------------------------------------------------------------------------------------------------ */
 /* Sizes                                                                                            */
@@ -769,6 +770,61 @@ static void dk_log(void)
     memset(DK, 0, sizeof(DK));
 }
 
+#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
+/* Measuring build: the stages of c64avc_timing.h since the last log lines, for pictures under / from 8 KB, and the
+ * longest picture. `oth` is the rest of the decode time: L2 code copies, NAL and slice headers, the picture's start. */
+typedef struct { uint32_t n, dec, bytes; c64avc_tm_t s; } tm_acc_t;
+static tm_acc_t TM[3];
+static void tm_add(tm_acc_t *a, uint32_t bytes, uint32_t t)
+{
+    a->n++;
+    a->dec += t;
+    a->bytes += bytes;
+    a->s.loop += c64avc_tm.loop;
+    a->s.recon += c64avc_tm.recon;
+    a->s.mcw += c64avc_tm.mcw;
+    a->s.dbk += c64avc_tm.dbk;
+    a->s.out += c64avc_tm.out;
+    a->s.outw += c64avc_tm.outw;
+    a->s.n_mcw += c64avc_tm.n_mcw;
+    a->s.n_outw += c64avc_tm.n_outw;
+}
+static void tm_note(uint32_t bytes, uint32_t t)
+{
+    tm_add(&TM[bytes >= 8000u], bytes, t);
+    if (t > TM[2].dec) {
+        memset(&TM[2], 0, sizeof(TM[2]));
+        tm_add(&TM[2], bytes, t);
+    }
+    memset(&c64avc_tm, 0, sizeof(c64avc_tm));
+}
+/* times: averages per picture in 0.01 ms; ent: loop without recon */
+static void tm_log(void)
+{
+    uint32_t k, i, t0, c;
+    for (k = 0; k < 3u; k++) {
+        const tm_acc_t *a = &TM[k];
+        uint32_t n = a->n, sum = a->s.loop + a->s.dbk + a->s.out;
+#define TM_AVG(x) (ht_us((x) / n) / 10u)
+        if (!n)
+            continue;
+        LOG((L, "avc: tm%d n %d B %d dec %d ent %d rec %d w %d dbk %d out %d w %d oth %d", k, n, a->bytes / n,
+             TM_AVG(a->dec), TM_AVG(a->s.loop - a->s.recon), TM_AVG(a->s.recon), TM_AVG(a->s.mcw), TM_AVG(a->s.dbk),
+             TM_AVG(a->s.out), TM_AVG(a->s.outw), a->dec > sum ? TM_AVG(a->dec - sum) : 0u));
+#undef TM_AVG
+    }
+    /* what the measuring costs: waits per picture (two htime calls each), CPU cycles of an htime call */
+    t0 = HTIME();
+    for (i = 0; i < 64u; i++)
+        (void)HTIME();
+    c = (HTIME() - t0) / 8u;
+    LOG((L, "avc: tmc waits %d %d | %d %d | %d %d htime %d cyc", TM[0].n ? TM[0].s.n_mcw / TM[0].n : 0u,
+         TM[0].n ? TM[0].s.n_outw / TM[0].n : 0u, TM[1].n ? TM[1].s.n_mcw / TM[1].n : 0u,
+         TM[1].n ? TM[1].s.n_outw / TM[1].n : 0u, TM[2].s.n_mcw, TM[2].s.n_outw, c));
+    memset(TM, 0, sizeof(TM));
+}
+#endif
+
 #if SHIM_RGBOUT
 /* c64avc's row callback: the macroblock row just deblocked, still in L2, to rgbout (converted there and then;
  * rgbout.h rgbout_rows). The strips use the decoder's own L2 that is dead at this point, nothing of the L2 code. */
@@ -923,6 +979,10 @@ static void decode_raw(shim_inst_t *s, const uint8_t *buf, uint32_t len, int is_
             s->t_n++;
             if (is_pic)
                 dk_note(len, tk);
+#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
+            if (is_pic)
+                tm_note(len, tk);
+#endif
             tk = 0;
             if (t1 > s->t_max) s->t_max = t1;
             if (s->call_ftype == 3) {
@@ -1279,6 +1339,9 @@ static int32_t h264_get_picture(shim_inst_t *s, XDM_BufDesc *out, uint32_t *oa)
              ht_us(PY.w_hold_max), shim_stats.n_pool_yield, ht_us(shim_stats.pool_hold_max), PY.n_rows));
         PY.w_yield = PY.w_copy = PY.w_hold_max = 0;
         dk_log();                   /* n, average in 0.1 ms, longest in ms: < 3, 3-8, 8-30, >= 30 KB */
+#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
+        tm_log();
+#endif
         s->t_sum = s->t_n = s->t_max = s->c_sum = 0;
         s->t_idr_sum = s->t_idr_n = 0;
     }

@@ -61,7 +61,7 @@ MFI_DIR=/path/to/mfi ICONS_DIR=/path/to/icons tools/qnx630/build.sh cpl     # or
 tools/qnx630/build.sh aa                                                    # AAPlugin
 ```
 
-`build.sh` mounts the repository at `/src` and passes `ICONS_DIR`, `MFI_DIR`, `MBEDTLS_DIR`, `TI_CGT` and
+`build.sh` mounts the repository at `/cic-repo` and passes `ICONS_DIR`, `MFI_DIR`, `MBEDTLS_DIR`, `TI_CGT` and
 `DSP_BUILD` through, mounting the ones outside the repository read-only. Output goes to `build.py`'s default
 (`cpl/out`, `aa/out`). `QNX630_DIR` picks another toolchain directory; `build.sh shell` opens a shell with the tools
 on `PATH`.
@@ -123,6 +123,21 @@ A setting removed from the stick is removed from the car at the next install (ex
 With logging on (the **Logging** button or `CPLSET/logs.on`), CarPlay writes to `/mnt/hbdebug/cpl/logs/`. The next
 time a CarPlay stick is installed, the logs (with `sloginfo` and any crash dumps) are moved to `CPLOGS/<n>/` on the
 stick. Attach them, with `CPLINSTALL.TXT`, to bug reports.
+
+### Decoder stage times
+
+`STAGET=1 tools/qnx630/build.sh cpl --out /cic-repo/build/stick-staget` builds a measuring stick: its DSP blobs also log, every
+300 pictures, where the decode time goes (wall time, averages per picture in 0.01 ms). The normal build is unchanged.
+
+```
+avc: tm1 n 120 B 14000 dec 4600 ent 2000 rec 1600 w 300 dbk 500 out 300 w 200 oth 200
+```
+
+`tm0` pictures under 8000 bytes, `tm1` the others, `tm2` the longest one; `n` pictures, `B` bytes, `dec` the decode time
+without the conversion for the screen and the time handed to audio. Of it: `ent` CABAC parsing, `rec` reconstruction
+(first `w`: waiting for reference blocks), `dbk` deblocking, `out` writing the rows to memory (second `w`: waiting),
+`oth` the rest. The `avc: tmc` line has the waits per picture (reference blocks, rows) for each of the three and the
+cycles of one clock read; a wait costs two. (The numbers above are only an example.)
 
 ## Uninstalling
 
