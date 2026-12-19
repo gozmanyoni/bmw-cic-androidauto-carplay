@@ -9,6 +9,7 @@
  * No bmw:: C++ types, no new/delete, no exceptions/RTTI: libcicplay.so keeps its
  * pure C runtime dependencies (libusbdi, libm, libc only). */
 #include "cpl_messages.h"
+#include "cpl_i18n.h"
 #ifndef CPL_HMI_HOST_TEST
 #include "cpl_paths.h"
 #include "cpl_hmi_api.h"
@@ -207,7 +208,73 @@ static void clog_val(const char* tag, int value) {
 static cpl_hmi_host g_host;
 static void* g_app = 0;
 static int g_hmi_tid = -1;
-static inline void ui(void* a, unsigned m, const char* v) { if (a && g_host.ui) g_host.ui(a, m, v ? v : ""); }
+
+/* ---------------- page language (cpl_i18n.h) ---------------- */
+/* CPPlugin.so tells us the CIC's mmi.language number (cicplay_hmi_lang). Everything inside keeps working with the
+ * English texts; tr_append() swaps them for the page only. The status line is made of parts joined by " | ", each
+ * looked up on its own. */
+static volatile int g_lang = CPL_LANG_EN;
+static unsigned long g_ui_mtx[16];
+static volatile int g_ui_mtx_ready = 0;
+/* The newest status line in English, whoever sent it (this library or CPPlugin.so through cicplay_hmi_status), so a
+ * language change re-sends the line that is on the page and never an older one. Under g_ui_mtx. */
+static char g_ui_status[480];
+static unsigned int put_cap(char* buf, unsigned int pos, unsigned int cap, const char* s) {
+    while (*s && pos + 1 < cap) buf[pos++] = *s++;
+    return pos;
+}
+static const cpl_tr* tr_lookup(const char* en) { return cpl_tr_row(kCplTr, sizeof kCplTr / sizeof kCplTr[0], en); }
+/* en in the page language, appended to buf. */
+static unsigned int tr_append(char* buf, unsigned int pos, unsigned int cap, const char* en) {
+    int lang = g_lang;
+    const cpl_tr* r = lang != CPL_LANG_EN ? tr_lookup(en) : 0;
+    return r ? cpl_tr_put(buf, pos, cap, r, lang) : put_cap(buf, pos, cap, en);
+}
+/* One status part. No row of its own: a row "prefix%s" whose prefix starts the part is used, with the rest of the
+ * part (itself looked up) put where the %s is. */
+static unsigned int tr_status_part(char* buf, unsigned int pos, unsigned int cap, const char* part) {
+    if (tr_lookup(part)) return tr_append(buf, pos, cap, part);
+    for (const cpl_tr* r = kCplTr; r < kCplTr + sizeof kCplTr / sizeof kCplTr[0]; ++r) {
+        unsigned k = 0;
+        while (r->en[k] && r->en[k] != '%' && r->en[k] == part[k]) ++k;
+        if (r->en[k] != '%' || r->en[k + 1] != 's' || r->en[k + 2]) continue;
+        char tmpl[192];
+        unsigned m = cpl_tr_put(tmpl, 0, sizeof tmpl, r, g_lang), i = 0;
+        tmpl[m] = 0;
+        for (; tmpl[i] && !(tmpl[i] == '%' && tmpl[i + 1] == 's'); ++i)
+            if (pos + 1 < cap) buf[pos++] = tmpl[i];
+        pos = tr_append(buf, pos, cap, part + k);
+        return tmpl[i] ? put_cap(buf, pos, cap, tmpl + i + 2) : pos;
+    }
+    return put_cap(buf, pos, cap, part);
+}
+static void status_remember(const char* v) {
+    if (g_ui_mtx_ready) { pthread_mutex_lock(g_ui_mtx); copy_str(g_ui_status, v, sizeof g_ui_status); pthread_mutex_unlock(g_ui_mtx); }
+}
+/* remember 0: a re-send of the remembered line, which must not replace a newer one sent meanwhile. */
+static void ui_send(void* a, unsigned m, const char* v, int remember) {
+    if (!a || !g_host.ui) return;
+    if (!v) v = "";
+    if (m == MODEL_STATUS && remember) status_remember(v);
+    if (m != MODEL_STATUS || g_lang == CPL_LANG_EN) { g_host.ui(a, m, v); return; }
+    char line[sizeof g_ui_status], part[200], out[640];
+    copy_str(line, v, sizeof line);
+    unsigned n = 0;
+    for (const char* p = line; ; ) {
+        const char* sep = p;
+        while (*sep && !(sep[0] == ' ' && sep[1] == '|' && sep[2] == ' ')) ++sep;
+        unsigned len = (unsigned)(sep - p) < sizeof part ? (unsigned)(sep - p) : sizeof part - 1;
+        for (unsigned i = 0; i < len; ++i) part[i] = p[i];
+        part[len] = 0;
+        n = tr_status_part(out, n, sizeof out, part);
+        if (!*sep) break;
+        n = put_cap(out, n, sizeof out, " | ");
+        p = sep + 3;
+    }
+    out[n] = 0;
+    g_host.ui(a, m, out);
+}
+static void ui(void* a, unsigned m, const char* v) { ui_send(a, m, v, 1); }
 static inline void host_trigger(void* a, unsigned e) { if (a && g_host.trigger_event) g_host.trigger_event(a, e); }
 static inline void location_activate(void* a) { if (a && g_host.location_activate) g_host.location_activate(a); }
 static int spawn(void* (*fn)(void*)) {
@@ -492,6 +559,7 @@ static void visible_event(int vis) {
 #include "iba_marshal.h"
 #include "iba_profiles.h"
 #include "ptt_scan.h"
+#include "ptt_stock.h"
 #include "mfl_roller.h"
 #include "tui_key_scan.h"
 #include "cpl_buttons.h"
@@ -801,11 +869,12 @@ static unsigned iba_handle() {
 }
 static int g_dsp_pid = 0;
 static int g_dsp_attempted = 0;
-/* Another process reading the /cicaa_live ring (another cicaalive, e.g. from another plugin or an earlier HmiMain):
- * its pid, else 0. The ring header (aa_ring.h): magic, size, wpos, rpos, reader_pid (set by cicaalive while attached,
- * 0 when it leaves). A pid left behind by a killed cicaalive is not alive any more (kill(pid, 0) -> ESRCH). */
-static int foreign_live() {
-    int fd = shm_open(CPL_LIVE_RING, 0 /* O_RDONLY */, 0);
+/* Another cicaalive attached to a video ring: CarPlay's own ring (an earlier HmiMain's cicaalive) or Android Auto's
+ * (/cicaa_live, only looked at: opened read-only, never created): its pid, else 0. The ring header (aa_ring.h): magic,
+ * size, wpos, rpos, reader_pid (set by cicaalive while attached, 0 when it leaves). A pid left behind by a killed
+ * cicaalive is not alive any more (kill(pid, 0) -> ESRCH). */
+static int ring_reader(const char* name) {
+    int fd = shm_open(name, 0 /* O_RDONLY */, 0);
     if (fd < 0) return 0;
     void* m = mmap(0, 4096, 0x100 /* QNX PROT_READ */, 1 /* MAP_SHARED */, fd, 0);
     close(fd);
@@ -816,6 +885,10 @@ static int foreign_live() {
     if (pid <= 0 || pid == g_dsp_pid) return 0;
     if (kill(pid, 0) == 0 || errno != ESRCH) return pid;
     return 0;
+}
+static int foreign_live() {
+    int pid = ring_reader(CPL_LIVE_RING);
+    return pid ? pid : ring_reader(CPL_AA_LIVE_RING);
 }
 /* Video latency default: CPL_VLEAD_MS (cpl_paths.h, 150 ms), overridden by vlead_ms.txt. */
 /* A whole-number file in [lo, hi] (unit: " ms", or "" for a plain number); missing -> def; anything else is
@@ -2250,6 +2323,18 @@ static int dsp_patch_ensure() {
     clog_val("DSP patch status", st);
     return st == 0;
 }
+/* At the end of a session, only when Android Auto is installed too (CPL_AA_DSP_IMG): our link over the DSP image is
+ * removed ("release", no DSP reboot). AAPlugin's dspload "on" links only over the stock image: with ours in the way
+ * it fails and Android Auto's picture would need a CIC reboot. The DSP keeps running our image until its next
+ * reboot; the next CarPlay session links it again and reboots the DSP (dsp_patch_ensure), as the first one of a boot
+ * does. A link to another image is left alone (dspload checks that it is ours). */
+static void dsp_release() {
+    if (!file_exists(CPL_AA_DSP_IMG) || !file_exists(CPL_DSPLOAD)) return;
+    int pid = spawnl(P_NOWAIT, CPL_DSPLOAD, CPL_DSPLOAD, "release", CPL_DSP_IMG, (char*)0);
+    int st = -1;
+    if (pid > 0) { for (int i = 0; i < 40 && waitpid(pid, &st, WNOHANG) != pid; ++i) { struct timespec t = {0, 50000000}; nanosleep(&t, 0); } }
+    clog_val("Android Auto installed: DSP link given back, status", st);
+}
 /* Once per session: AuxIn's input is named DEC2 (decoder 3) by the helper auxsrc in its own process, and the DRA300's
  * decoder 3 is probed (libcicplay opens it once and closes it again). Not undone at the end of a session: nothing else is
  * thought to use 0x80, and each change is one more write into a running BMW process. A CIC restart undoes it (or
@@ -2397,6 +2482,7 @@ static void* cp_poll_thread(void*) {
        sees the session gone; wake it in case it is idle. */
     if ((g_v.st != V_IDLE || g_p.st != P_IDLE) && !auto_busy_control()) hmi_post(JOB_VOICE);
     keys_restore();
+    dsp_release();
     ao_done(g_session_shown);
     char rs[160]; snap(g_cp_result(), rs, sizeof rs);
     if (g_app) status_show(app, rs[0] ? rs : snap(g_cp_status(), st, sizeof st));   /* not after destroy: app is deleted */
@@ -2468,12 +2554,13 @@ static int do_connect(void* app, int automatic) {
  * (drive.txt, set from the stick, is intentionally omitted). Refreshed when the page opens, on Connect and after every button press. */
 static void status_line(void* app) {
     /* AO_*: starting, on, off, crash during an auto start, HmiMain not supported, no USB watch, paused (starts failed) */
-    static const char* const kAuto[7] = {CPL_MSG_AUTO_WAIT, CPL_MSG_SET_ON, CPL_MSG_SET_OFF, CPL_MSG_AUTO_CRASH,
-                                         CPL_MSG_AUTO_NO_HMI, CPL_MSG_AUTO_NO_USB, CPL_MSG_AUTO_PAUSE};
+    static const unsigned char kAuto[7] = {CPL_W_WAIT, CPL_W_ON, CPL_W_OFF, CPL_W_CRASH, CPL_W_NO_HMI, CPL_W_NO_USB, CPL_W_PAUSE};
     int s = g_ao_state;
-    char b[CPL_SETTINGS_LINE_MAX]; unsigned n = put_str(b, 0, CPL_MSG_SET_AUTO);
-    n = put_str(b, n, kAuto[s >= 0 && s < 7 ? s : 0]);
-    n = put_str(b, n, CPL_MSG_SET_LOG); n = put_str(b, n, g_logs ? CPL_MSG_SET_ON : CPL_MSG_SET_OFF);
+    /* in another language the words are longer than CPL_SETTINGS_LINE_MAX allows for: the buffer has room to spare */
+    int l = g_lang;
+    char b[CPL_SETTINGS_LINE_MAX + 64]; unsigned n = cpl_word_put(b, 0, sizeof b, CPL_W_SET_AUTO, l);
+    n = cpl_word_put(b, n, sizeof b, kAuto[s >= 0 && s < 7 ? s : 0], l);
+    n = cpl_word_put(b, n, sizeof b, CPL_W_SET_LOG, l); n = cpl_word_put(b, n, sizeof b, g_logs ? CPL_W_ON : CPL_W_OFF, l);
     b[n] = 0;
     ui(app, MODEL_SCREEN, b);
 }
@@ -2636,8 +2723,18 @@ static void hmi_on_location(const char* text) {
  * HmiMain's own handler and the first 12 bytes of the getter match; installed at a
  * Connect (never at create) and given back when the session ends and in destroy.
  * AAPlugin hooks the same entries (once per boot, at its first Connect, only if the
- * entry holds HmiMain's handler): whichever plugin hooks first has the keys; AAPlugin
- * does not get them in a boot where its first Connect falls inside a CarPlay session. */
+ * entry holds HmiMain's handler) and keeps them until it is unloaded; its hook calls
+ * HmiMain's handler itself, then sends the key to the phone only while its own session
+ * runs. So a session that finds another plugin's hook in the entry goes in front of it
+ * (key_next): what CarPlay does not take goes to that hook, which gives it to HmiMain;
+ * what CarPlay takes is decoded with HmiMain's own functions (key_quiet_*). At the end
+ * of the session the entry gets back what was in it (AAPlugin's hook, or HmiMain's
+ * handler, which AAPlugin then finds at its first Connect). AAPlugin does not get the
+ * keys in a boot where its first Connect falls inside a CarPlay session.
+ * AAPlugin's own restore (keys_restore, called from aap_destroy) writes HmiMain's handler back unconditionally,
+ * without checking that the entry still holds its hook. So if ours is in front of AAPlugin's when AAPlugin is
+ * unloaded, our hook is overwritten with HmiMain's handler, never with a pointer into an unloaded plugin; our
+ * restore then finds the entry no longer ours and leaves it. This design relies on that. */
 typedef int (*MsgHandler)(void*, void*);
 typedef void (*KeyGetter)(void*, int*);
 static const unsigned long kKeyGetterSig[3] = {0x2f962f86UL, 0x2fe62fc6UL, 0xc70e4f22UL};
@@ -2652,6 +2749,18 @@ static KeyHook g_kh[2] = {
     {"_ZTVN17CPxyCECenterStack15CPushButtonSkipE", 0x08b935dcUL, 0x08b9358cUL, &key_hook_panel, 0, "KEY panel"},
 };
 static int g_keys_xlat = 0, g_key_held = 0;
+/* The entry's value when our hook went in, if it was another plugin's hook (else 0: HmiMain's handler, g_kh.orig).
+ * Kept after the session: if that hook went in front of ours, it may still call ours. */
+static unsigned long g_kh_next[2] = {0, 0};
+static int g_kh_in_next[2] = {0, 0};   /* HMI thread: inside g_kh_next (a hook that calls ours back gets HmiMain's) */
+static int key_next(int which, void* self, void* msg) {
+    unsigned long f = g_kh_next[which];
+    if (!f || g_kh_in_next[which]) return ((MsgHandler)g_kh[which].orig)(self, msg);
+    g_kh_in_next[which] = 1;
+    int rc = ((MsgHandler)f)(self, msg);
+    g_kh_in_next[which] = 0;
+    return rc;
+}
 /* ---- a key proxy's message without HmiMain's listeners ----
  * HmiMain's handler for a status message (byte msg+8 == 12) is valid(this, 0); decode(msg, this+124[, n]); valid(this,
  * 1); notify(this+80, this); notify(this+112, this) (ptt_scan.h finds the three functions). The listeners behind the
@@ -2828,7 +2937,7 @@ static int key_hook(int which, void* self, void* msg) {
     int on = btn_cfg()->action[which == 0 ? CPL_BTN_MFL_SKIP : CPL_BTN_PANEL_SKIP] == CPL_ACT_SKIP;
     QuietInst* in = on && *((const unsigned char*)msg + 8) == 12 ? key_quiet_inst(q, self) : 0;
     int ours = key_quiet_take(q, in, cp_is_source());
-    int rc = ours ? key_quiet_decode(q, self, msg) : ((MsgHandler)g_kh[which].orig)(self, msg);
+    int rc = ours ? key_quiet_decode(q, self, msg) : key_next(which, self, msg);
     if (!on || (ours && !rc)) return rc;
     int v = -1;
     ((KeyGetter)g_kh[which].getter)(self, &v);
@@ -2849,7 +2958,7 @@ static int key_hook_panel(void* self, void* msg) { return key_hook(1, self, msg)
 /* mfl_roller.h: the proxies, their values and the checks. F-series wheels have it in place of the search keys. While 0x80
  * (AUX IN) is the source the cluster says "AUX active. Steer. wheel switch controls inactive!", as with any AUX source,
  * but the head unit still gets its messages. Down is next, as in a track list.
- * Turn (mfl_wheel=skip): one next / previous a flick, while 0x80 is ours and listed, no Siri or call sound is on, and
+ * Turn (mfl_wheel=skip, mfl_wheel_inverted=1 swaps the two): one next / previous a flick, while 0x80 is ours and listed, no Siri or call sound is on, and
  * no skip key is held. Push (mfl_wheel_press): a short push is a tap of its action on the release; a media action
  * (play_pause, play, pause, next, prev) is gated as the turn is, any other as on the other steering-wheel buttons
  * (mfl_btn_take). While that gate is open the wheel is CarPlay's alone: the message is decoded without HmiMain's
@@ -2883,6 +2992,10 @@ static int roller_hook(int push, void* self, void* msg) {
     if (g_rol_q[push].valid) ok = ours && ok;              /* sent only what BMW did not get, and only while still open */
     unsigned long now = (unsigned long)mono_ms();
     int act = push ? roller_push(&g_rol, self, raw, now) : roller_turn(&g_rol, self, (unsigned)raw, now);
+    if (!push && btn_cfg()->mfl_wheel_inverted) {
+        if (act == ROLLER_NEXT) act = ROLLER_PREVIOUS;
+        else if (act == ROLLER_PREVIOUS) act = ROLLER_NEXT;
+    }
     if (g_logs && g_rol_logged < 400) {
         char t[128]; unsigned n = put_str(t, 0, push ? "KEY roller push=" : "KEY roller turn="); n = put_int(t, n, raw);
         n = put_str(t, n, " proxy="); n = put_hex(t, n, (unsigned long)self);
@@ -2938,17 +3051,21 @@ static void roller_restore() {
  *   - mfl_tel (CTelephoneButton): call (answer/end active CarPlay call even when hidden/camera,
  *     open CarPlay Phone when idle while CarPlay is shown; BMW phone otherwise)
  * Any single-button action from CPLSET/buttons.txt can be assigned to either button (or stock to disable). */
-struct PttFnsAt { unsigned long handler; PttFns f; };
+/* handler: what the hook calls for a message CarPlay does not take: HmiMain's handler (stock), or another plugin's hook
+ * that was in the entry (AAPlugin hooks the voice key at its first Connect and keeps it; its hook calls HmiMain's
+ * handler while its own session does not run). f: HmiMain's functions, found in stock (ptt_scan). */
+struct PttFnsAt { unsigned long handler, stock; PttFns f; };
 struct MflBtnState {
     PttFnsAt fns;
     const PttFnsAt* volatile b;
     unsigned long* slot;
+    int in_next;         /* HMI thread: inside handler (a hook that calls ours back gets stock) */
     int swallowed;       /* press consumed by CarPlay (also consume release) */
     int held_btn_p1;     /* AP_BUTTON_* + 1 sent down, 0 = none */
     int cic_home_armed;  /* fire CIC Home on release */
     int cic_down;        /* last value the original handler decoded (stock CIC) */
 };
-static const char kPttVtable[] = "_ZTVN22CPxyControlElementsMFL11CPTTButton1E";
+static const char kPttVtable[] = CPL_PTT_VTABLE_SYM;
 static const char kTelVtable[] = "_ZTVN22CPxyControlElementsMFL16CTelephoneButtonE";
 static MflBtnState g_ptt;
 static MflBtnState g_tel;
@@ -3049,7 +3166,9 @@ static int mfl_btn_hook(MflBtnState* st, int btn_id, const char* tag, const char
     const PttFnsAt* b = st->b;
     int status = *((const unsigned char*)msg + 8) == 12;
     if (!status || !mfl_btn_take(st, btn_id)) {
-        int rc = ((MsgHandler)b->handler)(self, msg);
+        int rc;
+        if (st->in_next || b->handler == b->stock) rc = ((MsgHandler)b->stock)(self, msg);
+        else { st->in_next = 1; rc = ((MsgHandler)b->handler)(self, msg); st->in_next = 0; }
         if (status) {
             int v = *((const unsigned char*)self + 124);
             if (v != st->cic_down) { st->cic_down = v; clog_val(cic_tag, v); }
@@ -3077,8 +3196,13 @@ static int ptt_hook(void* self, void* msg) {
 static int tel_hook(void* self, void* msg) {
     return mfl_btn_hook(&g_tel, CPL_BTN_MFL_TEL, "tel_mfl", "KEY tel_mfl (BMW phone)", self, msg);
 }
+/* stock_path: where HmiMain's handler is remembered (0: not remembered). Another plugin's hook in the entry (AAPlugin's
+ * voice-key hook, kept from its first Connect until it is unloaded) cannot be scanned; with the handler remembered from
+ * an earlier session or by CPPlugin.so at boot (ptt_stock.h), ours goes in front of that hook (fns.handler) and decodes with
+ * HmiMain's functions found in the remembered handler. Without it: no hook, as before. */
 static void mfl_btn_install(MflBtnState* st, int btn_id, const char* vtable_sym, MsgHandler hook_fn,
-                            void* self, const char* name, const char* no_vt_code, const char* bad_h_code) {
+                            void* self, const char* name, const char* no_vt_code, const char* bad_h_code,
+                            const char* stock_path) {
     if (st->slot) return;
     int act = (int)btn_cfg()->action[btn_id];
     char t[192]; unsigned n;
@@ -3093,14 +3217,36 @@ static void mfl_btn_install(MflBtnState* st, int btn_id, const char* vtable_sym,
     unsigned long* vt = self ? (unsigned long*)dlsym(self, vtable_sym) : 0;
     unsigned long* slot = vt ? vt + 8 : 0;                 /* vtable symbol + 32 bytes */
     unsigned long h = slot ? *slot : 0;
-    if (!tui_code_ptr(h)) {
+    if (h && h == (unsigned long)hook_fn && st->b) {       /* ours, given back by a hook that went in front of it */
+        st->slot = slot;
+        n = put_str(t, 0, name); n = put_str(t, n, " hook still in the entry"); t[n] = 0; clog(t);
+        return;
+    }
+    PttFns f = {0, 0, 0};
+    unsigned long stock = h, next = 0, c = 0;
+    int other_hook = 0;                                    /* the entry holds another plugin's hook (not HmiMain code) */
+    int why = tui_code_ptr(h) ? ptt_scan((const unsigned char*)h, PTT_SCAN_BYTES, h, &f) : -1;
+    if (why == PTT_SCAN_OK) {
+        if (stock_path) stock_save(stock_path, vt, h);
+    } else if (stock_path && vt && h && !(h & 1UL)) {
+        other_hook = !tui_code_ptr(h);
+        c = stock_load(stock_path, vt);
+        if (c && c != h && tui_code_ptr(c) && ptt_scan((const unsigned char*)c, PTT_SCAN_BYTES, c, &f) == PTT_SCAN_OK) {
+            stock = c; next = h; why = PTT_SCAN_OK;
+        }
+    }
+    if (why < 0 && other_hook && !c) {                     /* HmiMain's handler not remembered yet */
+        n = put_str(t, 0, name);
+        n = put_str(t, n, ": stock handler not known yet (another plugin hooked first) - key left to it this boot: entry ");
+        n = put_hex(t, n, h); t[n] = 0; clog(t);
+        return;
+    }
+    if (why < 0) {
         n = put_str(t, 0, no_vt_code); n = put_str(t, n, " "); n = put_str(t, n, name);
         n = put_str(t, n, " hook disabled: vtable "); n = put_hex(t, n, (unsigned long)vt);
         n = put_str(t, n, " entry "); n = put_hex(t, n, h); t[n] = 0; clog(t);
         return;
     }
-    PttFns f = {0, 0, 0};
-    int why = ptt_scan((const unsigned char*)h, PTT_SCAN_BYTES, h, &f);
     if (why != PTT_SCAN_OK) {
         n = put_str(t, 0, bad_h_code); n = put_str(t, n, " "); n = put_str(t, n, name);
         n = put_str(t, n, " hook disabled: handler "); n = put_hex(t, n, h);
@@ -3114,12 +3260,18 @@ static void mfl_btn_install(MflBtnState* st, int btn_id, const char* vtable_sym,
         return;
     }
     /* field by field: avoid 12-byte struct copy sfunc (__movstrSI12_i4) on SH4 */
-    st->fns.handler = h; st->fns.f.valid = f.valid; st->fns.f.decode = f.decode; st->fns.f.notify = f.notify;
+    st->fns.handler = next ? next : stock; st->fns.stock = stock;
+    st->fns.f.valid = f.valid; st->fns.f.decode = f.decode; st->fns.f.notify = f.notify;
+    st->in_next = 0;
     st->b = &st->fns; st->slot = slot; *slot = (unsigned long)hook_fn;   /* one aligned store */
     n = put_str(t, 0, name); n = put_str(t, n, " hook installed (-> "); n = put_str(t, n, cpl_action_name(act));
-    n = put_str(t, n, "): handler "); n = put_hex(t, n, h);
+    n = put_str(t, n, "): handler "); n = put_hex(t, n, stock);
     n = put_str(t, n, " valid "); n = put_hex(t, n, f.valid); n = put_str(t, n, " decode "); n = put_hex(t, n, f.decode);
     n = put_str(t, n, " notify "); n = put_hex(t, n, f.notify); t[n] = 0; clog(t);
+    if (next) {
+        n = put_str(t, 0, name); n = put_str(t, n, ": in front of another plugin's hook "); n = put_hex(t, n, next);
+        n = put_str(t, n, " (HmiMain's handler remembered)"); t[n] = 0; clog(t);
+    }
 }
 static void mfl_btn_restore(MflBtnState* st, MsgHandler hook_fn, const char* tag) {
     if (st->slot) {
@@ -3131,12 +3283,12 @@ static void mfl_btn_restore(MflBtnState* st, MsgHandler hook_fn, const char* tag
 }
 static void ptt_install(void* self) {
     mfl_btn_install(&g_ptt, CPL_BTN_MFL_VOICE, kPttVtable, &ptt_hook, self, "ptt",
-                    "[cpl.ptt.no_vtable]", "[cpl.ptt.bad_handler]");
+                    "[cpl.ptt.no_vtable]", "[cpl.ptt.bad_handler]", CPL_PTT_STOCK);
 }
 static void ptt_restore() { mfl_btn_restore(&g_ptt, &ptt_hook, "ptt"); }
 static void tel_install(void* self) {
     mfl_btn_install(&g_tel, CPL_BTN_MFL_TEL, kTelVtable, &tel_hook, self, "tel",
-                    "[cpl.tel.no_vtable]", "[cpl.tel.bad_handler]");
+                    "[cpl.tel.no_vtable]", "[cpl.tel.bad_handler]", 0);
 }
 static void tel_restore() { mfl_btn_restore(&g_tel, &tel_hook, "tel_mfl"); }
 /* The scroll wheel's short push (roller_hook): its mfl_wheel_press action as a tap, down and up at once. */
@@ -3785,23 +3937,34 @@ static void keys_install() {
         unsigned long* vt = self ? (unsigned long*)dlsym(self, h.vtable) : 0;
         unsigned long* slot = vt ? vt + 8 : 0;             /* vtable symbol + 32 bytes */
         const unsigned long* g = (const unsigned long*)h.getter;
-        int ok = slot && *slot == h.orig && g[0] == kKeyGetterSig[0] && g[1] == kKeyGetterSig[1] && g[2] == kKeyGetterSig[2];
+        unsigned long cur = slot ? *slot : 0;
+        /* HmiMain's handler, ours (left in place by a hook that went in front of ours and then gave the entry back:
+           g_kh_next stays), or another plugin's hook (an aligned code address outside HmiMain's text, i.e. in a shared
+           library; HmiMain calls it anyway). Any other value: no hook. */
+        int mine = cur == (unsigned long)h.hook;
+        int other = cur && !mine && cur != h.orig && !(cur & 1UL) && !tui_code_ptr(cur);   /* not HmiMain code */
+        int ok = slot && (cur == h.orig || mine || other) &&
+                 g[0] == kKeyGetterSig[0] && g[1] == kKeyGetterSig[1] && g[2] == kKeyGetterSig[2];
         if (ok) {
             key_quiet_find(&g_kq[k], h.orig, 3, k ? "keys panel" : "keys mfl");   /* before the hook can run */
-            h.slot = slot; *slot = (unsigned long)h.hook;   /* one aligned store */
+            if (!mine) g_kh_next[k] = other ? cur : 0;
+            g_kh_in_next[k] = 0;
+            h.slot = slot;
+            if (!mine) *slot = (unsigned long)h.hook;   /* one aligned store */
         }
-        clog_val(k ? "keys panel hook" : "keys mfl hook", ok ? 1 : slot ? (int)*slot : 0);
+        clog_val(k ? "keys panel hook" : "keys mfl hook", ok ? 1 : slot ? (int)cur : 0);
+        if (ok && g_kh_next[k]) clog_val(k ? "keys panel: in front of another plugin's hook" : "keys mfl: in front of another plugin's hook", (int)g_kh_next[k]);
     }
     roller_install(self);
     tuiv_install(self);
     gps_install(self);
 }
-/* Only gives an entry back if it still holds our hook. */
+/* Only gives an entry back if it still holds our hook: what was there before (another plugin's hook, or HmiMain's). */
 static void keys_restore() {
     for (int k = 0; k < 2; ++k) {
         KeyHook& h = g_kh[k];
         if (!h.slot) continue;
-        if (*h.slot == (unsigned long)h.hook) *h.slot = h.orig;
+        if (*h.slot == (unsigned long)h.hook) *h.slot = g_kh_next[k] ? g_kh_next[k] : h.orig;
         h.slot = 0;
         key_quiet_reset(&g_kq[k]);
     }
@@ -4010,6 +4173,7 @@ extern "C" const cpl_hmi_ops* cicplay_hmi_bind(const cpl_hmi_host* host) {
     g_hmi_tid = host->hmi_tid;
     g_logs = host->logs_on;
     if (!g_gps_mtx_ready) g_gps_mtx_ready = (pthread_mutex_init(g_gps_mtx, 0) == 0);
+    if (!g_ui_mtx_ready) g_ui_mtx_ready = (pthread_mutex_init(g_ui_mtx, 0) == 0);
     auto_runtime_init();
 #ifndef CPL_HMI_HOST_TEST
     hmi_bind_cicplay();
@@ -4018,4 +4182,27 @@ extern "C" const cpl_hmi_ops* cicplay_hmi_bind(const cpl_hmi_host* host) {
     if (!g_iba_marshal_ok) iba_capture_pu();
 #endif
     return &kHmiOps;
+}
+
+/* Optional exports, found by CPPlugin.so with dlsym (with an older CPPlugin.so they are just not called). */
+
+/* The CIC's mmi.language number. On a change the settings line and the newest status line go out again. */
+extern "C" void cicplay_hmi_lang(int cic_lang) {
+    int lang = cpl_lang_from_cic(cic_lang);
+    if (lang == g_lang) return;
+    g_lang = lang;
+    clog_val("texts: page language (0 en, 1 de, 2 fr, 3 it, 4 es, 5 nl, 6 pt, 7 pl)", lang);
+    void* app = g_app;
+    if (!app || !g_ui_mtx_ready) return;
+    status_line(app);
+    char last[sizeof g_ui_status];
+    pthread_mutex_lock(g_ui_mtx); copy_str(last, g_ui_status, sizeof last); pthread_mutex_unlock(g_ui_mtx);
+    if (last[0]) ui_send(app, MODEL_STATUS, last, 0);
+}
+
+/* A status text of CPPlugin.so's own (English): shown translated, and remembered as the newest status line. With
+ * app 0 it is only remembered (what the page showed before this library was loaded). */
+extern "C" void cicplay_hmi_status(void* app, const char* en) {
+    if (app) ui(app, MODEL_STATUS, en);
+    else status_remember(en);
 }
