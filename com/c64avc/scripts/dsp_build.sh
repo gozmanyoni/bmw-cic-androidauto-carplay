@@ -46,15 +46,11 @@ fi
 [ -f "$HELPERS" ] || { echo "dsp_build: no $HELPERS (set RTS_HELPERS)" >&2; exit 1; }
 export C6X_C_DIR="$T/include;$T/lib"
 mkdir -p "$O/obj"
-# RGBOUT_EARLY=1 (early rows, off at run time unless libcicplay's CPL_EARLY_ON exists) and PCIM_SEG_TIMING=1 (PCI segment
-# tests, off at run time unless dspflags.txt has 0x400): EARLY=0 / SEGT=0 build without them.
-EARLYP=-DRGBOUT_EARLY=1; [ "${EARLY:-1}" = 0 ] && EARLYP=
-SEGTP=-DPCIM_SEG_TIMING; [ "${SEGT:-1}" = 0 ] && SEGTP=
 # STAGET=1: the measuring build with the decoder's stage times in the log ("avc: tm" lines, src/c64avc_timing.h).
 # Give it its own BUILD directory.
 STAGEP=; [ "${STAGET:-0}" = 1 ] && STAGEP="-DC64_STAGE_TIMING --asm_define=C64_STAGE_TIMING"
 CF=(-mv6400 -O3 --gcc --abi=coffabi --mem_model:data=far --mem_model:const=far
-    $EARLYP $SEGTP $STAGEP -DNDEBUG $IMGP
+    $STAGEP -DNDEBUG $IMGP
     --gen_func_subsections=on --interrupt_threshold=${INT_THRESHOLD:-2000}
     -I"$ROOT/src" -I"$ROOT/shim/c64x" -I"$ROOT/shim"
     --obj_directory="$O/obj" --asm_directory="$O/obj" -k ${EXTRA_CFLAGS:-})
