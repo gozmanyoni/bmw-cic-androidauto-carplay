@@ -732,8 +732,9 @@ static void dk_log(void)
 #if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
 /* Measuring build: the stages of c64avc_timing.h since the last log lines, for pictures under / from 8 KB, and the
  * longest picture. `oth` is the rest of the decode time: L2 code copies, NAL and slice headers, the picture's start. */
-typedef struct { uint32_t n, dec, bytes; c64avc_tm_t s; } tm_acc_t;
+typedef struct { uint32_t n, dec, bytes, pump; c64avc_tm_t s; } tm_acc_t;
 static tm_acc_t TM[3];
+static uint32_t tm_nref;    /* num_ref_idx_l0_active last logged (0: none yet in this stream) */
 static void tm_add(tm_acc_t *a, uint32_t bytes, uint32_t t)
 {
     a->n++;
@@ -747,31 +748,48 @@ static void tm_add(tm_acc_t *a, uint32_t bytes, uint32_t t)
     a->s.outw += c64avc_tm.outw;
     a->s.n_mcw += c64avc_tm.n_mcw;
     a->s.n_outw += c64avc_tm.n_outw;
+    a->s.fb_ref += c64avc_tm.fb_ref;
+    a->s.fb_8x8 += c64avc_tm.fb_8x8;
+    a->s.fb_intra += c64avc_tm.fb_intra;
+    a->pump += rgbout_tm_pump;
 }
 static void tm_note(uint32_t bytes, uint32_t t)
 {
+    if (shim_stats.n_pics_decoded == 1u)
+        tm_nref = 0;
+    if (c64avc_tm.nref && c64avc_tm.nref != tm_nref) {
+        LOG((L, "avc: nref %d (was %d)", c64avc_tm.nref, tm_nref));
+        tm_nref = c64avc_tm.nref;
+    }
     tm_add(&TM[bytes >= 8000u], bytes, t);
     if (t > TM[2].dec) {
         memset(&TM[2], 0, sizeof(TM[2]));
         tm_add(&TM[2], bytes, t);
     }
     memset(&c64avc_tm, 0, sizeof(c64avc_tm));
+    rgbout_tm_pump = 0;
 }
-/* times: averages per picture in 0.01 ms; ent: loop without recon */
+/* times: averages per picture in 0.01 ms; e(nt): loop without recon. Each line stays within ~70 characters: the
+ * stock image's debug channel keeps only about 80 of ours. */
 static void tm_log(void)
 {
-    uint32_t k, i, t0, c;
+    uint32_t k, i, t0, c, p[3];
     for (k = 0; k < 3u; k++) {
         const tm_acc_t *a = &TM[k];
         uint32_t n = a->n, sum = a->s.loop + a->s.dbk + a->s.out;
 #define TM_AVG(x) (ht_us((x) / n) / 10u)
+        p[k] = n ? TM_AVG(a->pump) : 0u;
         if (!n)
             continue;
-        LOG((L, "avc: tm%d n %d B %d dec %d ent %d rec %d w %d dbk %d out %d w %d oth %d", k, n, a->bytes / n,
-             TM_AVG(a->dec), TM_AVG(a->s.loop - a->s.recon), TM_AVG(a->s.recon), TM_AVG(a->s.mcw), TM_AVG(a->s.dbk),
+        LOG((L, "avc: tm%d n%d B%d d%d e%d r%d/%d f%d o%d/%d x%d", k, n, a->bytes / n, TM_AVG(a->dec),
+             TM_AVG(a->s.loop - a->s.recon), TM_AVG(a->s.recon), TM_AVG(a->s.mcw), TM_AVG(a->s.dbk),
              TM_AVG(a->s.out), TM_AVG(a->s.outw), a->dec > sum ? TM_AVG(a->dec - sum) : 0u));
 #undef TM_AVG
     }
+    /* of x: rgbout_pump per picture (0.01 ms) for the three; the P macroblocks the assembly P path handed to
+     * c64avc_parse_mb_rest since the last line: inter with num_ref_idx_l0_active != 1, P_8x8, intra */
+    LOG((L, "avc: tmp pump %d %d %d fb ref %d 8x8 %d intra %d", p[0], p[1], p[2], TM[0].s.fb_ref + TM[1].s.fb_ref,
+         TM[0].s.fb_8x8 + TM[1].s.fb_8x8, TM[0].s.fb_intra + TM[1].s.fb_intra));
     /* what the measuring costs: waits per picture (two htime calls each), CPU cycles of an htime call */
     t0 = HTIME();
     for (i = 0; i < 64u; i++)
@@ -867,6 +885,9 @@ static int restart(shim_inst_t *s, int display_order, const char *why)
 {
     uint32_t e;
     shim_stats.n_restart++;
+#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
+    tm_nref = 0;                /* a new stream: its num_ref_idx_l0_active is logged again */
+#endif
     drop_pending(s, "decoder restart");
     s->dec.display_order = display_order;
     e = avcd_reset(&s->dec);

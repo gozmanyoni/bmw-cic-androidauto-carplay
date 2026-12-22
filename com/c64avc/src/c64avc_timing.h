@@ -10,6 +10,9 @@
  *   dbk    end of a row: saving its last lines for intra prediction, and deblocking
  *   out    end of a row: writing it and its padding into the DPB (n_outw waits, outw of it)
  * Not counted: the row callback (conversion for the screen) and the yield to audio.
+ * Also: nref, num_ref_idx_l0_active of the picture's last P slice (0: none), and the P macroblocks (not skipped)
+ * that c64x/c64avc_cabac_p.asm hands to c64avc_parse_mb_rest(): fb_ref an inter type other than P_8x8 (only when
+ * num_ref_idx_l0_active != 1), fb_8x8 P_8x8, fb_intra an intra type.
  */
 #ifndef C64AVC_TIMING_H
 #define C64AVC_TIMING_H
@@ -23,18 +26,23 @@
 typedef struct c64avc_tm {
     uint32_t t;                 /* the last lap's end */
     uint32_t loop, recon, mcw, dbk, out, outw, n_mcw, n_outw;
+    uint32_t nref, fb_ref, fb_8x8, fb_intra;
 } c64avc_tm_t;
 extern c64avc_tm_t c64avc_tm;
 
 /* the stage that ends here; C64_TM_START: what went before belongs to none */
 #define C64_TM_START()    do { c64avc_tm.t = C64_TM_NOW(); } while (0)
 #define C64_TM_LAP(stage) do { uint32_t n_ = C64_TM_NOW(); c64avc_tm.stage += n_ - c64avc_tm.t; c64avc_tm.t = n_; } while (0)
+#define C64_TM_SET(f, v)  ((void)(c64avc_tm.f = (uint32_t)(v)))
+#define C64_TM_COUNT(f)   ((void)(c64avc_tm.f++))
 /* (in SDRAM: the hot L2 code has no room) */
 void c64avc_tm_mc_wait(void *scr);
 void c64avc_tm_out_wait(void *scr);
 #else
 #define C64_TM_START()    ((void)0)
 #define C64_TM_LAP(stage) ((void)0)
+#define C64_TM_SET(f, v)  ((void)0)
+#define C64_TM_COUNT(f)   ((void)0)
 #endif
 
 #endif

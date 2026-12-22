@@ -77,6 +77,51 @@ SECTIONS
          * One line per function: cl6x then puts most far-call trampolines right after their caller, those of
          * _c64avc_parse_mb_cabac and _c64avc_dec_decode_slice_data_c64x at the end of the section. Same bytes,
          * same footprint; re-optimize when a function's size changes. */
+#ifdef C64_OPT_L1P
+        /* C64_OPT_L1P: the functions every macroblock runs, a P_Skip one included (the slice loop, the MB parser's
+         * entry and P_Skip, the neighbour state, end of slice, MC prefetch, the batch, the MC jobs and the QDMA
+         * wait; about 11.6 KB), first and together: no two of them share an L1P set. The rest in the order below. */
+        c64avc_dec_c64x.obj(.c64avc_hot:_c64avc_dec_decode_slice_data_c64x)
+        c64avc_cabac_mb.obj(.c64avc_hot:_c64avc_parse_mb_cabac)
+        c64avc_cabac.obj(.c64avc_hot:_c64avc_parse_pskip_mv)
+        c64avc_dec_c64x.obj(.c64avc_hot:_c64avc_dec_update_mb_state_c64x)
+        c64avc_cabac_mv.obj(.c64avc_hot:_c64avc_cabac_decode_terminate)
+        c64avc_mc.obj(.c64avc_hot:_c64avc_mc_prefetch_mb)
+        c64avc_mc.obj(.c64avc_hot:_c64avc_reconstruct_mb_batch)
+        c64avc_mc_c64x.obj(.c64avc_hot:_c64avc_mc_count_run_c64x)
+        c64avc_mc_c64x.obj(.c64avc_hot:_c64avc_mc_job_submit_c64x)
+        c64avc_qdma_c64x.obj(.c64avc_hot:_c64avc_qdma_wait)
+        c64avc_mc_c64x.obj(.c64avc_hot:_c64avc_mc_job_run_c64x)
+        c64avc_mc_c64x.obj(.c64avc_hot:_c64avc_mc_luma)
+        c64avc_mc_c64x.obj(.c64avc_hot:_c64avc_mc_chroma_nv12)
+        c64avc_cabac_tail.obj(.c64avc_hot:_c64avc_parse_tail_c64x)
+        c64avc_itrans_c64x.obj(.c64avc_hot:_c64avc_iq_idct_8x8_add)
+        c64avc_cabac_resw.obj(.c64avc_hot:_dec_residual)
+        c64avc_cabac_mv.obj(.c64avc_hot:_c64avc_dec_part_mv_c64x)
+        c64avc_qdma_c64x.obj(.c64avc_hot:_c64avc_qdma_copy_2d)
+        c64avc_intra_c64x.obj(.c64avc_hot:_c64avc_intra_pred_4x4)
+        c64avc_cabac.obj(.c64avc_hot:_ref_idx_inc)
+        c64avc_cabac.obj(.c64avc_hot:_mvp_grid_init)
+        c64avc_cabac_res.obj(.c64avc_hot:_c64avc_res_c64x)
+        c64avc_cabac_mv.obj(.c64avc_hot:_c64avc_mvp_grid_init_c64x)
+        c64avc_itrans_c64x.obj(.c64avc_hot:_c64avc_idct_dc_2x2)
+        c64avc_intra_c64x.obj(.c64avc_hot:_c64avc_intra_pred_8x8)
+        c64avc_cabac.obj(.c64avc_hot:_dec_ref_idx)
+        c64avc_cabac.obj(.c64avc_hot:_dec_part_mv)
+        c64avc_qdma.obj(.c64avc_hot:_c64avc_qdma_copy_1d)
+        c64avc_intra_c64x.obj(.c64avc_hot:_c64avc_reconstruct_intra_mb)
+        c64avc_itrans.obj(.c64avc_hot:_c64avc_idct_dc_4x4)
+        c64avc_itrans_c64x.obj(.c64avc_hot:_c64avc_itrans_add_inter_mb)
+        c64avc_cabac.obj(.c64avc_hot:_c64avc_parse_mb_cabac_c)
+        c64avc_mc.obj(.c64avc_hot:_c64avc_reconstruct_inter_mb)
+        c64avc_cabac_mv.obj(.c64avc_hot:_c64avc_mb_reset_c64x)
+        c64avc_intra_c64x.obj(.c64avc_hot:_c64avc_intra_pred_chroma)
+        c64avc_cabac.obj(.c64avc_hot:_c64avc_parse_mb_rest)
+        c64avc_cabac_p.obj(.c64avc_hot:_c64avc_parse_p_c64x)
+        c64avc_itrans_c64x.obj(.c64avc_hot:_c64avc_iq_idct_4x4_chroma_add)
+        c64avc_intra_c64x.obj(.c64avc_hot:_c64avc_intra_pred_16x16)
+        c64avc_itrans_c64x.obj(.c64avc_hot:_c64avc_iq_idct_4x4_add)
+#else
         c64avc_cabac_mb.obj(.c64avc_hot:_c64avc_parse_mb_cabac)
         c64avc_cabac_tail.obj(.c64avc_hot:_c64avc_parse_tail_c64x)
         c64avc_itrans_c64x.obj(.c64avc_hot:_c64avc_iq_idct_8x8_add)
@@ -117,6 +162,7 @@ SECTIONS
         c64avc_cabac.obj(.c64avc_hot:_c64avc_parse_pskip_mv)
         c64avc_intra_c64x.obj(.c64avc_hot:_c64avc_intra_pred_16x16)
         c64avc_itrans_c64x.obj(.c64avc_hot:_c64avc_iq_idct_4x4_add)
+#endif
     }
     .ipchook : > IPCHOOK, END(_ipchook_end)
 }

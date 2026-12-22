@@ -1385,6 +1385,11 @@ int c64avc_decode_nal(c64avc_dec_t *dec, const uint8_t *nal, uint32_t nal_len,
                           (int)dec->sh.cabac_init_idc);
         c64avc_cabac_slice_start(dec, pps);
 
+#if defined(C64_STAGE_TIMING) && defined(_TMS320C6X)
+        if (dec->sh.slice_type == SLICE_P) {
+            C64_TM_SET(nref, dec->sh.num_ref_idx_l0_active);
+        }
+#endif
         C64_TM_START();
         rc = dec_decode_slice_data(dec, sps, pps, &bs);
         C64_TM_LAP(loop);
@@ -1432,6 +1437,64 @@ int c64avc_decode_nal(c64avc_dec_t *dec, const uint8_t *nal, uint32_t nal_len,
 }
 
 /* Locate next Annex-B 3-byte start code 00 00 01 at or after pos. Returns len if not found. */
+#if defined(C64_OPT_SCAN)
+/* C64_OPT_SCAN begin (a host test extracts the lines from here to the end mark) */
+/* Nonzero when one of the 8 bytes at p (any alignment) is 0. */
+#if defined(_TMS320C6X)
+C64_INLINE uint32_t sc_zero8(const uint8_t *p)
+{
+    const double d = _memd8_const(p);
+    return (uint32_t)(_cmpeq4((int)_lo(d), 0) | _cmpeq4((int)_hi(d), 0));
+}
+#else
+static uint32_t sc_zero8(const uint8_t *p)
+{
+    uint32_t a, b;
+    memcpy(&a, p, 4u);
+    memcpy(&b, p + 4u, 4u);
+    return ((a - 0x01010101u) & ~a & 0x80808080u) | ((b - 0x01010101u) & ~b & 0x80808080u);
+}
+#endif
+/*
+ * The same result as the byte loop below for every input: the first i >= pos with i + 2 < len and buf[i..i+2] =
+ * 00 00 01, else len. A start code at i needs buf[i] = 0, so none starts in 8 bytes that hold no zero byte: the
+ * buffer goes in blocks of 64 bytes (8 unaligned 8-byte loads, a fixed-trip loop), a block with a zero byte chunk by
+ * chunk, and a chunk with one byte by byte, in order. Only buf[pos..len) is read: a block is taken only when all of
+ * it lies before len, a start code's later bytes only below len, and the last < 64 bytes as the byte loop does.
+ */
+static uint32_t find_start_code(const uint8_t *buf, uint32_t len, uint32_t pos)
+{
+    uint32_t i = pos;
+    while (i < len && len - i >= 64u) {
+        const uint8_t *p = buf + i;
+        uint32_t z = 0u, k;
+        for (k = 0u; k < 64u; k += 8u) {
+            z |= sc_zero8(p + k);
+        }
+        if (z != 0u) {
+            for (k = 0u; k < 64u; k += 8u) {
+                if (sc_zero8(p + k) != 0u) {
+                    uint32_t j;
+                    for (j = i + k; j < i + k + 8u; j++) {
+                        if (j + 2u < len && buf[j] == 0u && buf[j + 1u] == 0u && buf[j + 2u] == 1u) {
+                            return j;
+                        }
+                    }
+                }
+            }
+        }
+        i += 64u;
+    }
+    while (i + 2u < len) {
+        if (buf[i] == 0u && buf[i + 1u] == 0u && buf[i + 2u] == 1u) {
+            return i;
+        }
+        i++;
+    }
+    return len;
+}
+/* C64_OPT_SCAN end */
+#else
 static uint32_t find_start_code(const uint8_t *buf, uint32_t len, uint32_t pos)
 {
     uint32_t i = pos;
@@ -1443,6 +1506,7 @@ static uint32_t find_start_code(const uint8_t *buf, uint32_t len, uint32_t pos)
     }
     return len;
 }
+#endif
 
 int c64avc_decode_annexb(c64avc_dec_t *dec, const uint8_t *buf, uint32_t len,
                          uint32_t ts, c64avc_frame_t *out)

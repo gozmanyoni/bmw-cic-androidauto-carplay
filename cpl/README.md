@@ -128,14 +128,23 @@ stick. Attach them, with `CPLINSTALL.TXT`, to bug reports.
 300 pictures, where the decode time goes (wall time, averages per picture in 0.01 ms). The normal build is unchanged.
 
 ```
-avc: tm1 n 120 B 14000 dec 4600 ent 2000 rec 1600 w 300 dbk 500 out 300 w 200 oth 200
+avc: tm1 n120 B14000 d4600 e2000 r1600/300 f500 o300/200 x200
+avc: tmp pump 10 12 15 fb ref 0 8x8 3400 intra 900
 ```
 
-`tm0` pictures under 8000 bytes, `tm1` the others, `tm2` the longest one; `n` pictures, `B` bytes, `dec` the decode time
-without the conversion for the screen and the time handed to audio. Of it: `ent` CABAC parsing, `rec` reconstruction
-(first `w`: waiting for reference blocks), `dbk` deblocking, `out` writing the rows to memory (second `w`: waiting),
-`oth` the rest. The `avc: tmc` line has the waits per picture (reference blocks, rows) for each of the three and the
-cycles of one clock read; a wait costs two. (The numbers above are only an example.)
+`tm0` pictures under 8000 bytes, `tm1` the others, `tm2` the longest one; `n` pictures, `B` bytes, `d` the decode time
+without the conversion for the screen and the time handed to audio. Of it: `e` CABAC parsing, `r` reconstruction
+(after the `/`: waiting for reference blocks), `f` deblocking, `o` writing the rows to memory (after the `/`: waiting),
+`x` the rest. The `avc: tmc` line has the waits per picture (reference blocks, rows) for each of the three and the
+cycles of one clock read; a wait costs two. The `avc: tmp` line has, of `x`, the time in `rgbout_pump` per picture for
+each of the three, and the P macroblocks since the line before that the assembly P path handed to the C parser: `ref`
+inter with more than one reference picture, `8x8` P_8x8, `intra` intra. `avc: nref` is logged when a stream's
+`num_ref_idx_l0_active` (of its P slices) is first seen and when it changes. (The numbers above are only an example.)
+
+Decoder optimisations still being measured are off unless their variable is `1` (each passed into the container by
+`tools/qnx630/build.sh`, see `com/c64avc/scripts/dsp_build.sh`): `C64_OPT_SCAN` (faster start code scan of each
+picture), `C64_OPT_L1P` (an L1P-friendlier order of the L2 code). For example
+`STAGET=1 C64_OPT_SCAN=1 C64_OPT_L1P=1 tools/qnx630/build.sh cpl --out /cic-repo/build/opt-safe`.
 
 ## Uninstalling
 

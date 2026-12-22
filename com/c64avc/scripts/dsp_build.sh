@@ -49,8 +49,15 @@ mkdir -p "$O/obj"
 # STAGET=1: the measuring build with the decoder's stage times in the log ("avc: tm" lines, src/c64avc_timing.h).
 # Give it its own BUILD directory.
 STAGEP=; [ "${STAGET:-0}" = 1 ] && STAGEP="-DC64_STAGE_TIMING --asm_define=C64_STAGE_TIMING"
+# Optimisations, each off unless its variable is 1 (all off: the decoder as before):
+# C64_OPT_SCAN=1: the Annex-B start code scan (c64avc_dec.c find_start_code) 64 bytes at a time with word loads.
+# C64_OPT_L1P=1: the L1P-friendly order of the .c64avc_hot functions (shim/blob/blob_c64avc.cmd).
+OPTP=; LOPTP=
+[ "${C64_OPT_SCAN:-0}" = 1 ] && OPTP="$OPTP -DC64_OPT_SCAN"
+[ "${C64_OPT_L1P:-0}" = 1 ] && LOPTP="$LOPTP --define=C64_OPT_L1P"
+[ -z "$OPTP$LOPTP" ] || echo "dsp_build: optimisations:$OPTP$LOPTP"
 CF=(-mv6400 -O3 --gcc --abi=coffabi --mem_model:data=far --mem_model:const=far
-    $STAGEP -DNDEBUG $IMGP
+    $STAGEP $OPTP -DNDEBUG $IMGP
     --gen_func_subsections=on --interrupt_threshold=${INT_THRESHOLD:-2000}
     -I"$ROOT/src" -I"$ROOT/shim/c64x" -I"$ROOT/shim"
     --obj_directory="$O/obj" --asm_directory="$O/obj" -k ${EXTRA_CFLAGS:-})
@@ -85,7 +92,7 @@ for s in "${SRCS[@]}"; do
 done
 [ $fail = 0 ] || { echo "compile failed" >&2; exit 1; }
 objs=(); for s in "${SRCS[@]}"; do base=$(basename "$s"); objs+=("$O/obj/${base%.*}.obj"); done
-LF=(--define=BLOB_ORG=$ORG --define=BLOB_LEN=$ORGLEN)
+LF=(--define=BLOB_ORG=$ORG --define=BLOB_LEN=$ORGLEN $LOPTP)
 (cd "$ROOT/shim/blob" && "$T/bin/cl6x" -z "${LF[@]}" "${objs[@]}" blob_c64avc.cmd "$HELPERS" -o "$O/blob.out" \
     -m "$O/blob.map" --warn_sections) > "$O/link.log" 2>&1 || { cat "$O/link.log"; exit 1; }
 cat "$O/link.log"

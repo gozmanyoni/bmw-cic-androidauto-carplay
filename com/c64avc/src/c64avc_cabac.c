@@ -35,6 +35,7 @@
 #include <stddef.h>
 #include <string.h>
 #include "c64avc_internal.h"
+#include "c64avc_timing.h"
 
 /* ctxIdxOffset values (Table 9-34) */
 #define CTX_MB_TYPE_I       3
@@ -1676,7 +1677,15 @@ C64_HOT int c64avc_parse_mb_rest(c64avc_dec_t *dec, c64avc_mb_t *mb, const c64av
             DEC_IN(CTX_MB_TYPE_P + 1, b1);
             DEC_IN(CTX_MB_TYPE_P + (b1 ? 3 : 2), b2);
             mb->mb_type = b1 ? (b2 ? MB_P_16x8 : MB_P_8x16) : (b2 ? MB_P_8x8 : MB_P_16x16);
+#if defined(C64_STAGE_TIMING) && defined(_TMS320C6X)
+            if (mb->mb_type == MB_P_8x8) {
+                C64_TM_COUNT(fb_8x8);
+            } else {
+                C64_TM_COUNT(fb_ref);
+            }
+#endif
         } else {
+            C64_TM_COUNT(fb_intra);
             CAB_SAVE(c);
             itype = dec_mb_type_intra(c, 0, 0);
             CAB_LOAD(c);

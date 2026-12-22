@@ -1805,7 +1805,20 @@ static int pump(uint8_t *io, int fresh)
     return 1;
 }
 
+#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
+uint32_t rgbout_tm_pump;
+static void rgbout_pump_(uint8_t *io, uint32_t io_bytes);
+/* measuring build: the time of every pump (the row callback's, the end of a decode call's) */
 void rgbout_pump(uint8_t *io, uint32_t io_bytes)
+{
+    const uint32_t t0 = HTIME();
+    rgbout_pump_(io, io_bytes);
+    rgbout_tm_pump += ht_since(t0);
+}
+static void rgbout_pump_(uint8_t *io, uint32_t io_bytes)
+#else
+void rgbout_pump(uint8_t *io, uint32_t io_bytes)
+#endif
 {
     if (!W.on || !R.have || R.pcim_state <= 0 || !io || io_bytes < RGBOUT_IO_BYTES)
         return;

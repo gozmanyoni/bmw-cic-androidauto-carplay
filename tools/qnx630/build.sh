@@ -43,6 +43,11 @@ for v in ICONS_DIR MFI_DIR MBEDTLS_DIR TI_CGT DSP_BUILD; do
     esac
 done
 [ -z "${STAGET:-}" ] || envs="$envs -e STAGET=$STAGET"
+# the DSP decoder's optimisation switches (com/c64avc/scripts/dsp_build.sh)
+for v in C64_OPT_SCAN C64_OPT_L1P; do
+    eval "val=\${$v:-}"
+    [ -z "$val" ] || envs="$envs -e $v=$val"
+done
 tty="-i"; [ -t 0 ] && tty="-it"
 case "$what" in
     cpl|aa) set -- python3 "$what/tools/build.py" "$@" ;;

@@ -142,6 +142,10 @@ int rgbout_picture(const avcd_out_t *o, uint8_t *io, uint32_t io_bytes, uint8_t 
  * For the decode task between get-picture calls (the row hook, the end of a decode call; io as for rgbout_picture,
  * the pool held): cheap when nothing waits or the transfer still runs, one read of the host block otherwise. */
 void rgbout_pump(uint8_t *io, uint32_t io_bytes);
+#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
+/* measuring build: htime counts spent in rgbout_pump since the shim last took them (it clears it) */
+extern uint32_t rgbout_tm_pump;
+#endif
 
 /* The shim's hand-over of vdd's Scratch pool around rgbout's waits: f(0) lets others take it, f(1) takes it
  * back (the L2 contents are then unknown). NULL: no hand-over. */
