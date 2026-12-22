@@ -7,6 +7,13 @@
 #include <strings.h>
 
 #define MAX_DEPTH 32
+#define MAX_NODES 65536   /* total objects a decode may materialise, independent of depth: a shared/looping
+                           * reference graph expands into a tree far larger than num_objects, so MAX_DEPTH
+                           * alone does not bound the work. 65536 is orders of magnitude over any real plist. */
+/* The bytes a decode may copy out of strings and data: 16 x the input + 1 MiB. Shared references copy one string again
+ * and again, so the node budget alone does not bound the memory. */
+#define BYTES_PER_INPUT 16
+#define BYTES_EXTRA (1u << 20)
 
 static struct ap_pl *node(enum ap_pl_type type)
 {
@@ -499,7 +506,8 @@ struct dec {
     size_t table;       /* offset table position */
     size_t num_objects;
     int offset_size, ref_size;
-    size_t *budget;     /* objects left to decode: shared references must not blow up exponentially */
+    size_t *left;       /* remaining node budget, shared across the whole decode */
+    size_t *bytes_left; /* remaining budget of bytes copied out of strings and data, likewise */
 };
 
 static bool dec_be(const struct dec *d, size_t pos, size_t size, uint64_t *out)
@@ -571,6 +579,14 @@ static struct ap_pl *dec_utf16(const uint8_t *src, size_t units)
 
 static struct ap_pl *dec_object(const struct dec *d, uint64_t index, int depth);
 
+static bool dec_take_bytes(const struct dec *d, size_t n)
+{
+    if (n > *d->bytes_left)
+        return false;
+    *d->bytes_left -= n;
+    return true;
+}
+
 static struct ap_pl *dec_ref(const struct dec *d, size_t pos, int depth)
 {
     uint64_t index;
@@ -595,11 +611,13 @@ static char *key_text(const struct ap_pl *key)
 static struct ap_pl *dec_object(const struct dec *d, uint64_t index, int depth)
 {
     uint64_t off;
-    if (depth > MAX_DEPTH || index >= d->num_objects || *d->budget == 0 ||
+    if (*d->left == 0)   /* node budget exhausted: reject rather than expand a crafted reference graph */
+        return NULL;
+    (*d->left)--;
+    if (depth > MAX_DEPTH || index >= d->num_objects ||
         !dec_be(d, d->table + (size_t)index * (size_t)d->offset_size, (size_t)d->offset_size, &off) ||
         off >= d->len)
         return NULL;
-    --*d->budget;
     size_t pos = (size_t)off;
     int type = d->buf[pos] >> 4, low = d->buf[pos] & 0x0F;
     size_t count;
@@ -638,11 +656,12 @@ static struct ap_pl *dec_object(const struct dec *d, uint64_t index, int depth)
     }
     case 4:
     case 5:
-        if (!dec_count(d, &pos, low, &count) || pos > d->len || count > d->len - pos)
+        if (!dec_count(d, &pos, low, &count) || pos > d->len || count > d->len - pos || !dec_take_bytes(d, count))
             return NULL;
         return bytes_node(type == 4 ? AP_PL_DATA : AP_PL_STRING, d->buf + pos, count);
     case 6:
-        if (!dec_count(d, &pos, low, &count) || pos > d->len || count > (d->len - pos) / 2)
+        if (!dec_count(d, &pos, low, &count) || pos > d->len || count > (d->len - pos) / 2 ||
+            !dec_take_bytes(d, count * 3))
             return NULL;
         return dec_utf16(d->buf + pos, count);
     case 8: /* UID: DiPlay reads it as a plain integer */
@@ -707,8 +726,10 @@ struct ap_pl *ap_bplist_decode(const uint8_t *buf, size_t len)
         return NULL;
     d.table = (size_t)table;
     d.num_objects = (size_t)num;
-    size_t budget = 8 * d.num_objects + 4096;
-    d.budget = &budget;
+    size_t budget = MAX_NODES;
+    size_t bytes = len > ((size_t)-1 - BYTES_EXTRA) / BYTES_PER_INPUT ? (size_t)-1 : len * BYTES_PER_INPUT + BYTES_EXTRA;
+    d.left = &budget;
+    d.bytes_left = &bytes;
     return dec_object(&d, top, 0);
 }
 
