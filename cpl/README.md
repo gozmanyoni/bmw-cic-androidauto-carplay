@@ -112,6 +112,7 @@ both can be installed side by side.
 | `autostart.off` | present: Auto-open off |
 | `logs.on` | present: logging on |
 | `nosvs.on` | see [Troubleshooting](#troubleshooting) |
+| `field50.on` | measurement mode only, see [Display cadence measurement](#display-cadence-measurement-cplsetfield50on) |
 
 A setting removed from the stick is removed from the car at the next install (except `name.txt`, `drive.txt` and
 `logs.on`, which are only ever set). `switches.list` names further switch files the stick manages.
@@ -145,6 +146,35 @@ Decoder optimisations still being measured are off unless their variable is `1` 
 `tools/qnx630/build.sh`, see `com/c64avc/scripts/dsp_build.sh`): `C64_OPT_SCAN` (faster start code scan of each
 picture), `C64_OPT_L1P` (an L1P-friendlier order of the L2 code). For example
 `STAGET=1 C64_OPT_SCAN=1 C64_OPT_L1P=1 tools/qnx630/build.sh cpl --out /cic-repo/build/opt-safe`.
+
+### Display cadence measurement (`CPLSET/field50.on`)
+
+A measurement mode, not for driving: with an empty file `field50.on` in the stick's `CPLSET/` (installed like
+`nosvs.on`; a later stick without it takes it off again) and logging on, each Connect offers the iPhone a small
+720x272 display (view area and safe area the same, the physical size unchanged) at `maxFPS` 50 whatever `maxfps.txt`
+says. The picture is shown small, at the top of the screen and centred; the rows below it keep whatever was there.
+`cicplay.log` then has a `field50: MEASUREMENT MODE` line with the offer, the `/info displays` sent and the phone's
+screen `SETUP stream request (screen)`; the size the phone really sends is in the `video-dsp` `SPS:` line, its frame
+rate in the `timing ring` lines (frames per 5 s). L1's set-up logs Carmine's display timing registers once (`field50:
+Carmine display 0`, raw, and the fields if the register layout is the Fujitsu GDC one: refresh = dot clock /
+((HTP + 1) x (VTR + 1)); `VDP` 479 confirms the layout).
+
+With a measuring DSP blob (`STAGET=1`, above) `cicaalive.log` also gets, every 5 s while the DSP's stock display
+engine (tvo) changes the picture it shows on its video port:
+
+```
+avc: fld n250 t5000 p5000 g12 u0 b 0 0 249 0 0 0 0
+```
+
+`n` changes of the displayed picture, `t` the window in ms, `p` polls (one per 1 ms tick), `g` the longest gap
+between two polls in 0.1 ms, `u` intervals not counted because a poll gap in them was over 3 ms, then the time between
+two changes in bins of ms: `<=14 15-18 19-22 23-30 31-36 37-45 >45`. Changes once per field put them in `15-18` (NTSC,
+16.7 ms) or `19-22` (PAL, 20 ms), once per frame in `31-36` (33.3 ms) or `37-45` (40 ms). The bins are accurate only
+to about ±3 ms, and exact only when `g` is about 15 or less. A still screen fills the `>45` bin because the phone only
+sends pictures when the screen changes, so measure with a moving screen (e.g. a moving map). On the current output
+route this measures the DSP's video-port display cadence, not what reaches the screen, whose rate is in the `timing
+ring` and flip lines. The `avc: output WxH into frame pitch P/P rows R, sizes Y/C/C` line (once per stream) gives vdd's
+frame size: `Y` / 720 = 576 rows is PAL, 480 NTSC. (The numbers above are only an example.)
 
 ## Uninstalling
 

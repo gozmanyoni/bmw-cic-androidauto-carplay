@@ -265,6 +265,19 @@
  * replaces it. */
 #define CPL_FPS 10
 #define CPL_FPS_TXT CPL_DIR "/maxfps.txt"
+/* Measurement mode (cpl/README.md "Display cadence measurement"): while this
+ * file exists each Connect offers the phone a small CPL_F50_WIDTH x
+ * CPL_F50_HEIGHT display (view area and safe area the same, physical size
+ * unchanged) at maxFPS CPL_F50_FPS whatever maxfps.txt says, logs the screen
+ * SETUP and the offered display list at INFO, and L1's set-up logs Carmine's
+ * display timing registers once. Without it nothing changes. The picture is
+ * shown at the top of L1's window, centred; the rows below it are not cleared.
+ * 720x272: 45x17 macroblocks, no cropping, a width that is a multiple of 8
+ * (rgbout.c's row-wise path) and 16, close to the panel's 8:3. */
+#define CPL_FIELD50_ON CPL_DIR "/field50.on"
+#define CPL_F50_WIDTH 720
+#define CPL_F50_HEIGHT 272
+#define CPL_F50_FPS 50
 /* outputLatencyMicros declared in /info for the media streams (100 "media",
  * 102). 0 as DiPlay and Apple's receiver SDK stub declare, although the DRA300
  * path adds its 200 ms FIFO, up to 147 ms with the DSP (pull) and the DSP's own

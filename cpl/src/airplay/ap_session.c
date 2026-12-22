@@ -449,7 +449,10 @@ static struct ap_pl *setup_streams(struct ap_session *s, const struct ap_pl *str
         int type = (int)type64;
         struct ap_pl *reply = NULL;
         LOGI(TAG, "SETUP stream type=%d", type);
-        log_plist(CP_LOG_DEBUG, "SETUP stream request", stream);
+        if (s->server->cfg.log_video_setup && type == AIRPLAY_STREAM_MAIN_SCREEN)
+            log_plist(CP_LOG_INFO, "SETUP stream request (screen)", stream);
+        else
+            log_plist(CP_LOG_DEBUG, "SETUP stream request", stream);
         warn_unused_keys(stream, known, "SETUP stream");
         switch (type) {
         case AIRPLAY_STREAM_MAIN_SCREEN:
@@ -727,6 +730,8 @@ static int handle_info(struct ap_session *s, const struct ap_rtsp_msg *req, stru
          server->cfg.height_px, server->cfg.cluster_width_px, server->cfg.cluster_height_px,
          server->cfg.source_version, out_len);
     log_plist(CP_LOG_DEBUG, "/info response", info);
+    if (server->cfg.log_video_setup)
+        log_plist(CP_LOG_INFO, "/info displays", ap_pl_get(info, "displays"));
     ap_pl_free(info);
     if (rc != 0)
         return 500;

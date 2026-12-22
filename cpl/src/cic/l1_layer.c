@@ -334,6 +334,20 @@ static int regs_map_locked(const char **code)
     LOGI(TAG, "Carmine display 0 registers mapped: HDP %u, DCM2 0x%x (RUM %u), L1M 0x%08x, L1EM 0x%08x", hdp,
          (unsigned)(r[L1R_DCM2] & 0xffffu), (unsigned)(r[L1R_DCM2] & 1u), (unsigned)r[L1R_L1M],
          (unsigned)r[L1R_L1EM]);
+    if (access(CPL_FIELD50_ON, F_OK) == 0) {
+        /* Measurement mode only (cpl_paths.h CPL_FIELD50_ON), once per process: display 0's timing block, read only
+         * (plain configuration registers, the same page as HDP above), raw. Only HDP's place (+0x08, bits 11-0) is
+         * known from this repo; the rest is the Fujitsu GDC family's layout, not confirmed here: 16-bit HTP
+         * (horizontal total - 1) at +0x06, VTR (vertical total - 1) at +0x12, VDP (vertical display - 1) at +0x16,
+         * the dot clock's source and divider in DCM at +0x00. VDP 479 (the 1280x480 panel) would confirm the
+         * layout; refresh = dot clock / ((HTP + 1) * (VTR + 1)). */
+        LOGI(TAG, "field50: Carmine display 0 +0x00..+0x1c: %08x %08x %08x %08x %08x %08x %08x %08x | DCM1 %08x",
+             (unsigned)r[0], (unsigned)r[1], (unsigned)r[2], (unsigned)r[3], (unsigned)r[4], (unsigned)r[5],
+             (unsigned)r[6], (unsigned)r[7], (unsigned)r[L1R_DCM1]);
+        LOGI(TAG, "field50: if GDC layout: DCM %04x HTP %u HDP %u VTR %u VDP %u (+1 each for totals)",
+             (unsigned)(r[0] & 0xffffu), (unsigned)(r[1] >> 16), (unsigned)(r[2] & 0xffffu),
+             (unsigned)(r[4] >> 16), (unsigned)(r[5] >> 16));
+    }
     if ((r[L1R_L1EM] & L1EM_CAOFS_MASK) != 0)
         LOGW(TAG, "l1.regs.l1em: L1EM 0x%08x already has non-zero CAOFS 0x%x at set-up", (unsigned)r[L1R_L1EM],
              (unsigned)(r[L1R_L1EM] & L1EM_CAOFS_MASK));

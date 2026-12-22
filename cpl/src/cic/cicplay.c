@@ -194,6 +194,9 @@ static volatile int g_prompt_conn = 0;     /* plugin: connection 0x58 granted (f
 /* This Connect offered the native 1280x480 route (rgb_route.c, L1): set by the worker before
  * the phone is reached, read by CPPlugin at display start (cicplay_rgb_offered). */
 static volatile int g_rgb_offered = 0;
+/* CPL_FIELD50_ON measurement mode for this Connect (set by the worker before the receivers start): on, and the
+ * display width and maxFPS the normal offer had, which screen mirroring keeps. */
+static struct { int on, width_px, max_fps; } g_f50;
 
 /* The name the phone shows, read again at each Connect (the stick may have changed it). */
 static const char *car_name(void)
@@ -831,6 +834,10 @@ static int mirror_start(struct session *s, const struct airplay_config *ac, stru
     mc.width_px = ac->width_px >= 1040 ? 1040 : ac->width_px;
     mc.height_px = 1040;
     mc.max_fps = ac->max_fps;
+    if (g_f50.on) {                      /* measurement mode: mirroring keeps the normal offer */
+        mc.width_px = g_f50.width_px >= 1040 ? 1040 : g_f50.width_px;
+        mc.max_fps = g_f50.max_fps;
+    }
     g_mirror_live = 0;
     g_mirror_ready = 0;
     g_mirror = ap_mirror_start(&mc, &mcb, s);
@@ -1602,6 +1609,26 @@ static void *worker(void *arg)
     ac.height_mm = CPL_WIDE_MM_H;
     LOGI(TAG, "display offered %dx%d (native, L1), view area %dx%d, %dx%d mm", ac.width_px, ac.height_px,
          ac.view_areas[0].width, ac.view_areas[0].height, ac.width_mm, ac.height_mm);
+    /* Measurement mode (cpl_paths.h CPL_FIELD50_ON): a small display at 50 fps. Without the file nothing here
+     * changes the offer. */
+    g_f50.on = access(CPL_FIELD50_ON, F_OK) == 0;
+    if (g_f50.on) {
+        g_f50.width_px = ac.width_px;
+        g_f50.max_fps = ac.max_fps;
+        ac.width_px = CPL_F50_WIDTH;
+        ac.height_px = CPL_F50_HEIGHT;
+        ac.view_areas[0].x = 0;
+        ac.view_areas[0].y = 0;
+        ac.view_areas[0].width = CPL_F50_WIDTH;
+        ac.view_areas[0].height = CPL_F50_HEIGHT;
+        ac.max_fps = CPL_F50_FPS;
+        ac.log_video_setup = true;
+        LOGI(TAG, "field50: MEASUREMENT MODE (" CPL_FIELD50_ON "): display offered %dx%d, view area = safe area "
+                  "%dx%d at 0,0, %dx%d mm, maxFPS %d (maxfps.txt ignored); the picture is shown small, at the top "
+                  "of L1, centred",
+             ac.width_px, ac.height_px, ac.view_areas[0].width, ac.view_areas[0].height, ac.width_mm, ac.height_mm,
+             ac.max_fps);
+    }
     /* iDrive, no touchscreen: declare the display knob-only (no touch) so iOS uses knob-navigation UI
      * (declaring touch alongside knob causes directional pushes to pan maps instead of moving focus). */
     ac.knob_primary = true;
