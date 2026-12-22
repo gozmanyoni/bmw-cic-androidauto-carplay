@@ -9,6 +9,7 @@
 # QNX630_DIR  the tree made by extract_qnx630.py (default ~/qnx630)
 # TI_CGT      the TI C6000 7.4.24 tools for the DSP blobs (default ~/ti/c6000_7.4.24 when it has bin/cl6x; Linux
 #             installer, run in this container: see cpl/README.md). Without it, use: build.sh cpl --no-blob
+#             (aa has no such option: it needs them)
 # Passed into the container when set (host directories; ones outside the repository are mounted read-only):
 # ICONS_DIR, MFI_DIR, MBEDTLS_DIR, TI_CGT, DSP_BUILD. Output goes to the build.py default inside the repository
 # unless you pass --out /cic-repo/<dir>. STAGET=1: the DSP decoder's measuring build (cpl/README.md).
@@ -42,6 +43,8 @@ for v in ICONS_DIR MFI_DIR MBEDTLS_DIR TI_CGT DSP_BUILD; do
         *)         envs="$envs -v $abs:/ext/$v:ro -e $v=/ext/$v" ;;  # outside (MFI_DIR...): read-only mount
     esac
 done
+# aa/tools/build.py looks for the TI tools in C6X_ROOT (it builds its DSP blobs since 1.1.3)
+case "$envs" in *" -e TI_CGT="*) c6x=${envs##* -e TI_CGT=}; envs="$envs -e C6X_ROOT=${c6x%% *}" ;; esac
 [ -z "${STAGET:-}" ] || envs="$envs -e STAGET=$STAGET"
 # the DSP decoder's optimisation switches (com/c64avc/scripts/dsp_build.sh)
 for v in C64_OPT_SCAN C64_OPT_L1P; do
