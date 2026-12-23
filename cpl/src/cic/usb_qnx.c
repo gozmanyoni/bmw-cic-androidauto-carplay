@@ -77,6 +77,8 @@
 #define UNSTICK_MOVE_MS 2500
 #define UNSTICK_AGAIN_MS 5000
 #define UNSTICK_MAX 6
+/* How long closing a connection waits for such a request still inside libusbdi (ctl_try_wait). */
+#define CTL_TRY_WAIT_MS 1000
 /* Removals of our own device are not taken as unplugging for this long after
  * a configuration change (io-usb may report the old interfaces as removed). */
 #define RECONFIG_GRACE_MS 2000
@@ -121,6 +123,7 @@ struct qdev {
     volatile int gone;                /* io-usb reported it removed */
     volatile int64_t reconfig_until;  /* see RECONFIG_GRACE_MS */
     int refs;                         /* under g_mx */
+    int lost;                         /* under g_mx: its connection was given up (conn_drop_locked) */
     int unsticks;                     /* under g_mx: unstick()'s attempts in this session */
     int64_t unstick_end;              /* and when the last one ended */
 };
@@ -163,6 +166,18 @@ static struct in_log g_in_log[2] = {{"ncm in", 0, {{0, 0}}}, {"usbmux in", 0, {{
 /* unstick(), all under g_mx: one is running, how many have ended, whether the last one helped. */
 static int g_unstick_on, g_unstick_ok;
 static unsigned g_unstick_n;
+/* The control requests unstick() has sent whose thread may still be inside libusbdi with the device's attachment. */
+struct ctl_try {
+    struct qdev *q;
+    int64_t t0;
+    int refs, done, rc, ms;           /* under g_mx */
+    struct ctl_try *next;             /* under g_mx, while in g_tries */
+};
+static struct ctl_try *g_tries;       /* under g_mx */
+/* Connections given up, never closed (conn_drop_locked): what io-usb still reports to them is not for us. */
+#define MAX_LOST 8
+static struct usbd_connection *g_lost_conn[MAX_LOST];   /* under g_mx */
+static unsigned g_lost_conns;
 static void (*g_restart_hook)(int up);
 
 static pthread_mutex_t g_cb_lock = PTHREAD_MUTEX_INITIALIZER;   /* held while arrived runs */
@@ -178,17 +193,30 @@ static int same_dev(const usbd_device_instance_t *a, const usbd_device_instance_
     return a->path == b->path && a->devno == b->devno && a->generation == b->generation;
 }
 
+/* Under g_mx: is c a connection that was given up? */
+static int conn_lost(const struct usbd_connection *c)
+{
+    int i;
+    for (i = 0; i < MAX_LOST; i++)
+        if (c && g_lost_conn[i] == c)
+            return 1;
+    return 0;
+}
+
 /* libusbdi's thread: record, log, tell the watcher once per attached phone. */
 static void on_insert(struct usbd_connection *c, usbd_device_instance_t *in)
 {
     int i, fresh = 1;
-    (void)c;
     if (!IS_PHONE(in->ident.vendor, in->ident.device)) {
         LOGD(TAG, "insert %04x:%04x (not an iPhone) ignored", (unsigned)in->ident.vendor,
              (unsigned)in->ident.device);
         return;
     }
     pthread_mutex_lock(&g_mx);
+    if (conn_lost(c)) {
+        pthread_mutex_unlock(&g_mx);
+        return;
+    }
     for (i = 0; i < g_ninst; i++)
         if (same_dev(&g_inst[i], in))
             fresh = 0;
@@ -220,8 +248,11 @@ static void on_insert(struct usbd_connection *c, usbd_device_instance_t *in)
 static void on_remove(struct usbd_connection *c, usbd_device_instance_t *in)
 {
     int i, ours = 0;
-    (void)c;
     pthread_mutex_lock(&g_mx);
+    if (conn_lost(c)) {
+        pthread_mutex_unlock(&g_mx);
+        return;
+    }
     for (i = 0; i < g_ninst; i++)
         if (g_inst[i].path == in->path && g_inst[i].devno == in->devno) {
             g_inst[i] = g_inst[--g_ninst];
@@ -280,6 +311,68 @@ static int conn_get(void)
     return rc;
 }
 
+/* Under g_mx: is a request of unstick() still inside libusbdi, on the connection g_conn? */
+static int ctl_try_running(void)
+{
+    struct ctl_try *t;
+    for (t = g_tries; t; t = t->next)
+        if (!t->q->lost)
+            return 1;
+    return 0;
+}
+
+/* Before conn_drop_locked(), without g_conn_lock (the thread's conn_put() takes it): gives a request of unstick() that
+ * has not returned CTL_TRY_WAIT_MS more. None is sent meanwhile, as the session is closed. */
+static void ctl_try_wait(void)
+{
+    int64_t until = now_ms() + CTL_TRY_WAIT_MS;
+    int on;
+    for (;;) {
+        pthread_mutex_lock(&g_mx);
+        on = ctl_try_running();
+        pthread_mutex_unlock(&g_mx);
+        if (!on || now_ms() >= until)
+            return;
+        sleep_ms(20);
+    }
+}
+
+/* Under g_conn_lock: ends g_conn, whatever the reference count. usbd_disconnect() frees every device attached through
+ * the connection. So with a request of unstick() still inside libusbdi the connection is given up instead: never
+ * closed, its devices' references taken off g_refs here, and the late thread touches nothing of it (q->lost). */
+static void conn_drop_locked(const char *why)
+{
+    struct usbd_connection *c = g_conn;
+    struct ctl_try *t;
+    int lost = 0;
+    if (!c)
+        return;
+    pthread_mutex_lock(&g_mx);
+    for (t = g_tries; t; t = t->next) {
+        if (t->q->lost)
+            continue;                    /* an earlier connection's, or a second request on this device */
+        t->q->lost = lost = 1;
+        if (g_refs > 0)
+            g_refs--;
+        if (g_open == t->q)
+            g_open = NULL;
+    }
+    if (lost)
+        g_lost_conn[g_lost_conns++ % MAX_LOST] = c;
+    g_ninst = 0;
+    g_conn = NULL;
+    pthread_mutex_unlock(&g_mx);
+    if (lost) {
+        LOGW(TAG, "a request to the iPhone has still not returned: its connection to io-usb stays open, unused");
+        return;
+    }
+    usbd_disconnect(c);
+    pthread_mutex_lock(&g_mx);
+    g_ninst = 0;                         /* reported while it was closed */
+    pthread_mutex_unlock(&g_mx);
+    LOGI(TAG, "disconnected from io-usb%s", why);
+}
+
 /* Reconnect to io-usb while keeping the reference count. After usbd_select_config,
  * io-usb does not report the new configuration's interfaces to an existing
  * connection; a fresh usbd_connect enumerates every interface of the active
@@ -287,21 +380,16 @@ static int conn_get(void)
 static int conn_renew(void)
 {
     int rc = 0;
+    ctl_try_wait();
     pthread_mutex_lock(&g_conn_lock);
-    if (g_conn) {
-        usbd_disconnect(g_conn);
-        g_conn = NULL;
-        pthread_mutex_lock(&g_mx);
-        g_ninst = 0;
-        pthread_mutex_unlock(&g_mx);
-        LOGI(TAG, "disconnected from io-usb (to see the new configuration's interfaces)");
-    }
+    conn_drop_locked(" (to see the new configuration's interfaces)");
     if (g_refs > 0)
         rc = conn_open_locked();
     pthread_mutex_unlock(&g_conn_lock);
     return rc;
 }
 
+/* Never closes the connection under a request of unstick(): its device holds a reference until after its last call. */
 static void conn_put(void)
 {
     pthread_mutex_lock(&g_conn_lock);
@@ -464,11 +552,9 @@ static int restart_io_usb(void)
     }
     if (g_restart_hook)
         g_restart_hook(0);
+    ctl_try_wait();                      /* with io-usb gone it should come back at once */
     pthread_mutex_lock(&g_conn_lock);
-    if (g_conn) {
-        usbd_disconnect(g_conn);
-        g_conn = NULL;
-    }
+    conn_drop_locked(" (io-usb was ended)");
     pthread_mutex_unlock(&g_conn_lock);
     pthread_mutex_lock(&g_mx);
     g_ninst = 0;
@@ -687,25 +773,63 @@ static struct qdev *q_attach(const usbd_device_instance_t *in, int *err)
     return q;
 }
 
-static void q_put(struct qdev *q)
+/* Under g_mx: t makes no libusbdi call any more. */
+static void ctl_try_out(struct ctl_try *t)
 {
-    int last;
+    struct ctl_try **p;
+    for (p = &g_tries; *p; p = &(*p)->next)
+        if (*p == t) {
+            *p = t->next;
+            return;
+        }
+}
+
+/* Gives back a reference on q. t: the request whose thread does it, or NULL. It leaves g_tries once this has made its
+ * last libusbdi call on the device, and before conn_put(), which may wait for whoever closes the connection. */
+static void q_put_try(struct qdev *q, struct ctl_try *t)
+{
+    int last, lost, rc;
     pthread_mutex_lock(&g_mx);
     last = --q->refs == 0;
+    lost = q->lost;
     if (last && g_open == q)
         g_open = NULL;
+    if (t && (!last || lost))
+        ctl_try_out(t);
     pthread_mutex_unlock(&g_mx);
     if (!last)
         return;
-    if (q->ctl)
-        usbd_close_pipe(q->ctl);
-    int rc = usbd_detach(q->dev);
-    if (rc != EOK)
-        LOGW(TAG, "usbd_detach cfg=%u if=%u: %s (%d): left attached", (unsigned)q->inst.config,
-             (unsigned)q->inst.iface, strerror(rc), rc);
+    if (!lost) {
+        if (q->ctl)
+            usbd_close_pipe(q->ctl);
+        rc = usbd_detach(q->dev);
+        if (rc != EOK)
+            LOGW(TAG, "usbd_detach cfg=%u if=%u: %s (%d): left attached", (unsigned)q->inst.config,
+                 (unsigned)q->inst.iface, strerror(rc), rc);
+        pthread_mutex_lock(&g_mx);
+        if (t)
+            ctl_try_out(t);
+        lost = q->lost;                  /* given up meanwhile: then its reference is off g_refs already */
+        pthread_mutex_unlock(&g_mx);
+    }
     pthread_mutex_destroy(&q->ctl_lock);
     free(q);
-    conn_put();
+    if (!lost)
+        conn_put();
+}
+
+static void q_put(struct qdev *q)
+{
+    q_put_try(q, NULL);
+}
+
+static int q_lost(struct qdev *q)
+{
+    int lost;
+    pthread_mutex_lock(&g_mx);
+    lost = q->lost;
+    pthread_mutex_unlock(&g_mx);
+    return lost;
 }
 
 /* Attach interface iface (of configuration config) of the phone q is attached
@@ -758,6 +882,10 @@ static int q_control(struct qdev *q, uint8_t request_type, uint8_t request, uint
     if (q->gone)
         return -1;
     pthread_mutex_lock(&q->ctl_lock);
+    if (q->gone || q_lost(q)) {          /* while it waited for a request that did not return */
+        pthread_mutex_unlock(&q->ctl_lock);
+        return -1;
+    }
     urb = usbd_alloc_urb(NULL);
     if (len)
         buf = usbd_alloc(len);
@@ -774,6 +902,11 @@ static int q_control(struct qdev *q, uint8_t request_type, uint8_t request, uint
     usbd_setup_vendor(urb, in ? URB_DIR_IN | URB_SHORT_XFER_OK : URB_DIR_OUT, request,
                       request_type & 0x7f, value, index, buf, len);
     rc = usbd_io(urb, q->ctl, NULL, NULL, (_uint32)timeout_ms);
+    if (q_lost(q)) {                     /* the connection was given up: leave all that is libusbdi's alone */
+        pthread_mutex_unlock(&q->ctl_lock);
+        LOGW(TAG, "a request to the iPhone returned after its connection was given up (rc %d)", rc);
+        return -1;
+    }
     usbd_urb_status(urb, &st, &got);
     if (rc == EOK && (st & USBD_URB_STATUS_MASK) == USBD_STATUS_CMP) {
         if (got > len)
@@ -1237,12 +1370,8 @@ static int in_quiet(int ms)
  * controller that has stopped running its queues never sends that SETUP, so a request with a short time makes io-usb
  * do it. The bulk transfers of the other threads are not touched, and a controller that runs just answers the request.
  *
- * The request comes from a thread of its own: should io-usb not return, the writer still goes on to link_dead(). */
-struct ctl_try {
-    struct qdev *q;
-    int64_t t0;
-    int refs, done, rc, ms;           /* under g_mx */
-};
+ * The request comes from a thread of its own: should io-usb not return, the writer still goes on to link_dead(). The
+ * thread may then outlive the session: conn_drop_locked(). */
 
 static void ctl_try_put(struct ctl_try *t)
 {
@@ -1264,7 +1393,7 @@ static void *ctl_try_main(void *arg)
     t->ms = (int)(now_ms() - t->t0);
     t->done = 1;
     pthread_mutex_unlock(&g_mx);
-    q_put(t->q);
+    q_put_try(t->q, t);
     ctl_try_put(t);
     return NULL;
 }
@@ -1292,30 +1421,33 @@ static struct ctl_try *ctl_try_start(struct qdev *q)
     t->refs = 2;
     pthread_mutex_lock(&g_mx);
     q->refs++;
+    t->next = g_tries;
+    g_tries = t;
     pthread_mutex_unlock(&g_mx);
     pthread_attr_init(&a);
     pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
     rc = pthread_create(&id, &a, ctl_try_main, t);
     pthread_attr_destroy(&a);
     if (rc != 0) {
-        q_put(q);
+        q_put_try(q, t);
         free(t);
         return NULL;
     }
     return t;
 }
 
-/* How long the controller's frame counter stood still between two looks: it does while the controller is stopped for
- * the reset. Good for less than 2 s. */
+/* The controller's frame counter before and after, and what it hints at: it stands still while the controller is
+ * stopped for the reset. No more than a hint: the reset may also set the counter to 0, the difference is then any
+ * number, and the counter goes round every 2 s. */
 static void reset_text(int f0, int64_t m0, int f1, int64_t m1, char *out, size_t size)
 {
-    int lost = (int)(((m1 - m0) * 8 - (f1 - f0)) & 0x3fff) / 8;
+    int ms = (int)(m1 - m0), off = ((ms * 8 - (f1 - f0)) & 0x3fff) / 8;
     if (f0 < 0 || f1 < 0)
-        snprintf(out, size, "light reset: not known");
-    else if (lost < 10 || lost > 2048 - 10)          /* the clock's and the looks' own error */
-        snprintf(out, size, "no light reset seen");
+        snprintf(out, size, "frame counter not known");
     else
-        snprintf(out, size, "light reset seen (frame counter off by %d ms)", lost);
+        snprintf(out, size, "frame counter 0x%04x, %d ms later 0x%04x, off by %d ms of 2048: %s", (unsigned)f0, ms,
+                 (unsigned)f1, off, off < 10 || off > 2048 - 10      /* the clock's and the looks' own error */
+                 ? "no hint of a light reset" : "may be a light reset");
 }
 
 /* q's controller was seen stopped while x's write was out; n: g_unstick_n before that look. 1 = data moves again (or
@@ -1324,7 +1456,7 @@ static void reset_text(int f0, int64_t m0, int f1, int64_t m1, char *out, size_t
 static int unstick(struct qdev *q, struct xfer *x, unsigned n)
 {
     struct ctl_try *t;
-    char reset[64], answer[64] = "no answer yet";
+    char reset[128], answer[64] = "no answer yet";
     uint32_t in0 = g_last_in, out0 = g_last_out;
     int64_t t0, m0 = 0, m1 = 0;
     int nth, f0, f1, el = 0, ok = 0, ended = 0, again;

@@ -234,34 +234,33 @@ static const char *car_name(void)
 }
 
 /* ---------------- logging ---------------- */
-/* Called with cp_log's lock held: the line only goes into the buffer of the log's writer thread
+/* The sink is called with cp_log's lock held: the line only goes into the buffer of the log's writer thread
  * (file_writer.h), never to the disk from here, so periodic slow flash/HDD writes (tens to
- * hundreds of ms) cannot stall lwIP, audio, or other threads waiting on the log lock.
+ * hundreds of ms) cannot stall lwIP, audio, or other threads waiting on the log lock. Opening, checking and closing
+ * the file is log_setup()'s, which holds neither that lock nor g_log_lock over it.
  * Lines that do not fit are counted, and the count is logged once there is room. */
 #define LOG_BUF (256u << 10)
 #define LOG_PRIO 10                    /* below the receive threads (11) */
-static struct cp_fw *g_log;
-static unsigned long g_log_lost;
-static volatile int g_log_check;       /* at each Connect: is cicplay.log still the file we write to? */
+#define LOG_RETRY_S 5
+static pthread_mutex_t g_log_lock = PTHREAD_MUTEX_INITIALIZER;   /* g_log against the sink; only for memory copies */
+static struct cp_fw *g_log;            /* changed by log_setup() only */
+static unsigned long g_log_lost;       /* the sink's */
+static time_t g_log_retry;             /* the sink's */
+static void log_ask(int switched);
+
 static void sink_file(const char *line)
 {
     struct iovec iov[2];
-    if (g_log_check) {
-        g_log_check = 0;
-        if (g_log && !cp_fw_is_file(g_log, CPL_LOGDIR "/cicplay.log")) {
-            cp_fw_close(g_log);          /* reopen if the log file was moved or removed between sessions */
-            g_log = NULL;
+    pthread_mutex_lock(&g_log_lock);
+    if (!g_log) {                      /* it could not be opened: tried again now and then */
+        struct timespec now;
+        pthread_mutex_unlock(&g_log_lock);
+        clock_gettime(CLOCK_MONOTONIC, &now);
+        if (now.tv_sec - g_log_retry >= LOG_RETRY_S) {
+            g_log_retry = now.tv_sec;
+            log_ask(0);
         }
-    }
-    if (!g_log) {
-        int fd = open(CPL_LOGDIR "/cicplay.log", O_WRONLY | O_CREAT | O_APPEND, 0644);
-        if (fd < 0)
-            return;
-        g_log = cp_fw_open(fd, LOG_BUF, LOG_PRIO);   /* stays open until the file is replaced */
-        if (!g_log) {
-            close(fd);
-            return;
-        }
+        return;
     }
     if (g_log_lost) {
         char t[80];
@@ -276,16 +275,37 @@ static void sink_file(const char *line)
     iov[1].iov_len = 1;
     if (cp_fw_put(g_log, iov, 2))
         g_log_lost++;
+    pthread_mutex_unlock(&g_log_lock);
 }
 static void sink_drop(const char *line) { (void)line; }
 
-/* Never stderr: libcarplay runs inside HmiMain. Called at each Connect and when the settings page switches logging,
- * also while a session runs: the sink is in place before the first line can come. */
+/* Opens cicplay.log unless it is the file written to already: the install stick moves it away. The old one is closed
+ * (which waits for its last lines) with the new one in place. */
+static void log_open(void)
+{
+    struct cp_fw *old = g_log, *w = NULL;
+    int fd;
+    mkdir(CPL_LOGDIR, 0755);
+    if (old && cp_fw_is_file(old, CPL_LOGDIR "/cicplay.log"))
+        return;
+    fd = open(CPL_LOGDIR "/cicplay.log", O_WRONLY | O_CREAT | O_APPEND, 0644);
+    if (fd >= 0 && !(w = cp_fw_open(fd, LOG_BUF, LOG_PRIO)))
+        close(fd);
+    pthread_mutex_lock(&g_log_lock);
+    g_log = w;
+    pthread_mutex_unlock(&g_log_lock);
+    cp_fw_close(old);
+}
+
+/* As logs.on is now. Never stderr: libcarplay runs inside HmiMain. Called at each Connect and by log_main(), also
+ * while a session runs: the file and the sink are in place before the first line can come. Waits for the disk: not on
+ * the HMI thread. One at a time, each going by logs.on as it finds it, so the last one is right. */
 static void log_setup(void)
 {
+    static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+    pthread_mutex_lock(&lock);
     if (access(CPL_LOGS_ON, F_OK) == 0) {
-        mkdir(CPL_LOGDIR, 0755);
-        g_log_check = 1;
+        log_open();
         cp_log_sink = sink_file;
         cp_log_threshold = CP_LOG_DEBUG;
     } else {
@@ -295,6 +315,61 @@ static void log_setup(void)
         cp_log_threshold = CP_LOG_OFF;
         cp_log_sink = sink_drop;
     }
+    pthread_mutex_unlock(&lock);
+}
+
+/* log_setup() on a thread of its own, one at a time: a request that comes while it runs makes it look once more. */
+static pthread_mutex_t g_ask_lock = PTHREAD_MUTEX_INITIALIZER;   /* the three below; nothing slow under it */
+static int g_ask, g_ask_switched, g_ask_running;
+
+static void *log_main(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        int switched;
+        pthread_mutex_lock(&g_ask_lock);
+        if (!g_ask) {
+            g_ask_running = 0;
+            pthread_mutex_unlock(&g_ask_lock);
+            return NULL;
+        }
+        switched = g_ask_switched;
+        g_ask = g_ask_switched = 0;
+        pthread_mutex_unlock(&g_ask_lock);
+        log_setup();
+        if (switched)                  /* no line if it is off */
+            LOGI(TAG, "=== libcicplay " CPL_VERSION ": logging switched on%s ===",
+                 g_busy ? " during a session" : "");
+    }
+}
+
+/* switched: from the settings page, not only the file tried again. Any thread, also with cp_log's lock held. */
+static void log_ask(int switched)
+{
+    struct sched_param sp;
+    pthread_attr_t a;
+    pthread_t t;
+    int rc = 0;
+    pthread_mutex_lock(&g_ask_lock);
+    g_ask = 1;
+    g_ask_switched |= switched;
+    if (!g_ask_running) {
+        memset(&sp, 0, sizeof(sp));
+        sp.sched_priority = LOG_PRIO;
+        pthread_attr_init(&a);
+        pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
+        pthread_attr_setinheritsched(&a, PTHREAD_EXPLICIT_SCHED);
+        pthread_attr_setschedpolicy(&a, SCHED_RR);
+        pthread_attr_setschedparam(&a, &sp);
+        rc = pthread_create(&t, &a, log_main, NULL);
+        if (rc != 0) {
+            pthread_attr_setinheritsched(&a, PTHREAD_INHERIT_SCHED);
+            rc = pthread_create(&t, &a, log_main, NULL);
+        }
+        pthread_attr_destroy(&a);
+        g_ask_running = rc == 0;       /* else as before until the next Connect */
+    }
+    pthread_mutex_unlock(&g_ask_lock);
 }
 
 static void status(const char *s)
@@ -2598,11 +2673,11 @@ int cicplay_apple_present(void) { return cp_usb_qnx_apple_present() || cp_rtl_qn
 int cicplay_wired_present(void) { return cp_usb_qnx_apple_present(); }
 /* 1 if USB hung in the last session: the next Connect gets USB going first. CPPlugin then connects again by itself. */
 int cicplay_usb_hung(void) { return cp_usb_qnx_dead(); }
-/* logs.on was made or removed (settings page): cicplay.log begins or ends now, not at the next Connect. */
+/* logs.on was made or removed (settings page): cicplay.log begins or ends now, not at the next Connect. Returns at
+ * once (HMI thread). */
 void cicplay_logs_changed(void)
 {
-    log_setup();
-    LOGI(TAG, "=== libcicplay " CPL_VERSION ": logging switched on%s ===", cicplay_busy() ? " during a session" : "");
+    log_ask(1);
 }
 /* 1 if the last session ended because its Wi-Fi dongle was unplugged: CPPlugin connects again when it is back. */
 int cicplay_dongle_lost(void) { return g_dongle_lost; }
