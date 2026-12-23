@@ -6,8 +6,9 @@
  *   CSC  +0x04  V << 16 | H, each source / destination in 5.11 fixed point (2048 = 1:1, below it enlarges)
  *   CMSS +0x48  source size: width / 2 in bits 25-16, lines in bits 9-0
  *   CMDS +0x4C  size on the screen: width / 2 in bits 26-16, lines in bits 9-0
- * The manual describes it for the capture's own picture (L1M.L1CS = 1). Whether it also works on a surface of ours
- * (L1CS = 0, address in L1DA) is what l1scale.on tests in the car. */
+ * The manual describes it for the capture's own picture (L1M.L1CS = 1). l1scale.on's text says how it is tried on ours:
+ *   1  L1CS = 0, address in L1DA. Tried in a car: every register accepted, the picture not enlarged. Kept to compare.
+ *   2  L1CS = 1 with the capture off and its buffer address on our surface (l1_capmode.h). */
 #ifndef CIC_L1_SCALE_H
 #define CIC_L1_SCALE_H
 
@@ -21,6 +22,9 @@
 #define VCM_NRGB (1u << 2)          /* 1: native RGB input */
 #define CAPR_CSC (0x04u / 4)
 #define CAPR_CBM (0x10u / 4)
+#define CBM_SBUF (1u << 30)         /* 1: single buffer, its address managed by the host */
+#define CBM_CBW_MASK 0x00ff0000u    /* the buffer's stride / 64 */
+#define CBM_MASK 0xe0ff5001u        /* the bits the manual names (OO, SBUF, CRGB, CBW, C24, CSW, CBST) */
 #define CBM_CRGB (1u << 29)         /* 1: YCbCr converted to RGB */
 #define CBM_C24 (1u << 14)          /* 1: 24 bits per pixel (RGB only) */
 #define CAPR_CBOA (0x14u / 4)
@@ -31,10 +35,17 @@
 #define CAPR_CLPF (0x40u / 4)
 #define CAPR_CMSS (0x48u / 4)
 #define CAPR_CMDS (0x4cu / 4)
+#define CAPR_CVCNT (0x300u / 4)     /* the line being captured, read only */
+#define CAP_ADDR_MASK 0x0ffffff0u   /* CBOA, CBLA, CBDA0: VRAM offsets, the low 4 bits read 0, the high ones undefined */
+#define L1_CAP_LINES 576u           /* the most lines a capture writes: a whole PAL frame */
 /* Carmine Control: BAR3 + 0x400000, clock enable +0x0C, bit 3 CKEN3: capture unit 0 has its clock (manual 4). */
 #define L1_REG_CTL 0x400000u
 #define CTLR_CKEN (0x0cu / 4)
 #define CTL_CKEN_CAP0 (1u << 3)
+#define CTL_CKEN_WB (1u << 7)       /* the writeback unit, whose page has VCCC */
+/* VCCC (video / capture common control): writeback's base (BAR3 + 0x180000) + 0x1ff8, bit 12 capture 0's input. */
+#define L1_REG_COMMON 0x181000u
+#define COMR_VCCC (0xff8u / 4)
 
 #define L1EM_VMAG_MASK 0x03000000u  /* L1EM bits 25-24: 00 off, 10 enlarge, the others reserved */
 #define L1EM_VMAG_ON 0x02000000u
@@ -80,6 +91,31 @@ static int l1_scale_calc(unsigned sw, unsigned sh, unsigned dw, unsigned dh, str
 
 /* The capture's format is YCbCr 16 bits per pixel, the only one with YCbCr that can be enlarged (manual 8.3.1). */
 static int l1_scale_ycc16(uint32_t vcm, uint32_t cbm) { return !(vcm & VCM_NRGB) && !(cbm & (CBM_CRGB | CBM_C24)); }
+
+/* The text of l1scale.on: 0 off, 1, 2 (above), -1 anything else, an empty file too. With spaces and line ends around it. */
+static int l1_scale_mode(const char *t, int n)
+{
+    int i = 0, m;
+    while (i < n && (t[i] == ' ' || t[i] == '\t' || t[i] == '\r' || t[i] == '\n'))
+        i++;
+    if (i >= n || t[i] < '0' || t[i] > '2')
+        return -1;
+    m = t[i++] - '0';
+    while (i < n && (t[i] == ' ' || t[i] == '\t' || t[i] == '\r' || t[i] == '\n'))
+        i++;
+    return i == n ? m : -1;
+}
+
+/* Mode 2: the row length of our surfaces for a picture w wide, or 0 if the mode cannot take it. In steps of 128, so never
+ * the capture's own 1472 (ours stay recognisable), and so short that a whole PAL frame, should the camera's capture start
+ * while its address is still ours, ends inside a 1280x480 surface (1,228,800 bytes):
+ *    720, 768 -> 1536 (576 lines: 884,736)   896 -> 1792 (1,032,192)   960 -> 1920   1024 -> 2048   above 1024: 0
+ * 768 and 896 fill their rows, which the DSP sends in larger pieces. */
+static uint32_t l1_cap_stride(unsigned w)
+{
+    uint32_t s = ((uint32_t)w * 2u + 127u) & ~127u;
+    return w < 720u ? 1536u : s * L1_CAP_LINES <= 1228800u ? s : 0u;
+}
 
 /* CSC reduces in either direction (a factor above 1:1). Going from enlarging to it needs 1:1 for two display frames
  * in between (manual 8.4.2, note 1); the other way round needs nothing. */

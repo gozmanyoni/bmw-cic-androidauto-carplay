@@ -179,6 +179,7 @@ cpl_install() {
     else
         cpl_logs
     fi
+    cpl_devg
 
     # One level at a time: the CIC's mkdir -p walks up to /mnt, which fails there.
     for D in "$CDIR" "$CDIR/mfi" "$CDIR/icons" "$CDIR/fw"; do
@@ -351,6 +352,23 @@ cpl_logs() {
         cp "$F" "$L/$B" && rm -f "$F" && echo "LOG_COPIED cpl/$B" || echo "LOG_COPY_FAILED cpl/$B"
     done
     flush
+}
+
+# With l1scale.on on the stick only: BMW's Carmine driver, once, to look up how it starts the capture (README). BMW's
+# file: for the stick's owner, not to be published. Read only on the car; a failure changes nothing else.
+cpl_devg() {
+    G=/lib/dll/devg-carmine.so
+    [ -f "$USB/CPLSET/l1scale.on" ] && [ -f "$G" ] && [ ! -f "$USB/CPLOGS/devg-carmine.so" ] || return 0
+    [ -d "$USB/CPLOGS" ] || mkdir "$USB/CPLOGS" || return 0
+    if cp "$G" "$USB/CPLOGS/devg.new" && "$V" verify "$USB/CPLOGS/devg.new" "$G" &&
+        mv -f "$USB/CPLOGS/devg.new" "$USB/CPLOGS/devg-carmine.so"; then
+        echo "DEVG_COPIED"
+    else
+        rm -f "$USB/CPLOGS/devg.new"
+        echo "DEVG_COPY_FAILED"
+    fi
+    flush
+    return 0
 }
 
 # What the head unit has room for (free flash and HDD, RAM, CPU, running

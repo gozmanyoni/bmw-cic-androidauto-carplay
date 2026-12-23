@@ -166,6 +166,16 @@ void l1_set_size(unsigned w, unsigned h);
 /* Before the stream is opened: 1 for screen mirroring's, whose picture has the phone's shape and is never stretched. No
  * lock either. */
 void l1_set_mirror(int on);
+/* l1scale.on 2 (l1_capmode.h): how the DSP is to write the surfaces. stride: their row length, 0: no wish (the surfaces'
+ * own); single: >= 0: all pictures into that surface, -1: all three in turn. commit (rgb_route.c configure(), the DSP
+ * idle and the flip thread paused): this is what the DSP does from the next flip on. */
+struct l1_layout { uint32_t stride; int single; };
+void l1_layout(struct l1_layout *l, int commit);
+/* 1: L1 shows our surface through the capture unit: l1_timer has to go on looking whether BMW wants that. */
+int l1_cap_live(void);
+/* As early as possible in a process: puts the capture unit's registers back if an earlier process was killed with ours
+ * in them. Nothing without its record (cpl_paths.h CPL_L1CAP_SAVE). */
+void l1_cap_repair(const char *when);
 /* HmiMain's show lists on display 0 so far (through the hook; the plugin's own, by dlsym, are not counted). The
  * plugin re-shows its list only when this count changes, since blindly re-showing blanks L1 each time. */
 unsigned long l1_hmi_shows(void);
