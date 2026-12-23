@@ -115,6 +115,8 @@ both can be installed side by side.
 | `nosvs.on` | see [Troubleshooting](#troubleshooting) |
 | `field50.on` | measurement mode only, see [Display cadence measurement](#display-cadence-measurement-cplsetfield50on) |
 | `tvofree.on` | experiment only, see [Decoding without tvo's pace](#decoding-without-tvos-pace-cplsettvofreeon) |
+| `res.txt` | experiment only: picture size asked from the iPhone, see [Full screen from a smaller picture](#full-screen-from-a-smaller-picture-cplsetl1scaleon-restxt) |
+| `l1scale.on` | experiment only: stretches a smaller picture to the full screen, same section |
 
 A setting removed from the stick is removed from the car at the next install (except `name.txt`, `drive.txt` and
 `logs.on`, which are only ever set). `switches.list` names further switch files the stick manages.
@@ -232,6 +234,41 @@ the total, the pictures ready in tvo, and the ID (hex) of the picture that vdd i
   `cicplay.log`. vdd's own error messages mostly do not show at the normal DSP debug level, so their absence says nothing.
 - To recover, remove `tvofree.on` from the stick, plug it in, and reboot the unit. Removing the file alone takes effect
   only at the next stream session.
+
+### Full screen from a smaller picture (`CPLSET/l1scale.on`, `res.txt`)
+
+Two experiments, not yet tried in a car. A smaller picture is decoded and sent faster, but is shown small. Carmine, the
+CIC's graphics chip, has an up-scaler that works while a picture is read from video memory; BMW uses it for the camera
+and video input. Whether it also works on CarPlay's own surface is what `l1scale.on` finds out. Both files are installed
+like `nosvs.on`: a later stick without them takes them off again. Try them parked, with `logs.on`.
+
+**`res.txt`** holds one size, `WxH` or `WxH@FPS`, for example `720x272` or `896x336@50`: the display offered to the
+iPhone at the next Connect. Width 320 to 1280 in steps of 16, height 128 to 480 and even, FPS 10 to 60 (rounded down to a
+step of 5). Without `@FPS` a size below 1280x480 gets 50; the rate replaces `maxfps.txt`. Anything else in the file is
+ignored with a warning and the normal offer is made. The physical size stays the same, so sizes near the panel's 8:3
+(720x272, 768x288, 896x336, 960x360, 1024x384) are not distorted when stretched. `field50.on` alone still means
+720x272 at 50; with `res.txt` too, that size is measured. Screen mirroring keeps its normal size. `cicplay.log` has a
+`display size:` line; the size the phone really sends is in the `video-dsp` `SPS:` line.
+
+**`l1scale.on`** stretches a CarPlay picture smaller than 1280x480 to the full screen for the whole session (screen
+mirroring is not stretched). It is read when CarPlay is opened, and needs `field50.on` or `res.txt` to have any effect.
+What to expect on the screen:
+
+- CarPlay fills the screen: it works. Widths above 840 are beyond the capture unit's line buffer, and the manual does not
+  say whether the up-scaler takes them: start with 720x272.
+- A small picture at the top left, with old picture content to the right of it and below: the chip took the settings,
+  but the scaler ignores our surface.
+- A small picture at the top, centred: the stretch is off or was given up; `l1.scale.` in `cicplay.log` says why.
+- Stripes, wrong proportions, garbage or black in the CarPlay area: wrong values for this surface.
+
+`cicplay.log` has two `stretch:` lines per stretch (the values written, then what the chip has after the next vertical
+sync) and one when the registers are put back, which happens whenever CarPlay leaves the screen. If another program
+changes the scaler meanwhile, its values are left alone and the picture is shown small.
+
+The scaler's registers belong to the reversing camera too. **Check the reversing camera while parked**: with CarPlay on
+the screen, and again after leaving CarPlay. To undo everything, remove the files from the stick, plug
+it in, then restart the CIC yourself (an install that only removes settings does not do it); the registers do not
+survive a restart.
 
 ## Uninstalling
 
