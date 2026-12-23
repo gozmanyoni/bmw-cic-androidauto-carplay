@@ -163,9 +163,11 @@ static void hc_unmap(volatile uint32_t *r)
 #define USBINTR 2
 #define FRINDEX 3
 #define ASYNCLISTADDR 6
+#define CONFIGFLAG 0x10
 #define PORTSC 0x11
 #define PORT_CONNECTED 0x1u
 #define PORT_CHANGES 0x2au               /* connect, enable and over-current change: cleared by writing 1 */
+#define PORT_OVER_CURRENT 0x10u
 #define PORT_POWER 0x1000u
 #define PORT_OWNER 0x2000u               /* an OHCI controller has the port */
 #define HCS_PPC 0x10u                    /* HCSPARAMS: port power can be switched */
@@ -243,6 +245,28 @@ void cp_ehci_log(const char *when)
         hc_unmap(r);
     }
     pci_detach((unsigned)h);
+}
+
+void cp_ehci_log_ports(const char *when)
+{
+    volatile uint32_t *r;
+    unsigned op = 0, i;
+    int pci;
+    if (!(r = ehci_open(&pci, &op)))     /* logged there */
+        return;
+    LOGI(TAG, "EHCI %s: USBCMD %08x USBSTS %08x CF %u HCSPARAMS %08x", when, (unsigned)r[op + USBCMD],
+         (unsigned)r[op + USBSTS], (unsigned)(r[op + CONFIGFLAG] & 1), (unsigned)r[1]);
+    for (i = 0; i < ehci_ports(r); i++) {
+        uint32_t v = r[op + PORTSC + i];
+        /* Connected, connect change, enabled, over-current now, over-current change, power, an OHCI has the port, line
+         * status (0 SE0, 1 K, 2 J). io-usb clears change bits as it polls, so a past one may not show. With a phone:
+         * port 0 00001005, port 1 00000000 (cp_ehci_log's lines from a car). */
+        LOGI(TAG, "EHCI %s: port %u %08x CCS%u CSC%u PE%u OCA%u OCC%u PP%u PO%u LS%u%s%s", when, i, (unsigned)v,
+             (unsigned)(v & 1), (unsigned)(v >> 1 & 1), (unsigned)(v >> 2 & 1), (unsigned)(v >> 4 & 1),
+             (unsigned)(v >> 5 & 1), (unsigned)(v >> 12 & 1), (unsigned)(v >> 13 & 1), (unsigned)(v >> 10 & 3),
+             v & PORT_OVER_CURRENT ? " OVER-CURRENT" : "", v & PORT_POWER ? "" : " NO POWER");
+    }
+    ehci_close(r, pci);
 }
 
 /* Is [phys, phys + len) in the CIC's RAM? A read outside it could take HmiMain down. */
@@ -555,6 +579,11 @@ int cp_iousb_start(void)
 #else /* !__QNXNTO__ */
 
 void cp_ehci_log(const char *when)
+{
+    (void)when;
+}
+
+void cp_ehci_log_ports(const char *when)
 {
     (void)when;
 }

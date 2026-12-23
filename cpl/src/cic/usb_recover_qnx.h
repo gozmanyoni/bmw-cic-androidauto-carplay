@@ -6,6 +6,9 @@
 /* One log line with the EHCI controller's PCI status, command, status and port registers. Only reads. */
 void cp_ehci_log(const char *when);
 
+/* The EHCI's command, status and CONFIGFLAG, then a line per port with PORTSC's bits. Only reads. */
+void cp_ehci_log_ports(const char *when);
+
 /* With logs on: the controller's list of bulk and control queues, twice, 20 ms apart. Only reads. */
 void cp_ehci_log_queues(void);
 

@@ -1966,11 +1966,13 @@ struct cp_usb *cp_usb_qnx_open(int64_t deadline_ms, int (*cancelled)(void), stru
             }
         } else if (!announced++) {
             LOGI(TAG, "waiting for an iPhone on USB");
+            cp_ehci_log_ports("wait");
         }
         if (now_ms() >= deadline_ms || (cancelled && cancelled())) {
             LOGE(TAG, busy_since ? "another driver still holds the iPhone"
                       : requested ? "the iPhone did not come back with a CarPlay configuration"
                                   : "no iPhone on USB");
+            cp_ehci_log_ports("timeout");    /* over-current, or a port without power? */
             break;
         }
         sleep_ms(250);
