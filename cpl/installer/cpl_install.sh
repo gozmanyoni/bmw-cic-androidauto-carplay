@@ -23,8 +23,9 @@
 CPL_SET_ONLY="logs.on name.txt drive.txt buttons.txt offdelay.txt"
 # popups.on: the CIC's popups over a full-screen CarPlay (README, "CIC messages over CarPlay").
 # field50.on: the measurement mode (cpl_paths.h CPL_FIELD50_ON), in the list so that a stick without it takes it off.
+# tvofree.on: an experiment with the measuring DSP blob (cpl_paths.h CPL_TVOFREE_ON), likewise.
 # charge.txt: the current offered to a wired iPhone (cpl_paths.h CPL_CHARGE_TXT), likewise: without it the default.
-CPL_SWITCHES="nosvs.on popups.on field50.on charge.txt"
+CPL_SWITCHES="nosvs.on popups.on field50.on tvofree.on charge.txt"
 [ -f "$USB/CPLSET/switches.list" ] && CPL_SWITCHES="$CPL_SWITCHES $(cat "$USB/CPLSET/switches.list")"
 
 cpl_switches() {

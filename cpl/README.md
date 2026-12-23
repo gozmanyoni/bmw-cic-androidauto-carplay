@@ -114,6 +114,7 @@ both can be installed side by side.
 | `logs.on` | present: logging on |
 | `nosvs.on` | see [Troubleshooting](#troubleshooting) |
 | `field50.on` | measurement mode only, see [Display cadence measurement](#display-cadence-measurement-cplsetfield50on) |
+| `tvofree.on` | experiment only, see [Decoding without tvo's pace](#decoding-without-tvos-pace-cplsettvofreeon) |
 
 A setting removed from the stick is removed from the car at the next install (except `name.txt`, `drive.txt` and
 `logs.on`, which are only ever set). `switches.list` names further switch files the stick manages.
@@ -168,18 +169,47 @@ With a measuring DSP blob (`STAGET=1`, above) `cicaalive.log` also gets, every 5
 engine (tvo) changes the picture it shows on its video port:
 
 ```
-avc: fld n250 t5000 p5000 g12 u0 b 0 0 249 0 0 0 0
+avc: fld n250 t5000 p5003 g11 u0 b 0 200 0 0 50 0 0
 ```
 
-`n` changes of the displayed picture, `t` the window in ms, `p` polls (one per 1 ms tick), `g` the longest gap
+`n` changes of tvo's current picture record (two per displayed picture, see below), `t` the window in ms, `p` polls (one per 1 ms tick), `g` the longest gap
 between two polls in 0.1 ms, `u` intervals not counted because a poll gap in them was over 3 ms, then the time between
-two changes in bins of ms: `<=14 15-18 19-22 23-30 31-36 37-45 >45`. Changes once per field put them in `15-18` (NTSC,
-16.7 ms) or `19-22` (PAL, 20 ms), once per frame in `31-36` (33.3 ms) or `37-45` (40 ms). The bins are accurate only
+two changes in bins of ms: `<=14 15-18 19-22 23-30 31-36 37-45 >45`. `n` is not a count of fields: the record changes
+twice per displayed picture. The line above is from a car: 250 changes in 5 s are 25 pictures/s, on a 60 Hz field grid
+(16.7 ms), where the changes come 1, 1, 1, 1 and 2 fields apart (200 in `15-18`, 50 in `31-36`) and the pictures stay
+for 2-3-2-2-3 fields. The bins are accurate only
 to about ±3 ms, and exact only when `g` is about 15 or less. A still screen fills the `>45` bin because the phone only
 sends pictures when the screen changes, so measure with a moving screen (e.g. a moving map). On the current output
 route this measures the DSP's video-port display cadence, not what reaches the screen, whose rate is in the `timing
 ring` and flip lines. The `avc: output WxH into frame pitch P/P rows R, sizes Y/C/C` line (once per stream) gives vdd's
-frame size: `Y` / 720 = 576 rows is PAL, 480 NTSC. (The numbers above are only an example.)
+frame size: `Y` / 720 = 576 rows is PAL, 480 NTSC.
+
+A measuring blob also logs, every 5 s of decoding, what handing the pictures to vdd (BMW's decoder task) and tvo costs:
+
+```
+avc: vw n125 avg29000 max42000 rdy6/7 held0 given125 q125/29000 e3
+```
+
+`n` gaps from the end of a get-picture call with a picture to the next decode call, their average and maximum in µs;
+`rdy` the lowest and highest number of pictures ready in tvo at both ends of the gaps; `held` pictures not reported to
+vdd (only with `tvofree.on`, below), `given` pictures reported; `q` how many of the gaps began with the next picture
+already sent, and the average of those; `e` get-picture calls that had no picture. A gap also contains the wait for the
+phone's next picture, so judge the wait for a free tvo frame by `q`, not by `avg`. (The numbers are only an example.)
+
+### Decoding without tvo's pace (`CPLSET/tvofree.on`)
+
+An experiment, not for driving, and not yet tried in a car. CarPlay's picture goes to the screen over PCI, but the
+decoder still reports every picture to vdd, which queues an unused frame to tvo. tvo takes 25 a second; once its queue
+is full, the decoder waits for it, so the screen gets no more than 25 pictures/s. With an empty file `tvofree.on` in
+the stick's `CPLSET/` (a later stick without it takes it off again) **and** a measuring DSP blob (`STAGET=1`), a picture
+that went out over PCI is reported only while tvo has fewer than 3 ready. Any other blob ignores the file. It is read at
+the start of each stream; `cicplay.log` then has a `tvofree: EXPERIMENT` line. Use it with `field50.on` and a moving
+picture, and compare with a run without it:
+
+- Works: `held` is above 0, `q`'s average is near 0 or `q` counts next to no gaps, `rdy` stays at 3 or below after
+  the first line, the flips go above 40/s at 720x272, and the backlog (`sent` - `decoded`) stays low.
+- Does not work: decoding stops or vdd logs errors after a certain number of held pictures (vdd may keep something for
+  every picture it is not told about), or `vonly.warn.stalled` in `cicaalive.log`. Take the file off again.
 
 ## Uninstalling
 

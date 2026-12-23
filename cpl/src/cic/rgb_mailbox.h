@@ -43,6 +43,8 @@
 #define CPR_FMT_ORDER(o) (((uint32_t)(o) & 3u) << 8)
 #define CPR_FMT_SWAPC    0x400u
 #define CPR_FMT_LIM      0x1000u
+/* Host block +0x34 (CPR_H_FLAGS): the CPL_TVOFREE_ON experiment (the DSP's RGBOUT_HF_TVOFREE). */
+#define CPR_HF_TVOFREE   0x1000u
 /* DSP block +0x78 (CPR_D_YCC), the YCbCr parameters of the picture of done_seq: */
 #define CPR_YCC_VALID    0x80000000u
 #define CPR_YCC_FULL     0x1u            /* output samples full range (else limited) */
@@ -65,7 +67,8 @@ enum {
      * per frame record (cpr_frame_sent); the DSP reads the block twice until both reads
      * agree, and skips the output while sent - decoded >= 2. */
     CPR_H_SENT,
-    /* +0x34: DSP flags, always 0 (the DSP does not read them). */
+    /* +0x34: DSP flags (CPR_HF_*), set at each session's start; 0 without a switch file.
+     * Only the measuring DSP blob (STAGET=1) reads them. */
     CPR_H_FLAGS,
     /* +0x38: buf_bus[2]. At a configuration it is the buffer on the layer (the front,
      * if any): the DSP reaches it third, which needs an ack beyond the configuration's. */

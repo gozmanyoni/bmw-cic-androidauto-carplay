@@ -99,7 +99,7 @@ const uint8_t *rgbout_host_stage(uint32_t *bytes)
 #define HT_PER_MS 62500u           /* htime counts per ms (inferred, shim_image.h) */
 #define CACHE_PIECE 0x20000u       /* cache_wb_range covers at most 65535 words per call (shim.c) */
 
-/* host block words (+0x30 sent, +0x34 flags: not read, +0x38 third displayable buffer) */
+/* host block words (+0x30 sent, +0x34 flags: read by the measuring build only, +0x38 third displayable buffer) */
 enum { H_MAGIC, H_VERSION, H_CFG, H_ENABLE, H_FMT, H_W, H_H, H_STRIDE, H_BUF0, H_BUF1, H_ACK, H_SESSION, H_SENT,
        H_FLAGS, H_BUF2, H_WORDS };
 /* DSP block words, at mailbox + 0x40 (+0x4c same, +0x70 decoded, +0x74 skipped, +0x78 ycc, +0x7c dsp_ver) */
@@ -577,6 +577,18 @@ static int host_ok(const uint32_t *h)
 {
     return h[H_MAGIC] == RGBOUT_HOST_MAGIC && h[H_VERSION] == RGBOUT_VERSION && h[H_SESSION] == R.session;
 }
+
+#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
+uint32_t rgbout_host_flags(void)
+{
+    return R.have && host_ok(R.hb) && R.hb[H_ENABLE] ? R.hb[H_FLAGS] : 0u;
+}
+
+int rgbout_behind(void)
+{
+    return R.have && host_ok(R.hb) && R.hb[H_SENT] && (int32_t)(R.hb[H_SENT] - R.decoded) > 0;
+}
+#endif
 
 static void window_log(void)
 {

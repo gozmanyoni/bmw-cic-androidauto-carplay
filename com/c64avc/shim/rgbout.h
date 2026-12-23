@@ -46,6 +46,9 @@
 /* the fmt rgbout accepts: exactly the YCbCr 4:2:2 values */
 #define RGBOUT_FMT_OK(f)   (!((f) & ~RGBOUT_FMT_YCC_ANY) && ((f) & RGBOUT_FMT_YCC422))
 #define RGBOUT_BPP         2u            /* bytes per pixel of the output */
+/* Host block +0x34 flags (0x1..0x8, 0x100..0x400 are Android Auto's in its copy of this file). Read by the measuring
+ * build (C64_STAGE_TIMING) only; the normal build ignores the word. */
+#define RGBOUT_HF_TVOFREE  0x1000u       /* CPLSET/tvofree.on: shim.c withholds pictures from vdd while tvo has enough */
 /* DSP block +0x78 ycc: the YCbCr conversion of the picture of done_seq; 0 before any picture of the session */
 #define RGBOUT_YCC_VALID     0x80000000u
 #define RGBOUT_YCC_OUT_FULL  0x1u        /* output full range (else limited) */
@@ -145,6 +148,10 @@ void rgbout_pump(uint8_t *io, uint32_t io_bytes);
 #if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
 /* measuring build: htime counts spent in rgbout_pump since the shim last took them (it clears it) */
 extern uint32_t rgbout_tm_pump;
+/* measuring build, right after a rgbout_picture that returned 1 (from the host block it read): the host's flags
+ * (RGBOUT_HF_*; 0 when the block is not a valid, enabled one of this session); 1: `sent` is ahead of `decoded` */
+uint32_t rgbout_host_flags(void);
+int rgbout_behind(void);
 #endif
 
 /* The shim's hand-over of vdd's Scratch pool around rgbout's waits: f(0) lets others take it, f(1) takes it

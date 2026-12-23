@@ -800,6 +800,33 @@ static void tm_log(void)
          TM[1].n ? TM[1].s.n_outw / TM[1].n : 0u, TM[2].s.n_mcw, TM[2].s.n_outw, c));
     memset(TM, 0, sizeof(TM));
 }
+
+/* Measuring build: the gap from a get-picture call with a picture to the next decode call, tvo's ready count at both
+ * ends, and the pictures withheld from vdd (vwait.h, h264_get_picture). The count is one aligned word that tvo's
+ * tasks and interrupt change: a read is never torn, at worst one frame old. */
+#include "vwait.h"
+#define TVO_READY() (*(volatile uint32_t *)IMG_TVO_READY_COUNT)
+#define DSP_MS()    (*(volatile uint32_t *)IMG_DSP_MS_TICK)
+static vwait_t VW;
+static uint32_t vw_t0, vw_ms0;
+/* a decode call starts (before anything of ours): the gap ends. Under 75 characters. */
+static void vw_decode(void)
+{
+    uint32_t us = ht_us(ht_since(vw_t0)), now = DSP_MS();
+    if (!vw_end(&VW, us, now - vw_ms0, TVO_READY(), now))
+        return;
+    LOG((L, "avc: vw n%d avg%d max%d rdy%d/%d held%d given%d q%d/%d e%d", VW.n, VW.sum / VW.n, VW.max, VW.rmin,
+         VW.rmax, VW.held, VW.given, VW.qn, VW.qn ? VW.qsum / VW.qn : 0u, VW.empty));
+    vw_next(&VW, now);
+}
+/* a get-picture call ends (after everything of ours) */
+static void vw_getpic(void)
+{
+    if (!VW.open)
+        return;
+    vw_t0 = HTIME();
+    vw_ms0 = DSP_MS();
+}
 #endif
 
 #if SHIM_RGBOUT
@@ -1199,6 +1226,10 @@ static int32_t h264_get_picture(shim_inst_t *s, XDM_BufDesc *out, uint32_t *oa)
     int scale;
     uint8_t *y, *cb, *cr;
     avcd_out_t o;
+#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
+    int l1 = 0, held;               /* l1: rgbout took the picture, vdd's frame was not written */
+    uint32_t ready;
+#endif
 
     shim_stats.n_getpic++;
     apply_flush(s);
@@ -1215,6 +1246,9 @@ static int32_t h264_get_picture(shim_inst_t *s, XDM_BufDesc *out, uint32_t *oa)
     }
     if (!s->pend.valid) {
         shim_stats.n_getpic_empty++;
+#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
+        VW.empty++;
+#endif
         return IALG_EOK;
     }
     t0 = HTIME();
@@ -1266,6 +1300,9 @@ static int32_t h264_get_picture(shim_inst_t *s, XDM_BufDesc *out, uint32_t *oa)
                        (uint8_t *)s->mem[MT_L2].base, L2_CODE_SPAN, s->rgb_m)) {
         /* written into the displayable (or dropped there): vdd's frame keeps its old content */
         rows = 0;
+#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
+        l1 = 1;
+#endif
     } else
 #endif
     {
@@ -1309,6 +1346,30 @@ static int32_t h264_get_picture(shim_inst_t *s, XDM_BufDesc *out, uint32_t *oa)
         s->t_sum = s->t_n = s->t_max = s->c_sum = 0;
         s->t_idr_sum = s->t_idr_n = 0;
     }
+#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
+    /* The experiment CPLSET/tvofree.on (host flag RGBOUT_HF_TVOFREE). On the L1 route vdd's frame holds nothing
+     * new, but with OA_FLAG_PICTURE vdd queues it to tvo all the same; tvo takes 25 a second, and with its queue full
+     * vdd waits ~30 ms for a free frame before every decode call. So while tvo has VW_READY_HOLD frames ready, the
+     * picture is not reported.
+     * The outArgs are then, word for word, those of a get-picture call without a picture (the !pend.valid return
+     * above: what shim_process set at the start of the call, and IALG_EOK): error 0, consumed 0, frame type -1,
+     * outputID 0, flags 0. vdd must then keep the frame it offered, for the next picture. What differs from the calls
+     * that end so today (after an SPS, PPS, SEI): the decode call before has reported a frame type >= 0, and its
+     * inputID is never returned as an outputID. That is also what a decoder that reorders looks like, except that
+     * there the ID comes back later; what vdd does with the records of IDs that never do is not known, and is what
+     * the experiment has to show.
+     * Never without rgbout (the picture is in vdd's frame then), and not while vdd drains the decoder: a call without
+     * a picture ends the drain. Nothing is kept from a withheld picture, so there is no state to undo at a stop,
+     * a new session or a fallback to vdd's frames. */
+    ready = TVO_READY();
+    held = vw_hold(l1 && !s->flushing && (rgbout_host_flags() & RGBOUT_HF_TVOFREE), ready);
+    if (held) {
+        oa[OA_FTYPE] = (uint32_t)-1;
+        oa[OA_OUTID] = 0;
+        oa[OA_FLAGS] = 0;
+    }
+    vw_begin(&VW, ready, held, l1 && rgbout_behind());
+#endif
     return IALG_EOK;
 }
 
@@ -1499,6 +1560,9 @@ static int32_t shim_algInit(IALG_Handle h, const IALG_MemRec *memTab, IALG_Handl
         return IALG_EFAIL;
     }
     shim_stats.n_init_h264++;
+#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
+    vw_reset(&VW);              /* no gap across two streams */
+#endif
 #if SHIM_RGBOUT
     rgbout_set_pool_fn(shim_pool);
 #endif
@@ -1576,9 +1640,17 @@ static int32_t shim_process(IALG_Handle h, XDM_BufDesc *inBufs, XDM_BufDesc *out
     oa[OA_FLAGS] = 0;
     if (inBufs || outBufs) {
         int32_t r;
+#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
+        if (inBufs)
+            vw_decode();
+#endif
         pool_enter(s);
         r = inBufs ? h264_decode_call(s, inBufs, (uint32_t *)inArgs, oa) : h264_get_picture(s, outBufs, oa);
         pool_leave();
+#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
+        if (!inBufs)
+            vw_getpic();
+#endif
         return r;
     }
     shim_stats.n_bad_input++;

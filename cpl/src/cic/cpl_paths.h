@@ -293,6 +293,12 @@
 #define CPL_F50_WIDTH 720
 #define CPL_F50_HEIGHT 272
 #define CPL_F50_FPS 50
+/* Experiment (cpl/README.md "Decoding without tvo's pace"): while this file
+ * exists each stream sets CPR_HF_TVOFREE in the DSP's host block, and a
+ * measuring DSP blob (STAGET=1) stops reporting L1 pictures to BMW's video
+ * player while that has enough frames queued. Other blobs ignore the flag.
+ * Without the file nothing changes. */
+#define CPL_TVOFREE_ON CPL_DIR "/tvofree.on"
 /* outputLatencyMicros declared in /info for the media streams (100 "media",
  * 102). 0 as DiPlay and Apple's receiver SDK stub declare, although the DRA300
  * path adds its 200 ms FIFO, up to 147 ms with the DSP (pull) and the DSP's own
