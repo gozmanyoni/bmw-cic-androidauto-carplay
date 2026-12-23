@@ -2652,6 +2652,7 @@ static void on_usb_restart(int up)
 int cicplay_watch_start(void)
 {
     log_setup();
+    l1_cap_repair("libcicplay's start");
     int rc_apple = cp_usb_qnx_watch_start(on_apple_arrived, NULL);
     int rc_rtl = cp_rtl_qnx_watch_start(on_apple_arrived, NULL);
     g_rtl_watch = rc_rtl == 0;

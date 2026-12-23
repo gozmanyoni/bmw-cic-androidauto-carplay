@@ -303,10 +303,14 @@
  * Without the file nothing changes. */
 #define CPL_TVOFREE_ON CPL_DIR "/tvofree.on"
 /* Experiment (cpl/README.md "Full screen from a smaller picture"): while this
- * file exists a CarPlay picture smaller than the panel is stretched to the
- * full 1280x480 by Carmine's up-scaler (l1_scale.h, l1_layer.c). Read when L1
- * is set up. Without it nothing changes. */
+ * file exists with 1 or 2 in it, a CarPlay picture smaller than the panel is
+ * put through Carmine's up-scaler (l1_scale.h, l1_layer.c): 2 with L1 in
+ * capture mode (l1_capmode.h), 1 the first test, known not to enlarge. Empty,
+ * 0 or anything else: off. Read when L1 is set up. Without it nothing changes. */
 #define CPL_L1SCALE_ON CPL_DIR "/l1scale.on"
+/* RAM: the capture unit's registers from before that mode 2, while it has them:
+ * put back at the next start if HmiMain was killed meanwhile. */
+#define CPL_L1CAP_SAVE "/dev/shmem/cpl.l1cap"
 /* The display size offered to the phone, "WxH" or "WxH@FPS" (cpl_res.h),
  * instead of 1280x480 (and of field50.on's). A size below 1280x480 without a
  * rate gets CPL_F50_FPS; a rate replaces maxfps.txt. */

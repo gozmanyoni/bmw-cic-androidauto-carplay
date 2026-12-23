@@ -4,3 +4,5 @@ out/
 build*/
 *.o
 __pycache__/
+# BMW's graphics driver, copied off the car by the installer (cpl/README.md, l1scale.on): never in the repo
+devg-carmine.so

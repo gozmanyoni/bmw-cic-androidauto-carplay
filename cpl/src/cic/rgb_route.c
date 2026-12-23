@@ -83,6 +83,7 @@ static struct {
     int front;                       /* buf[] index of the surface L1 was last given (flip thread while it runs); -1 none */
     int slot_buf[RGB_NBUF];          /* buf_bus[k] of the host block = buf[slot_buf[k]] */
     uint32_t cfg_seq, session, last_ack, stride;
+    struct l1_layout layout;         /* l1scale.on 2: as last configured */
     int flip_prio;                   /* the flip thread's priority (its start line; in every flips line) */
     unsigned session_gen;
     long long t_start, t_stop, q_since;
@@ -670,6 +671,13 @@ static void *flip_main(void *arg)
         int i;
         while (!R.active && !R.quit) {
             R.thread_idle = 1;
+            if (l1_cap_live()) {         /* reconfiguring with L1 on: the camera may want the capture unit meanwhile */
+                pthread_mutex_unlock(&R.lock);
+                sleep_us(10000);
+                l1_timer();
+                pthread_mutex_lock(&R.lock);
+                continue;
+            }
             pthread_cond_wait(&R.cond, &R.lock);
         }
         if (R.quit)
@@ -844,9 +852,20 @@ static void configure(void)
     c.width = RGB_W;
     c.height = RGB_H;
     c.stride = R.stride;
+    if (R.front >= 0 && R.layout.single >= 0)
+        R.front = R.layout.single;       /* until now all pictures went there: what L1 shows, whatever slot was last */
     slots_for(R.front, slot);
     for (i = 0; i < RGB_NBUF; i++)
         c.buf_bus[i] = R.buf[slot[i]].bus;
+    l1_layout(&R.layout, 1);
+    if (R.layout.stride && R.layout.stride < R.stride) {
+        /* shorter rows; a wider picture is cut to them (one that came before its SPS was seen here) */
+        c.stride = R.layout.stride;
+        c.width = c.stride / 2u;
+    }
+    if (R.layout.single >= 0 && R.layout.single < RGB_NBUF)
+        for (i = 0; i < RGB_NBUF; i++)   /* the DSP counts them as three; what one lacks covers what the one surface lacks */
+            c.buf_bus[i] = R.buf[R.layout.single].bus;
     c.ack_seq = ack;
     pthread_mutex_lock(&R.lock);
     for (i = 0; i < RGB_NBUF; i++)
@@ -1028,6 +1047,17 @@ int cicplay_rgb_poll(void)
             LOGI(TAG, "new stream session: configuring again once the DSP is idle");
             quiesce_begin(P_RECONF);
             return R.flipped_any ? CPL_RGBST_SHOWING : CPL_RGBST_WAIT;
+        }
+        {
+            struct l1_layout l;
+            l1_layout(&l, 0);
+            if ((l.stride && l.stride != R.layout.stride) || l.single != R.layout.single) {
+                LOGI(TAG, "capmode: the DSP is to write rows of %u bytes, %s: configuring again once it is idle",
+                     (unsigned)(l.stride ? l.stride : R.layout.stride),
+                     l.single >= 0 ? "all pictures into one surface" : "three surfaces");
+                quiesce_begin(P_RECONF);
+                return R.flipped_any ? CPL_RGBST_SHOWING : CPL_RGBST_WAIT;
+            }
         }
         /* Still no picture: ask again every first_kf_ms (1 s). A successful key-frame request decodes and flips
          * well within 1 s, while avoiding excessive IDR traffic (~27 KB each, heavier on the SH4 and DSP than a P

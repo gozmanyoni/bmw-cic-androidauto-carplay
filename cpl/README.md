@@ -116,7 +116,7 @@ both can be installed side by side.
 | `field50.on` | measurement mode only, see [Display cadence measurement](#display-cadence-measurement-cplsetfield50on) |
 | `tvofree.on` | experiment only, see [Decoding without tvo's pace](#decoding-without-tvos-pace-cplsettvofreeon) |
 | `res.txt` | experiment only: picture size asked from the iPhone, see [Full screen from a smaller picture](#full-screen-from-a-smaller-picture-cplsetl1scaleon-restxt) |
-| `l1scale.on` | experiment only: stretches a smaller picture to the full screen, same section |
+| `l1scale.on` | experiment only, with `2` in it: stretches a smaller picture to the full screen, same section |
 
 A setting removed from the stick is removed from the car at the next install (except `name.txt`, `drive.txt` and
 `logs.on`, which are only ever set). `switches.list` names further switch files the stick manages.
@@ -254,9 +254,9 @@ the total, the pictures ready in tvo, and the ID (hex) of the picture that vdd i
 
 ### Full screen from a smaller picture (`CPLSET/l1scale.on`, `res.txt`)
 
-Two experiments, not yet tried in a car. A smaller picture is decoded and sent faster, but is shown small. Carmine, the
+Experiments. A smaller picture is decoded and sent faster, but is shown small. Carmine, the
 CIC's graphics chip, has an up-scaler that works while a picture is read from video memory; BMW uses it for the camera
-and video input. Whether it also works on CarPlay's own surface is what `l1scale.on` finds out. Both files are installed
+and video input. `l1scale.on` tries to use it for CarPlay. Both files are installed
 like `nosvs.on`: a later stick without them takes them off again. Try them parked, with `logs.on`.
 
 **`res.txt`** holds one size, `WxH` or `WxH@FPS`, for example `720x272` or `896x336@50`: the display offered to the
@@ -267,34 +267,45 @@ ignored with a warning and the normal offer is made. The physical size stays the
 720x272 at 50; with `res.txt` too, that size is measured. Screen mirroring keeps its normal size. `cicplay.log` has a
 `display size:` line; the size the phone really sends is in the `video-dsp` `SPS:` line.
 
-**`l1scale.on`** stretches a CarPlay picture smaller than 1280x480 to the full screen for the whole session (screen
-mirroring is not stretched). It is read when CarPlay is opened, and needs `field50.on` or `res.txt` to have any effect.
-What to expect on the screen:
+**`l1scale.on`** holds one digit. It is read when CarPlay is opened, needs `res.txt` (or `field50.on`) to have any
+effect, and does not stretch screen mirroring.
 
-- CarPlay fills the screen: it works. Widths above 840 are beyond the capture unit's line buffer, and the manual does not
-  say whether the up-scaler takes them: start with 720x272.
-- CarPlay fills the screen, but with wrong-coloured lines at the bottom edge: the scaler works, but reads further below
-  the picture than expected. Please report it. The last two lines of the picture are left out on purpose (blended into
-  the ones above) to keep it from doing that.
-- A small picture at the top left, with old picture content to the right of it and below: the picture was not enlarged.
-  This alone does not say why, even if the registers read back as `ours`: the scaler may ignore our surface, but it may
-  also need the capture unit running, or another format bit. See the log fields below.
-- A small picture at the top, centred: the stretch is off or was given up; `l1.scale.` in `cicplay.log` says why.
-- Stripes, wrong proportions, garbage or black in the CarPlay area: wrong values for this surface.
+| Text | Meaning |
+|---|---|
+| `2` | the stretch through the capture layer's own mode (below). Not yet tried in a car. |
+| `1` | the first try, with the layer in its normal mode. Tried in a car: the picture was not enlarged. Only to compare. |
+| `0`, empty or anything else | off (the last two with a warning in `cicplay.log`) |
 
-`cicplay.log` has two `stretch:` lines per stretch (the values written, then what the chip has after the next vertical
-sync) and one when the registers are put back, which happens whenever CarPlay leaves the screen. If another program
-changes the scaler meanwhile, its values are left alone (all three registers) and the picture is shown small.
+**To test:** `2` in `CPLSET/l1scale.on`, `720x272` in `CPLSET/res.txt`, `logs.on`. Other sizes for `res.txt` once that
+works: `768x288`, then `896x336`. Both may be cut at the right or fail: the capture unit's line length (`CHP`, logged at
+the start) is set to 720 pixels, and 840 is the most it can hold. CarPlay does not change it. Sizes above 1024 are not
+stretched.
 
-If the picture stayed small, the `stretch: read back` line narrows it down:
+With `2`, CarPlay's layer is put in the mode for the camera's picture, with the camera capture itself off and its buffer
+address pointing at CarPlay's picture. If the chip does not take a new address, up to four ways are tried one after
+the other, each for a fraction of a second (the screen may flicker or go black briefly), then the small picture stays.
+What to look at, and note with the time:
 
-- `VMAG 2, taken` and `(ours)` have to be there, else the settings did not arrive.
-- `VIE 0` or `VICE 1`: the capture unit was off or its clock stopped, and the scaler may need it.
-- Anything but `YCbCr 16 bit`: the capture's format bits (`NRGB`, `CRGB`, `C24`) are for one that cannot be enlarged.
-- Only `VIE 1`, `VICE 0`, `YCbCr 16 bit`, `VMAG 2, taken` and `ours` together, and still small, point at `L1CS`: the
-  scaler then works on the capture's own picture only, not on our surface.
+- **CarPlay fills the screen and moves smoothly:** it works.
+- **It fills the screen, but pictures are torn or shimmer:** the scaler works, the chip does not take new addresses.
+- **A small picture in the top left corner, or only a part of CarPlay, large:** the mode works, the scaler does not.
+- **A small picture, centred:** no way worked, or the camera was in use. The log says which.
 
-The scaler's registers belong to the reversing camera too. **Check the reversing camera while parked**: with CarPlay on
+`cicplay.log` has the answer in the `capmode: RESULT:` lines, and before them for each way the address written (`CBOA`),
+the one the chip shows (`CBDA0`) and what that is: the requested one, `FROZEN` at a surface of ours, `ZERO`, `L1DA's own
+value` (the register is not what the manual says), or `FOREIGN` (BMW's). A foreign address is never used. After that a
+line every 250 pictures gives the time from the write to the chip's change and the picture rate; `works but one vsync
+late, frame rate halves` means what it says. `L1 was taken away` is BMW's layer manager switching the layer during a
+try: the same way is tried again, up to five times in a row. While the reversing camera or a video is on the screen, up
+to 40 `BMW's camera / video` lines record BMW's own settings (read only).
+
+With `l1scale.on` on the stick, the installer also copies the CIC's graphics driver once to `CPLOGS/devg-carmine.so`. It is
+BMW's file, for looking up how BMW starts the capture: keep it to yourself, never commit or publish it, and leave it out
+when you share logs.
+
+These registers belong to the reversing camera too. With `2` the stretch is only started while the capture is off; if
+BMW switches it on, or shows its camera page, CarPlay gives up the screen and puts back all it changed first, and checks
+it (`all six capture registers put back`). After a crash the next start does so (`l1.cap.repair`). **Check the reversing camera while parked**: with CarPlay on
 the screen, and again after leaving CarPlay. If the CIC's screen crashed or restarted by itself during the test, restart
 the unit fully before you judge the camera: the registers may not have been put back.
 
