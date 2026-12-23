@@ -15,9 +15,14 @@
 
 /* Capture unit 0 (display 0's): BAR3 + 0x200000 (manual 1.6). Word indexes in the page. */
 #define L1_REG_CAP0 0x200000u
-#define CAPR_VCM (0x00u / 4)        /* VIE (capture on), input select; only ever read here, as all but the scaler's three */
+#define CAPR_VCM (0x00u / 4)        /* only ever read here, as all but the scaler's three */
+#define VCM_VIE (1u << 31)          /* 1: the unit captures */
+#define VCM_VICE (1u << 28)         /* 1: its clock is stopped */
+#define VCM_NRGB (1u << 2)          /* 1: native RGB input */
 #define CAPR_CSC (0x04u / 4)
 #define CAPR_CBM (0x10u / 4)
+#define CBM_CRGB (1u << 29)         /* 1: YCbCr converted to RGB */
+#define CBM_C24 (1u << 14)          /* 1: 24 bits per pixel (RGB only) */
 #define CAPR_CBOA (0x14u / 4)
 #define CAPR_CBLA (0x18u / 4)
 #define CAPR_CISTR (0x1cu / 4)
@@ -46,33 +51,35 @@ struct l1_scale { uint32_t v[3]; };
 
 /* Source sw x sh to dw x dh (both sizes even across). 0, or -1 for sizes that are not an enlargement.
  *
- * devg-carmine's formulas (carmine_vcap_set_props): H = (sw - 2) * 2048 / dw, V = sh * 2048 / dh, rounded down; a
- * factor of exactly 1:1 beside an enlarging one becomes 0x7ff. Rounding down keeps the line or column a screen
- * position starts from inside the picture: ((dw - 1) * H) >> 11 <= sw - 3, so the right neighbour is inside too, and
- * ((dh - 1) * V) >> 11 <= sh - 1. The manual's plain sw / dw (0x480 for 720 to 1280) reaches column sw - 1, whose
- * neighbour is already outside. To 1280x480:
+ * H = (sw - 2) * 2048 / dw is devg-carmine's (carmine_vcap_set_props), V = (sh - 2) * 2048 / dh the same for the lines
+ * (devg-carmine: sh * 2048 / dh), both rounded down. The filter is cubic for luma (manual 8.4): from the position p of
+ * a screen column or line it reads p - 1 .. p + 2. With the 2 taken off, ((dw - 1) * H) >> 11 <= sw - 3 and
+ * ((dh - 1) * V) >> 11 <= sh - 3, so p + 2 is the picture's last column or line at most. With devg-carmine's V it is up
+ * to two lines below the picture, where our surfaces hold whatever an earlier, larger picture left (only the DSP
+ * writes them, and it does not clear). The price: the last two lines only blend into the ones above them, less than
+ * 1 % of the height. The sizes in CMSS stay the whole picture's, as devg-carmine has it for the width. To 1280x480:
  *    source      CSC         CMSS        CMDS
- *    720x270     0x0480047c  0x0168010e  0x028001e0   (Android Auto's full screen on an E9x, through the capture)
- *    720x272     0x0488047c  0x01680110  0x028001e0
- *    768x288     0x04cc04c9  0x01800120  0x028001e0
- *    896x336     0x05990596  0x01c00150  0x028001e0
- *    960x360     0x060005fc  0x01e00168  0x028001e0
- *    1024x384    0x06660663  0x02000180  0x028001e0 */
+ *    720x272     0x0480047c  0x01680110  0x028001e0   (this CSC is Android Auto's full screen on an E9x too: 720x270
+ *    768x288     0x04c404c9  0x01800120  0x028001e0    through the capture, devg-carmine's V)
+ *    896x336     0x05910596  0x01c00150  0x028001e0
+ *    960x360     0x05f705fc  0x01e00168  0x028001e0
+ *    1024x384    0x065d0663  0x02000180  0x028001e0 */
 static int l1_scale_calc(unsigned sw, unsigned sh, unsigned dw, unsigned dh, struct l1_scale *s)
 {
     uint32_t h, v;
-    if (sw < 4 || sh < 2 || (sw & 1u) || (dw & 1u) || dw > 2046 || dh > 1023 || sw > dw || sh > dh ||
+    if (sw < 4 || sh < 4 || (sw & 1u) || (dw & 1u) || dw > 2046 || dh > 1023 || sw > dw || sh > dh ||
         (sw == dw && sh == dh))
         return -1;
     h = (uint32_t)(sw - 2) * 2048u / dw;
-    v = (uint32_t)sh * 2048u / dh;
-    if (v > 0x7ffu)
-        v = 0x7ffu;
+    v = (uint32_t)(sh - 2) * 2048u / dh;
     s->v[0] = v << 16 | h;
     s->v[1] = (uint32_t)(sw / 2) << 16 | (uint32_t)sh;
     s->v[2] = (uint32_t)(dw / 2) << 16 | (uint32_t)dh;
     return 0;
 }
+
+/* The capture's format is YCbCr 16 bits per pixel, the only one with YCbCr that can be enlarged (manual 8.3.1). */
+static int l1_scale_ycc16(uint32_t vcm, uint32_t cbm) { return !(vcm & VCM_NRGB) && !(cbm & (CBM_CRGB | CBM_C24)); }
 
 /* CSC reduces in either direction (a factor above 1:1). Going from enlarging to it needs 1:1 for two display frames
  * in between (manual 8.4.2, note 1); the other way round needs nothing. */

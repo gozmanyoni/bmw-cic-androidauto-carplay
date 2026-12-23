@@ -180,6 +180,7 @@ static struct {
         int seen;                    /* read back as ours since they were written */
         long long put_ms;
         uint32_t ours[3], saved[3], saved_em;
+        uint32_t prev[3];            /* what they held before the last write of ours: saved[], or our last size's */
         int log, logged, em_miss;
     } sc;
     int ruf_late;                    /* the last RUF wait ended without the hardware applying the registers */
@@ -551,10 +552,26 @@ static void scale_for_picture_locked(unsigned w, int from_dsp)
     L1S.sc.log = 1;
 }
 
+/* Whose the three registers are, as one set: a bit for each that holds neither our value nor, until ours were read back,
+ * the one before (a write of ours still under way). 0: ours. One alone says nothing: BMW's CMDS is the same as ours for
+ * every enlargement to the full screen. now: as read. held: CSC may also be the hand-back's 1:1. */
+static unsigned sc_foreign(uint32_t *now, int held)
+{
+    unsigned i, f = 0;
+    for (i = 0; i < 3; i++) {
+        now[i] = sc_reg((int)i);
+        if (now[i] != L1S.sc.ours[i] && (L1S.sc.seen || now[i] != L1S.sc.prev[i]) &&
+            !(held && i == 0 && now[i] == CSC_ONE))
+            f |= 1u << i;
+    }
+    return f;
+}
+
 /* Before each register update of ours: the capture registers for the front picture. Written once per size; after that
  * only checked. Someone else's values are not overwritten: the stretch is given up. */
 static void scale_put_locked(void)
 {
+    uint32_t now[3];
     int i;
     if (!L1S.sc.want)
         return;
@@ -568,9 +585,14 @@ static void scale_put_locked(void)
         }
         if (memcmp(L1S.sc.ours, L1S.sc.s.v, sizeof L1S.sc.ours) == 0)
             return;
+        if (sc_foreign(now, 0)) {
+            scale_give_up_locked("another writer changed the capture's scale registers");
+            return;
+        }
+        memcpy(L1S.sc.prev, L1S.sc.ours, sizeof L1S.sc.prev);
     } else {
         for (i = 0; i < 3; i++)
-            L1S.sc.saved[i] = sc_reg(i);
+            L1S.sc.prev[i] = L1S.sc.saved[i] = sc_reg(i);
         L1S.sc.saved_em = L1S.regs[L1R_L1EM];
         L1S.sc.put = 1;
         L1S.sc.log = 1;
@@ -594,11 +616,14 @@ static int scale_em_locked(uint32_t *em)
 static void scale_log_locked(void)
 {
     volatile uint32_t *r = L1S.regs, *c = L1S.sc.cap;
+    uint32_t vcm, cbm;
     if (!L1S.sc.log || !L1S.sc.put || !L1S.sc.want || (r[L1R_DCM2] & 2u))
         return;
     L1S.sc.log = 0;
     if (L1S.sc.logged++ >= 20)
         return;
+    vcm = c[CAPR_VCM];
+    cbm = c[CAPR_CBM];
     LOGI(TAG, "stretch: picture %ux%u -> window %dx%d at 0,0; written L1EM 0x%08x CSC 0x%08x CMSS 0x%08x CMDS 0x%08x "
               "(before: 0x%08x 0x%08x 0x%08x 0x%08x)%s",
          L1S.sc.w, L1S.sc.h, L1_W, L1_H, (unsigned)L1EM_VMAG_ON, (unsigned)L1S.sc.ours[0], (unsigned)L1S.sc.ours[1],
@@ -607,51 +632,64 @@ static void scale_log_locked(void)
          L1S.sc.w > L1_SCALE_KNOWN_W ? "; wider than the 840 px of the capture's line buffer: may not work" : "");
     LOGI(TAG, "stretch: read back after the vsync: L1EM 0x%08x (VMAG %u%s) L1WP 0x%08x L1WS 0x%08x L1DA 0x%08x L1M "
               "0x%08x CSC 0x%08x CMSS 0x%08x CMDS 0x%08x (%s); VCM 0x%08x CBM 0x%08x CBOA 0x%08x CBLA 0x%08x CISTR "
-              "0x%08x CIEND 0x%08x CHP 0x%08x",
+              "0x%08x CIEND 0x%08x CHP 0x%08x; capture VIE %u (1: on) VICE %u (1: clock stopped), format NRGB %u CRGB "
+              "%u C24 %u (%s)",
          (unsigned)r[L1R_L1EM], (unsigned)((r[L1R_L1EM] >> 24) & 3u),
          (r[L1R_L1EM] & L1EM_VMAG_MASK) == L1EM_VMAG_ON ? ", taken" : ", NOT TAKEN", (unsigned)r[L1R_L1WP],
          (unsigned)r[L1R_L1WS], (unsigned)r[L1R_L1DA], (unsigned)r[L1R_L1M], (unsigned)c[CAPR_CSC],
          (unsigned)c[CAPR_CMSS], (unsigned)c[CAPR_CMDS], sc_is(L1S.sc.ours) ? "ours" : "NOT ours",
-         (unsigned)c[CAPR_VCM], (unsigned)c[CAPR_CBM], (unsigned)c[CAPR_CBOA], (unsigned)c[CAPR_CBLA],
-         (unsigned)c[CAPR_CISTR], (unsigned)c[CAPR_CIEND], (unsigned)c[CAPR_CHP]);
+         (unsigned)vcm, (unsigned)cbm, (unsigned)c[CAPR_CBOA], (unsigned)c[CAPR_CBLA], (unsigned)c[CAPR_CISTR],
+         (unsigned)c[CAPR_CIEND], (unsigned)c[CAPR_CHP], (vcm & VCM_VIE) != 0, (vcm & VCM_VICE) != 0,
+         (vcm & VCM_NRGB) != 0, (cbm & CBM_CRGB) != 0, (cbm & CBM_C24) != 0,
+         l1_scale_ycc16(vcm, cbm) ? "YCbCr 16 bit, can be enlarged" : "not YCbCr 16 bit");
 }
 
-/* Every hand-back, with L1 off and before the capture is bound back: each register that still holds our value gets the
- * one from before the first write. quiet: in a signal handler (no log, nothing that takes a lock). */
+/* Every hand-back, with L1 off and before the capture is bound back: the three registers get the values from before the
+ * first write, all or none. If any holds another writer's value (sc_foreign), none is written and L1EM is left alone.
+ * Looked at again after every wait, right before the write. quiet: in a signal handler (no log, no lock taken). */
 static void scale_restore_locked(const char *why, int quiet)
 {
     volatile uint32_t *r = L1S.regs;
-    int i, mine[3], em, step = 0;
+    uint32_t now[3];
+    unsigned other;
+    int i, em = 0, step = 0;
     if (!L1S.sc.put)
         return;
     L1S.sc.put = L1S.sc.want = L1S.sc.log = L1S.sc.em_miss = 0;
-    /* (not read back as ours yet: what still reads as before is a write of ours under way) */
-    for (i = 0; i < 3; i++)
-        mine[i] = sc_reg(i) == L1S.sc.ours[i] || (!L1S.sc.seen && sc_reg(i) == L1S.sc.saved[i]);
+    other = sc_foreign(now, 0);
     /* normally 0 here: the driver's update that switched L1 off wrote it */
-    em = (r[L1R_L1EM] & L1EM_CMP) == L1EM_VMAG_ON;
-    if (em) {
+    if (!other && (r[L1R_L1EM] & L1EM_CMP) == L1EM_VMAG_ON) {
+        em = 1;
         r[L1R_L1EM] = L1S.sc.saved_em;
         r[L1R_DCM2] = 3u;
         if (!quiet)
             ruf_wait_locked();
+        other = sc_foreign(now, 0);
     }
-    if (mine[0] && l1_scale_reduces(L1S.sc.saved[0])) {
+    if (!other && l1_scale_reduces(L1S.sc.saved[0])) {
         /* from enlarging to reducing: 1:1 for two display frames (60 Hz) first (l1_scale_reduces) */
         struct timespec ts = {0, 45000000L};
         L1S.sc.cap[CAPR_CSC] = CSC_ONE;
         nanosleep(&ts, NULL);
         step = 1;
+        other = sc_foreign(now, 1);
     }
-    for (i = 0; i < 3; i++)
-        if (mine[i])
+    if (!other)
+        for (i = 0; i < 3; i++)
             L1S.sc.cap[k_sc_reg[i]] = L1S.sc.saved[i];
-    if (!quiet)
-        LOGI(TAG, "stretch: registers at the hand-back (%s): CSC %s, CMSS %s, CMDS %s, L1EM %s%s; now 0x%08x 0x%08x "
-                  "0x%08x 0x%08x", why, mine[0] ? "put back" : "another writer's, kept",
-             mine[1] ? "put back" : "another writer's, kept", mine[2] ? "put back" : "another writer's, kept",
-             em ? "put back" : "already the driver's", step ? ", by way of 1:1" : "", (unsigned)sc_reg(0),
-             (unsigned)sc_reg(1), (unsigned)sc_reg(2), (unsigned)r[L1R_L1EM]);
+    if (quiet)
+        return;
+    if (other)
+        LOGW(TAG, "stretch: registers at the hand-back (%s): another writer's (not ours:%s%s%s), all kept: CSC 0x%08x "
+                  "CMSS 0x%08x CMDS 0x%08x L1EM 0x%08x; ours were 0x%08x 0x%08x 0x%08x%s%s", why,
+             other & 1u ? " CSC" : "", other & 2u ? " CMSS" : "", other & 4u ? " CMDS" : "", (unsigned)now[0],
+             (unsigned)now[1], (unsigned)now[2], (unsigned)r[L1R_L1EM], (unsigned)L1S.sc.ours[0],
+             (unsigned)L1S.sc.ours[1], (unsigned)L1S.sc.ours[2], em ? ", L1EM put back before" : "",
+             step ? ", CSC 1:1 written before" : "");
+    else
+        LOGI(TAG, "stretch: registers at the hand-back (%s): put back%s, L1EM %s; now CSC 0x%08x CMSS 0x%08x CMDS "
+                  "0x%08x L1EM 0x%08x", why, step ? " by way of 1:1" : "", em ? "put back" : "already the driver's",
+             (unsigned)sc_reg(0), (unsigned)sc_reg(1), (unsigned)sc_reg(2), (unsigned)r[L1R_L1EM]);
 }
 
 /* After each of our gf_layer_update(NO_WAIT_VSYNC) calls: because gf_layer_set_surfaces is never called on L1,

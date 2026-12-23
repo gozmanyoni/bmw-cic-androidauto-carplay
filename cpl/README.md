@@ -247,7 +247,7 @@ and video input. Whether it also works on CarPlay's own surface is what `l1scale
 like `nosvs.on`: a later stick without them takes them off again. Try them parked, with `logs.on`.
 
 **`res.txt`** holds one size, `WxH` or `WxH@FPS`, for example `720x272` or `896x336@50`: the display offered to the
-iPhone at the next Connect. Width 320 to 1280 in steps of 16, height 128 to 480 and even, FPS 10 to 60 (rounded down to a
+iPhone at the next Connect. Width 640 to 1280 in steps of 16, height 240 to 480 and even, FPS 10 to 60 (rounded down to a
 step of 5). Without `@FPS` a size below 1280x480 gets 50; the rate replaces `maxfps.txt`. Anything else in the file is
 ignored with a warning and the normal offer is made. The physical size stays the same, so sizes near the panel's 8:3
 (720x272, 768x288, 896x336, 960x360, 1024x384) are not distorted when stretched. `field50.on` alone still means
@@ -260,19 +260,33 @@ What to expect on the screen:
 
 - CarPlay fills the screen: it works. Widths above 840 are beyond the capture unit's line buffer, and the manual does not
   say whether the up-scaler takes them: start with 720x272.
-- A small picture at the top left, with old picture content to the right of it and below: the chip took the settings,
-  but the scaler ignores our surface.
+- CarPlay fills the screen, but with wrong-coloured lines at the bottom edge: the scaler works, but reads further below
+  the picture than expected. Please report it. The last two lines of the picture are left out on purpose (blended into
+  the ones above) to keep it from doing that.
+- A small picture at the top left, with old picture content to the right of it and below: the picture was not enlarged.
+  This alone does not say why, even if the registers read back as `ours`: the scaler may ignore our surface, but it may
+  also need the capture unit running, or another format bit. See the log fields below.
 - A small picture at the top, centred: the stretch is off or was given up; `l1.scale.` in `cicplay.log` says why.
 - Stripes, wrong proportions, garbage or black in the CarPlay area: wrong values for this surface.
 
 `cicplay.log` has two `stretch:` lines per stretch (the values written, then what the chip has after the next vertical
 sync) and one when the registers are put back, which happens whenever CarPlay leaves the screen. If another program
-changes the scaler meanwhile, its values are left alone and the picture is shown small.
+changes the scaler meanwhile, its values are left alone (all three registers) and the picture is shown small.
+
+If the picture stayed small, the `stretch: read back` line narrows it down:
+
+- `VMAG 2, taken` and `(ours)` have to be there, else the settings did not arrive.
+- `VIE 0` or `VICE 1`: the capture unit was off or its clock stopped, and the scaler may need it.
+- Anything but `YCbCr 16 bit`: the capture's format bits (`NRGB`, `CRGB`, `C24`) are for one that cannot be enlarged.
+- Only `VIE 1`, `VICE 0`, `YCbCr 16 bit`, `VMAG 2, taken` and `ours` together, and still small, point at `L1CS`: the
+  scaler then works on the capture's own picture only, not on our surface.
 
 The scaler's registers belong to the reversing camera too. **Check the reversing camera while parked**: with CarPlay on
-the screen, and again after leaving CarPlay. To undo everything, remove the files from the stick, plug
-it in, then restart the CIC yourself (an install that only removes settings does not do it); the registers do not
-survive a restart.
+the screen, and again after leaving CarPlay. If the CIC's screen crashed or restarted by itself during the test, restart
+the unit fully before you judge the camera: the registers may not have been put back.
+
+To undo everything, remove the files from the stick, plug it in, then restart the CIC yourself (an install that only
+removes settings does not do it); the registers do not survive a restart.
 
 ## Uninstalling
 

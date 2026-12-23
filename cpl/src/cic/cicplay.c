@@ -1879,7 +1879,7 @@ static void *worker(void *arg)
         if (f50)
             LOGI(TAG, "field50: MEASUREMENT MODE (" CPL_FIELD50_ON "): display offered %dx%d, view area = safe area "
                       "%dx%d at 0,0, %dx%d mm, maxFPS %d (maxfps.txt ignored); the picture is shown small, at the top "
-                      "of L1, centred",
+                      "of L1, centred, unless l1scale.on stretches it",
                  ac.width_px, ac.height_px, ac.view_areas[0].width, ac.view_areas[0].height, ac.width_mm, ac.height_mm,
                  ac.max_fps);
     }

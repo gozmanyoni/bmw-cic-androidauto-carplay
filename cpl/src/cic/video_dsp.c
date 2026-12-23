@@ -296,9 +296,10 @@ static void check_limits(const struct dsp_sps *s, int cabac)
         LOGW(TAG, "%u macroblocks > %u: more than the DSP decoder's arena is sized for", mbs,
              DSP_MAX_MBS);
     if (cpr_stream_on() && (s->width != 1280 || s->height != 480))
-        LOGW(TAG, "RGB route offered 1280x480 but the phone sends %ux%u: the DSP writes it at 0,0 of "
-                  "the 1280x480 displayable; the rest of the buffer is not cleared (L1's window is cut to the "
-                  "picture's width and centred, from the flip of the first picture of that width)",
+        LOGW(TAG, "the phone sends %ux%u, not 1280x480 (as asked with res.txt, field50.on or for mirroring: "
+                  "cicplay's lines): the DSP writes it at 0,0 of the 1280x480 surface and does not clear the rest; L1 "
+                  "shows it in a window of its width, centred, or stretched to the full screen (l1's lines: L1 window, "
+                  "stretch)",
              s->width, s->height);
     if (s->width > DSP_SQUEEZE_WIDTH)
         LOGI(TAG, "width %u > %u: %s", s->width, DSP_SQUEEZE_WIDTH,

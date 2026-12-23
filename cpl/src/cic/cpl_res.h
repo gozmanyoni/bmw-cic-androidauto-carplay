@@ -2,9 +2,9 @@
 #ifndef CPL_RES_H
 #define CPL_RES_H
 
-#define CPL_RES_W_MIN 320
+#define CPL_RES_W_MIN 640
 #define CPL_RES_W_MAX 1280
-#define CPL_RES_H_MIN 128
+#define CPL_RES_H_MIN 240
 #define CPL_RES_H_MAX 480
 #define CPL_RES_FPS_MIN 10
 #define CPL_RES_FPS_MAX 60
@@ -28,6 +28,7 @@ static int cpl_res_num(const char *text, int n, int *i)
  *  - W a multiple of 16: whole macroblocks, so no cropping at the side, and a multiple of 8 as the DSP's conversion
  *    during the decode wants (rgbout.c rgbout_rows). H even: 4:2:0 crops by two lines, the DSP writes even heights. A
  *    height that is no multiple of 16 is cropped at the bottom by the stream, which only leaves rows out.
+ *  - At least 640x240, half the panel each way: the older manuals (Coral-PA) describe enlarging up to a factor of 2.
  *  - At most 1280x480, so at most the 2400 macroblocks the DSP decoder's memory is sized for (video_dsp.c).
  *  - FPS is rounded down to a step of 5, as the phone is offered them (ap_info.c). */
 static int cpl_res_parse(const char *text, int n, int size, struct cpl_res *r)
