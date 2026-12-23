@@ -299,6 +299,11 @@
  * player while that has enough frames queued. Other blobs ignore the flag.
  * Without the file nothing changes. */
 #define CPL_TVOFREE_ON CPL_DIR "/tvofree.on"
+/* Experiment (cpl/README.md "Full screen from a smaller picture"): while this
+ * file exists a CarPlay picture smaller than the panel is stretched to the
+ * full 1280x480 by Carmine's up-scaler (l1_scale.h, l1_layer.c). Read when L1
+ * is set up. Without it nothing changes. */
+#define CPL_L1SCALE_ON CPL_DIR "/l1scale.on"
 /* outputLatencyMicros declared in /info for the media streams (100 "media",
  * 102). 0 as DiPlay and Apple's receiver SDK stub declare, although the DRA300
  * path adds its 200 ms FIFO, up to 147 ms with the DSP (pull) and the DSP's own

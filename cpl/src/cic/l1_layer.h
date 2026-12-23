@@ -40,7 +40,7 @@
 #define L1R_DCM1 (0x100u / 4)         /* layer enables; devg-carmine's bit for gf layer n is 1 << (23 - n): L1E bit 17 */
 #define L1_DCM1_L1E (1u << 17)
 #define L1R_DCM2 (0x104u / 4)       /* bit 0 RUM (registers apply at a vsync), bit 1 RUF (apply at the next one) */
-#define L1R_L1EM (0x120u / 4)       /* bits 25-24 VMAG; bits 12-0 CAOFS (capture offset, must stay 0) */
+#define L1R_L1EM (0x120u / 4)       /* bits 25-24 VMAG (l1_scale.h); bits 12-0 CAOFS (capture offset, must stay 0) */
 #define L1EM_CAOFS_MASK 0x1fffu
 #define L1R_L1WP (0x124u / 4)
 #define L1R_L1WS (0x128u / 4)
@@ -154,13 +154,18 @@ void l1_auto_back(const char *why);
 void l1_thread_connect(void);
 /* Plugin, right after a show list of its own on display 0. */
 void l1_assert(const char *why);
-/* Screen thread, when the phone's SPS gives a new picture width. The DSP writes a picture narrower than L1_W at
+/* Screen thread, when the phone's SPS gives a new picture size. The DSP writes a picture narrower than L1_W at
  * column 0 of the 1280x480 surfaces and never clears the columns to its right, so L1's window (L1WP / L1WS) is cut to
  * the picture's width and centred; the screen beside it stays black. 0 or L1_W (CarPlay) is the full screen, exactly
  * as before. The window is not written here: l1_flip writes it with each picture's surface, in the same register
  * update, from the width the DSP reports with that picture (CPR_YCC_W). This width stands in only when the DSP does
- * not report one. Takes no lock and never waits. */
-void l1_set_width(unsigned w);
+ * not report one. Takes no lock and never waits.
+ * With CPLSET/l1scale.on (CPL_L1SCALE_ON) a picture smaller than the panel is not shown in such a window but stretched to
+ * the full screen by Carmine's up-scaler, which needs the height h too. 0, 0: not known. */
+void l1_set_size(unsigned w, unsigned h);
+/* Before the stream is opened: 1 for screen mirroring's, whose picture has the phone's shape and is never stretched. No
+ * lock either. */
+void l1_set_mirror(int on);
 /* HmiMain's show lists on display 0 so far (through the hook; the plugin's own, by dlsym, are not counted). The
  * plugin re-shows its list only when this count changes, since blindly re-showing blanks L1 each time. */
 unsigned long l1_hmi_shows(void);
@@ -198,6 +203,8 @@ void l1_test_reset(void);
 extern void (*l1_test_ruf_hook)(void);
 /* Host tests: display 0's register page (L1_REG_SPAN bytes) instead of BAR3 + L1_REG_DISP0; NULL: none (set-up refused). */
 void l1_test_regs(volatile uint32_t *page);
+/* Host tests: capture unit 0's register page (NULL: mapping fails) and the clock enable register's value. */
+void l1_test_cap(volatile uint32_t *page, uint32_t cken);
 #endif
 
 #endif

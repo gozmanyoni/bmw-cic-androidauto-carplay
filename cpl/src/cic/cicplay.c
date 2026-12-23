@@ -65,6 +65,7 @@
 #include "dsp_hooks.h"
 #include "file_writer.h"
 #include "input_latency.h"
+#include "l1_layer.h"
 #include "cpl_name.h"
 #include "cpl_oem_icon.h"
 #include "iap2/iap2.h"
@@ -373,6 +374,7 @@ static void media_apply(struct session *s)
     if (want) {
         LOGI(TAG, "video route ours: DSP output on");
         pthread_mutex_lock(&g_video_lock);
+        l1_set_mirror(g_mirror_live);
         s->video = video_open(NULL, NULL);
         if (!s->video)
             LOGE(TAG, "video backend did not open");
@@ -802,6 +804,7 @@ static void on_mirror_stream(void *user, int on)
     gop_clear();
     if (s->video) {
         video_close(s->video);
+        l1_set_mirror(on);
         s->video = video_open(NULL, NULL);
         if (!s->video)
             LOGE(TAG, "[cicplay.mirror.video] the video backend did not open again: no picture until the route "

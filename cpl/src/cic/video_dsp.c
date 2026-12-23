@@ -242,10 +242,10 @@ struct video *video_open(struct display *display, const char *dump_path)
     struct video *v = calloc(1, sizeof(*v));
     pthread_condattr_t ca;
     (void)display;
-    /* A new stream: the last one's picture width (l1_set_width) is not this one's. L1's window is the full screen
+    /* A new stream: the last one's picture width (l1_set_size) is not this one's. L1's window is the full screen
      * until this stream's SPS gives its width, so a stream whose SPS is never parsed is not shown in a window cut
      * for an earlier, narrower picture. */
-    l1_set_width(0);
+    l1_set_size(0, 0);
     if (!v)
         return NULL;
     pthread_mutex_init(&v->lock, NULL);
@@ -353,11 +353,11 @@ static int store_params(struct video *v, const uint8_t *sps, size_t nsps, const 
         check_limits(&s, dsp_pps_cabac(pps, npps));
         v->ring->width = s.width;
         v->ring->height = s.height;
-        l1_set_width(s.width);           /* narrower than 1280 (screen mirroring): L1's window cut and centred */
+        l1_set_size(s.width, s.height);  /* narrower than 1280: L1's window cut and centred, or stretched */
     } else {
         LOGW(TAG, "SPS not parsed: size left at %ux%u, L1's window the full screen", (unsigned)v->ring->width,
              (unsigned)v->ring->height);
-        l1_set_width(0);                 /* width not known: the whole surface, not a window cut for another width */
+        l1_set_size(0, 0);               /* width not known: the whole surface, not a window cut for another width */
     }
     dsp_vring_set_config(v->ring, avcc, (uint32_t)n);
     v->need_idr = 1;
