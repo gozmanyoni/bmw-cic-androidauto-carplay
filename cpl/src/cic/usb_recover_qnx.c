@@ -5,8 +5,8 @@
  *
  * First the port's power, off and on (cp_ehci_port_cycle): io-usb's port thread polls the ports every 100 ms and
  * takes a connect change as an unplug and a replug. usbd_reset_device() would be no more than that and waits for
- * io-usb. Only starting io-usb resets the whole controller (devu-ehci.so's EHCI_GResetHC, called by
- * ehci_controller_init), so that comes second.
+ * io-usb. If that does not help, once more for longer. Only starting io-usb resets the whole controller
+ * (devu-ehci.so's EHCI_GResetHC, called by ehci_controller_init), so that comes last.
  *
  * No SIGTERM for io-usb: its handler unmaps the controllers' registers while the port thread goes on polling them.
  * That thread faults (SIGSEGV on the OHCI port status) and the process lingers for seconds. It gets SIGKILL.
@@ -14,6 +14,10 @@
  * Nobody restarts io-usb when it exits (starter.cfg: MaxProcessRestarts 0, OnTerminate IGNORE_ALL). Its CIC
  * clients are vdev-medialaunch (USB sticks), devb-umass and CicHighEceUsaSecond, not HmiMain. Whether
  * vdev-medialaunch reconnects to a restarted io-usb is unknown (a USB stick may need a CIC restart to be seen).
+ *
+ * On some CICs /sbin/io-usb cannot be opened any more once the CIC runs, though the starter ran it from there: spawn
+ * says ENOENT, and USB, the CIC's own included, stays dead until the CIC restarts. So io-usb is ended only when its
+ * program, its host controller DLLs and its command line were found first (iousb_check).
  *
  * A killed io-usb leaves the controllers running and DMA-writing into freed memory (OHCI updates the frame number
  * every ms). Hence disabling their interrupts and bus mastering before SIGKILL and resetting them after it. */
@@ -31,6 +35,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <process.h>
+#include <pthread.h>
 #include <sched.h>
 #include <signal.h>
 #include <spawn.h>
@@ -101,6 +106,209 @@ static int io_usb_pid(void)
     }
     closedir(d);
     return found;
+}
+
+/* The running io-usb: its program and command line, taken from the process itself. */
+#define CMD_ARGS 12
+#define ARG_MAX_LEN 128
+static struct iousb_cmd {
+    int pid;                             /* 0: not read yet */
+    char path[128];
+    int argc;
+    char arg[CMD_ARGS][ARG_MAX_LEN];
+} g_cmd;
+
+#define DLL_PATH "/proc/boot:/lib:/usr/lib:/lib/dll"
+
+/* len bytes at addr of the process whose /proc/<pid>/as is fd. 0 or -1. */
+static int as_read(int fd, uint32_t addr, void *out, unsigned len)
+{
+    if (lseek64(fd, (off64_t)addr, SEEK_SET) == (off64_t)-1)
+        return -1;
+    return read(fd, out, len) == (int)len ? 0 : -1;
+}
+
+/* The argument at addr into out. next: where the string after it starts, 0 if not known. getsubopt() puts a NUL over
+ * each comma of a string it takes apart: up to next, such a NUL is a comma again. 0 or -1. */
+static int as_arg(int fd, uint32_t addr, uint32_t next, char *out)
+{
+    unsigned n = next > addr && next - addr <= ARG_MAX_LEN ? next - addr : 0, i;
+    memset(out, 0, ARG_MAX_LEN);
+    for (i = 0; i < (n ? n : ARG_MAX_LEN); i++) {
+        if (as_read(fd, addr + i, &out[i], 1) != 0)
+            return -1;
+        if (!n && !out[i])
+            break;
+    }
+    if (out[ARG_MAX_LEN - 1])
+        return -1;                       /* longer than any of io-usb's */
+    while (n && !out[n - 1])
+        n--;
+    for (i = 0; i < n; i++)
+        if (!out[i])
+            out[i] = ',';
+    for (i = 0; out[i]; i++)
+        if (out[i] < ' ' || out[i] > '~')
+            return -1;
+    return 0;
+}
+
+/* The command line from the process's first stack: argc, argv[], NULL, the environment (crt1's _start reads it there,
+ * pidin too). 0 or -1. */
+static int read_args(int fd, uint32_t stack, struct iousb_cmd *c)
+{
+    uint32_t argc, argv[CMD_ARGS + 2];   /* with the NULL and the environment's first string */
+    unsigned i;
+    if (as_read(fd, stack, &argc, sizeof(argc)) != 0 || argc < 1 || argc > CMD_ARGS ||
+        as_read(fd, stack + 4, argv, (argc + 2) * sizeof(argv[0])) != 0 || argv[argc] != 0)
+        return -1;
+    for (i = 0; i < argc; i++)
+        if (as_arg(fd, argv[i], i + 1 < argc ? argv[i + 1] : argv[argc + 1], c->arg[i]) != 0)
+            return -1;
+    c->argc = (int)argc;
+    return 0;
+}
+
+/* Program and command line of io-usb, process pid, into c. 0 or -1 (logged). */
+static int read_cmd(int pid, struct iousb_cmd *c)
+{
+    union {
+        procfs_debuginfo i;
+        char room[1100];
+    } u;
+    procfs_info info;
+    char as[40];
+    const char *why = NULL;
+    int fd;
+    memset(c, 0, sizeof(*c));
+    memset(&u, 0, sizeof(u));
+    snprintf(as, sizeof(as), "/proc/%d/as", pid);
+    if ((fd = open(as, O_RDONLY)) < 0) {
+        LOGW(TAG, "io-usb (pid %d): %s errno %d", pid, as, errno);
+        return -1;
+    }
+    if (devctl(fd, DCMD_PROC_MAPDEBUG_BASE, &u, sizeof(u), NULL) != EOK)
+        why = "program";
+    else if (devctl(fd, DCMD_PROC_INFO, &info, sizeof(info), NULL) != EOK ||
+             read_args(fd, (uint32_t)info.initial_stack, c) != 0)
+        why = "command line";
+    close(fd);
+    if (!why) {
+        u.room[sizeof(u) - 1] = 0;
+        /* The kernel leaves out the first slash ("sbin/io-usb"). */
+        if (snprintf(c->path, sizeof(c->path), "%s%s", u.i.path[0] == '/' ? "" : "/", u.i.path) >=
+            (int)sizeof(c->path))
+            why = "program";
+    }
+    if (why) {
+        LOGW(TAG, "io-usb (pid %d): its %s cannot be read", pid, why);
+        return -1;
+    }
+    c->pid = pid;
+    return 0;
+}
+
+/* Can path be opened, read and run as a program or DLL (an ELF file)? 0 or the errno. */
+static int elf_errno(const char *path, int mode)
+{
+    char magic[4];
+    int fd, n;
+    if (access(path, mode) != 0 || (fd = open(path, O_RDONLY)) < 0)
+        return errno;
+    n = read(fd, magic, sizeof(magic));
+    close(fd);
+    return n == (int)sizeof(magic) && !memcmp(magic, "\177ELF", 4) ? 0 : ENOEXEC;
+}
+
+/* The DLL of io-usb's option "-d<name>": devu-<name>.so in DLL_PATH, or name itself if it is a path. 0 or an errno. */
+static int dll_errno(const char *name)
+{
+    const char *dir = DLL_PATH;
+    if (strchr(name, '/'))
+        return elf_errno(name, R_OK);
+    for (;;) {
+        char path[ARG_MAX_LEN + 48];
+        int len = (int)strcspn(dir, ":");
+        snprintf(path, sizeof(path), "%.*s/devu-%s.so", len, dir, name);
+        if (elf_errno(path, R_OK) == 0)
+            return 0;
+        if (!dir[len])
+            return ENOENT;
+        dir += len + 1;
+    }
+}
+
+/* What is left where io-usb was: once, for the log. */
+static void log_dir_of(const char *path)
+{
+    static int logged;
+    char dir[128], names[400] = "";
+    const char *slash = strrchr(path, '/');
+    unsigned at = 0, n = 0;
+    struct dirent *e;
+    DIR *d;
+    if (logged++ || !slash)
+        return;
+    snprintf(dir, sizeof(dir), "%.*s", slash == path ? 1 : (int)(slash - path), path);
+    if (!(d = opendir(dir))) {
+        LOGI(TAG, "%s: errno %d", dir, errno);
+        return;
+    }
+    while ((e = readdir(d)) != NULL) {
+        n++;
+        if (at + strlen(e->d_name) + 2 < sizeof(names))
+            at += (unsigned)sprintf(names + at, " %s", e->d_name);
+    }
+    closedir(d);
+    LOGI(TAG, "%s has %u entries:%s", dir, n, names);
+}
+
+static void cmd_text(const struct iousb_cmd *c, char *out, size_t size)
+{
+    size_t at = 0;
+    int i;
+    out[0] = 0;
+    for (i = 1; i < c->argc && at < size; i++)
+        at += (size_t)snprintf(out + at, size - at, " %s", c->arg[i]);
+}
+
+/* Reads the command of io-usb, process pid, and looks whether it could be started with it again: 0, or -1 with the
+ * reason logged. */
+static int iousb_check(int pid)
+{
+    struct iousb_cmd c;
+    char args[400];
+    int err, i, dlls = 0;
+    if (read_cmd(pid, &c) != 0)
+        return -1;
+    cmd_text(&c, args, sizeof(args));
+    g_cmd = c;
+    if ((err = elf_errno(c.path, X_OK)) != 0) {
+        LOGW(TAG, "io-usb (pid %d) runs %s%s, but it could not be started again: %s errno %d", pid, c.path, args,
+             c.path, err);
+        log_dir_of(c.path);
+        return -1;
+    }
+    for (i = 1; i < c.argc; i++) {
+        const char *name = c.arg[i] + 2;
+        if (strncmp(c.arg[i], "-d", 2) != 0)
+            continue;
+        if (!*name && (++i >= c.argc || !*(name = c.arg[i])))
+            break;
+        dlls++;
+        if ((err = dll_errno(name)) != 0) {
+            LOGW(TAG, "io-usb (pid %d) runs %s%s, but it could not be started again: DLL %s errno %d", pid, c.path,
+                 args, name, err);
+            return -1;
+        }
+    }
+    if (!dlls) {
+        LOGW(TAG, "io-usb (pid %d) runs %s%s, but it could not be started again: no controller in it", pid, c.path,
+             args);
+        return -1;
+    }
+    LOGI(TAG, "io-usb (pid %d) runs %s%s: it could be started again", pid, c.path, args);
+    return 0;
 }
 
 /* 1 once io-usb's name and its process are gone, 0 after ms. */
@@ -185,13 +393,18 @@ static unsigned ehci_ports(volatile uint32_t *r)
     return n > 4 ? 4 : n;
 }
 
+/* One look at a time: the phone's two writer threads may come at once, and pci_detach() is the whole process's. */
+static pthread_mutex_t g_look = PTHREAD_MUTEX_INITIALIZER;
+
 /* The EHCI's registers, or NULL (logged). ehci_close() after it. */
 static volatile uint32_t *ehci_open(int *pci, unsigned *op)
 {
     struct hc_at a;
     volatile uint32_t *r = NULL;
+    pthread_mutex_lock(&g_look);
     if ((*pci = pci_attach(0)) == -1) {
         LOGW(TAG, "EHCI: pci_attach errno %d", errno);
+        pthread_mutex_unlock(&g_look);
         return NULL;
     }
     if (hc_find(&kHc[2], &a) == 0 && (r = hc_map(&a)) != NULL && !(*op = ehci_op(r))) {
@@ -201,6 +414,7 @@ static volatile uint32_t *ehci_open(int *pci, unsigned *op)
     if (!r) {
         LOGW(TAG, "EHCI: registers not mapped");
         pci_detach((unsigned)*pci);
+        pthread_mutex_unlock(&g_look);
     }
     return r;
 }
@@ -209,6 +423,7 @@ static void ehci_close(volatile uint32_t *r, int pci)
 {
     hc_unmap(r);
     pci_detach((unsigned)pci);
+    pthread_mutex_unlock(&g_look);
 }
 
 void cp_ehci_log(const char *when)
@@ -216,10 +431,12 @@ void cp_ehci_log(const char *when)
     struct hc_at a;
     volatile uint32_t *r;
     char ports[80] = "";
-    int h = pci_attach(0);
+    int h;
     unsigned i, n, op, at = 0;
-    if (h == -1) {
+    pthread_mutex_lock(&g_look);
+    if ((h = pci_attach(0)) == -1) {
         LOGW(TAG, "EHCI %s: pci_attach errno %d", when, errno);
+        pthread_mutex_unlock(&g_look);
         return;
     }
     if (hc_find(&kHc[2], &a) != 0) {
@@ -245,6 +462,7 @@ void cp_ehci_log(const char *when)
         hc_unmap(r);
     }
     pci_detach((unsigned)h);
+    pthread_mutex_unlock(&g_look);
 }
 
 void cp_ehci_log_ports(const char *when)
@@ -300,6 +518,69 @@ static int read_ram(uint32_t phys, uint32_t *out, unsigned n)
     return 0;
 }
 
+/* Does the controller still run the async list? Where its list pointer is and the token of the queue it was on first,
+ * LOOKS times 20 ms apart. Only reads. */
+#define LOOKS 8
+static void log_async(volatile uint32_t *r, unsigned op)
+{
+    uint32_t f0 = r[op + FRINDEX], qh = r[op + ASYNCLISTADDR] & ~0x1fu, q[7];
+    char at[LOOKS * 9 + 1], token[LOOKS * 9 + 1];
+    uint32_t a0 = 0, t0 = 0;
+    int i, moved = 0;
+    for (i = 0; i < LOOKS; i++) {
+        uint32_t a = r[op + ASYNCLISTADDR], t = read_ram(qh, q, 7) == 0 ? q[6] : 0xffffffffu;
+        if (i == 0) {
+            a0 = a;
+            t0 = t;
+        }
+        moved |= a != a0 || t != t0;
+        snprintf(at + i * 9, 10, " %08x", (unsigned)a);
+        snprintf(token + i * 9, 10, " %08x", (unsigned)t);
+        if (i < LOOKS - 1)
+            sleep_ms(20);
+    }
+    LOGI(TAG, "EHCI async list, %d looks 20 ms apart: at%s, QH %08x token%s: %s; USBCMD %08x USBSTS %08x FRINDEX %08x "
+              "-> %08x", LOOKS, at, (unsigned)qh, token, moved ? "moving" : "NOT MOVING", (unsigned)r[op + USBCMD],
+         (unsigned)r[op + USBSTS], (unsigned)f0, (unsigned)r[op + FRINDEX]);
+}
+
+/* A queue whose last transfer is done (neither active nor halted) while its next one is ready: 1 and which, or 0. */
+static int waiting_queue(volatile uint32_t *r, unsigned op, uint32_t *qh, uint32_t *td)
+{
+    uint32_t head = r[op + ASYNCLISTADDR] & ~0x1fu, at = head, q[7], t[3];
+    int i;
+    for (i = 0; i < 24 && read_ram(at, q, 7) == 0; i++) {
+        *qh = at;
+        *td = q[4];
+        if (!(q[6] & 0xc0) && !(q[4] & 1) && read_ram(q[4] & ~0x1fu, t, 3) == 0 && (t[2] & 0x80))
+            return 1;
+        at = q[0] & ~0x1fu;
+        if ((q[0] & 1) || at == head)
+            break;
+    }
+    return 0;
+}
+
+int cp_ehci_async_stuck(void)
+{
+    volatile uint32_t *r;
+    unsigned op = 0;
+    uint32_t qh = 0, td = 0, qh0 = 0, td0 = 0;
+    int pci, i, stuck;
+    if (!(r = ehci_open(&pci, &op)))
+        return -1;
+    stuck = (r[op + USBCMD] & 0x21) == 0x21;                 /* running, async list on */
+    for (i = 0; i < 4 && stuck; i++) {
+        if (i)
+            sleep_ms(20);
+        stuck = waiting_queue(r, op, &qh, &td) && (i == 0 || (qh == qh0 && td == td0));
+        qh0 = qh;
+        td0 = td;
+    }
+    ehci_close(r, pci);
+    return stuck;
+}
+
 void cp_ehci_log_queues(void)
 {
     volatile uint32_t *r;
@@ -333,6 +614,7 @@ void cp_ehci_log_queues(void)
         if (pass == 1)
             sleep_ms(20);
     }
+    log_async(r, op);
     ehci_close(r, pci);
 }
 
@@ -366,7 +648,7 @@ int cp_ehci_port_owned(void)
     return owned;
 }
 
-int cp_ehci_port_cycle(void)
+int cp_ehci_port_cycle(int off_ms)
 {
     volatile uint32_t *r;
     unsigned op = 0, i, t, cut = 0;
@@ -388,7 +670,7 @@ int cp_ehci_port_cycle(void)
     if (!cut)
         LOGW(TAG, "EHCI: nothing connected to switch off");
     else
-        sleep_ms(1000);
+        sleep_ms(off_ms);
     for (i = 0; i < ehci_ports(r); i++) {
         volatile uint32_t *port = &r[op + PORTSC + i];
         uint32_t off = *port;
@@ -475,6 +757,12 @@ static int hc_reset_all(void)
 
 /* ---------------- io-usb ---------------- */
 
+int cp_iousb_restartable(void)
+{
+    int pid = io_usb_pid();
+    return pid > 0 ? iousb_check(pid) : -1;
+}
+
 int cp_iousb_stop(void)
 {
     int pid = io_usb_pid(), h, rc = 0;
@@ -492,6 +780,10 @@ int cp_iousb_stop(void)
         sh = spawnl(P_NOWAIT, "/bin/ksh", "ksh", "-c", cmd, NULL);
         for (h = 0; sh > 0 && h < 40 && waitpid(sh, &st, WNOHANG) == 0; h++)
             sleep_ms(50);
+    }
+    if (pid > 0 && iousb_check(pid) != 0) {
+        LOGE(TAG, "io-usb (pid %d) is left running: ended, USB would be dead until the CIC restarts", pid);
+        return -1;
     }
     if ((h = pci_attach(0)) == -1) {
         LOGE(TAG, "pci_attach errno %d: io-usb is left as it is", errno);
@@ -521,16 +813,16 @@ int cp_iousb_stop(void)
 
 int cp_iousb_start(void)
 {
-    /* starter.cfg's process 36. */
+    /* First as it ran (g_cmd), then as starter.cfg's process 36 has it. */
     static char *const kPaths[] = {IO_USB, "/proc/boot/io-usb", "/usr/sbin/io-usb"};
-    static char *const envp[] = {"PATH=/proc/boot:/bin:/usr/bin:/sbin:/usr/sbin",
-                                 "LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib:/lib/dll", NULL};
+    static char *const envp[] = {"PATH=/proc/boot:/bin:/usr/bin:/sbin:/usr/sbin", "LD_LIBRARY_PATH=" DLL_PATH, NULL};
     char *argv[] = {IO_USB, "-dohci", "pindex=0,dis_sf,pindex=1,dis_sf",
                     "-dehci", "pindex=0", NULL};
+    char *ran[CMD_ARGS + 1];
+    char args[400];
     struct inheritance in;
     const char *used = IO_USB;
-    int fds[3], null, pid = -1, t;
-    size_t i;
+    int fds[3], null, pid = -1, t, i;
     for (t = 0; access(CPL_IO_USB, F_OK) == 0; t++) {     /* the old one's name: a second io-usb refuses to start */
         if (t == 20) {
             LOGE(TAG, CPL_IO_USB " is still there: io-usb not started");
@@ -549,19 +841,17 @@ int cp_iousb_start(void)
     in.param.sched_priority = 10;
     sigemptyset(&in.sigmask);
     sigfillset(&in.sigdefault);
-    for (i = 0; i < sizeof(kPaths) / sizeof(kPaths[0]); i++) {
-        argv[0] = kPaths[i];
-        pid = spawn(kPaths[i], 3, fds, &in, argv, envp);
-        if (pid != -1) {
-            used = kPaths[i];
+    for (i = 0; i < g_cmd.argc; i++)
+        ran[i] = g_cmd.arg[i];
+    ran[g_cmd.argc] = NULL;
+    cmd_text(&g_cmd, args, sizeof(args));
+    for (i = g_cmd.pid ? -1 : 0; i < (int)(sizeof(kPaths) / sizeof(kPaths[0])); i++) {
+        used = i < 0 ? g_cmd.path : kPaths[i];
+        argv[0] = (char *)used;
+        pid = spawn(used, 3, fds, &in, i < 0 ? ran : argv, envp);
+        if (pid != -1)
             break;
-        }
-        {
-            int err = errno;
-            LOGE(TAG, "spawn %s: errno %d", kPaths[i], err);
-            if (i == 0 && err != ENOENT)
-                break;
-        }
+        LOGE(TAG, "spawn %s%s: errno %d", used, i < 0 ? args : " with the starter's arguments", errno);
     }
     close(null);
     if (pid == -1)
@@ -603,7 +893,18 @@ int cp_ehci_port_owned(void)
     return -1;
 }
 
-int cp_ehci_port_cycle(void)
+int cp_ehci_port_cycle(int off_ms)
+{
+    (void)off_ms;
+    return -1;
+}
+
+int cp_ehci_async_stuck(void)
+{
+    return -1;
+}
+
+int cp_iousb_restartable(void)
 {
     return -1;
 }

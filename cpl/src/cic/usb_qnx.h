@@ -24,9 +24,13 @@ void cp_usb_qnx_watch_stop(void);
 int cp_usb_qnx_apple_present(void);
 
 /* 1 if the last session ended because USB hung (no transfer completes, no removal reported) and the phone has not
- * been seen to leave since. cp_usb_qnx_open() then restarts io-usb first, once per open; it does so too when it
- * finds the link dead itself (see usb_recover_qnx.h). */
+ * been seen to leave since. cp_usb_qnx_open() then gets USB going first: the phone's port off and on, a second time
+ * for longer, then a restart of io-usb if that is sure to work, each once per open; it does so too when it finds the
+ * link dead itself (see usb_recover_qnx.h). */
 int cp_usb_qnx_dead(void);
+/* 1 if that did not help in the last cp_usb_qnx_open(): USB stays hung, or io-usb down, probably until the CIC
+ * restarts. */
+int cp_usb_qnx_lost(void);
 /* Called around such a restart, on the opening thread: 0 = io-usb is gone (close other connections to it now),
  * 1 = the new one is up. */
 void cp_usb_qnx_on_restart(void (*hook)(int up));

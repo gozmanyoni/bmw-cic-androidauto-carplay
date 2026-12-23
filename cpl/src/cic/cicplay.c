@@ -2033,10 +2033,10 @@ static void *worker(void *arg)
         cp_usb_qnx_on_restart(on_usb_restart);
         int urc = usb_iphone_open(NULL, CPL_STATE_DIR, 30000, &usb);
         if (urc < 0) {
-            int denied = urc == USB_IPHONE_ERR_DENIED;
+            int denied = urc == USB_IPHONE_ERR_DENIED, lost = !denied && cp_usb_qnx_lost();
             snprintf(g_result, sizeof(g_result), "%s",
-                     denied ? CPL_MSG_RESULT_PAIRING_DENIED : CPL_MSG_RESULT_NO_IPHONE);
-            status(denied ? CPL_MSG_PAIRING_DENIED : CPL_MSG_NO_IPHONE);
+                     denied ? CPL_MSG_RESULT_PAIRING_DENIED : lost ? CPL_MSG_RESULT_USB_DOWN : CPL_MSG_RESULT_NO_IPHONE);
+            status(denied ? CPL_MSG_PAIRING_DENIED : lost ? CPL_MSG_RESULT_USB_DOWN : CPL_MSG_NO_IPHONE);
             goto stop;
         }
         usb_open = 1;
@@ -2569,7 +2569,7 @@ int cicplay_arrivals(void) { return (int)g_arrivals; }
 int cicplay_apple_present(void) { return cp_usb_qnx_apple_present() || cp_rtl_qnx_present(); }
 /* 1 if an Apple phone is attached by cable now (the dongle not counted): a Connect now goes wired. */
 int cicplay_wired_present(void) { return cp_usb_qnx_apple_present(); }
-/* 1 if USB hung in the last session: the next Connect restarts io-usb first. CPPlugin then connects again by itself. */
+/* 1 if USB hung in the last session: the next Connect gets USB going first. CPPlugin then connects again by itself. */
 int cicplay_usb_hung(void) { return cp_usb_qnx_dead(); }
 /* 1 if the last session ended because its Wi-Fi dongle was unplugged: CPPlugin connects again when it is back. */
 int cicplay_dongle_lost(void) { return g_dongle_lost; }

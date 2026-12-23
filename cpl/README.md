@@ -129,6 +129,14 @@ If a wired iPhone does not show up, look at the `usb-recover` lines `EHCI wait:`
 `cicplay.log`, and judge port 0: `OCA1` / `OVER-CURRENT` or `PP0` there means that the port tripped or lost power. Port 1
 normally reads `00000000`.
 
+If USB hangs during a session (`the USB link is dead` in `cicplay.log`), the session ends and the next Connect, automatic
+or not, shows "Restarting USB..." while it switches the phone's port off and on, a second time for longer if needed
+(up to about half a minute). Only then does it restart the CIC's USB driver `io-usb`, and only if the driver's program can
+be opened: on some CICs `/sbin/io-usb` cannot be opened once the CIC runs, and ending it left USB dead, the CIC's own
+iPod function included. Whether it could be restarted is logged at each wired session's start (`could be started again` /
+`could not be started again`). "USB is down, restart the CIC" means that none of this helped: replug the iPhone, and if
+that does not help either, restart the CIC.
+
 ### Decoder stage times
 
 `STAGET=1 tools/qnx630/build.sh cpl --out /cic-repo/build/stick-staget` builds a measuring stick: its DSP blobs also log, every

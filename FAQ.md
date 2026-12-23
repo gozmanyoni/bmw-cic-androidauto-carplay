@@ -12,6 +12,7 @@
   - [Where do I get the CarPlay MFi files?](#where-do-i-get-the-carplay-mfi-files)
   - [Which Wi-Fi adapter do I need for wireless?](#which-wi-fi-adapter-do-i-need-for-wireless)
   - [Why does the phone charge but wired CarPlay never start?](#why-does-the-phone-charge-but-wired-carplay-never-start)
+  - [What does "USB is down, restart the CIC" mean?](#what-does-usb-is-down-restart-the-cic-mean)
   - [Why is there no microphone in Siri or calls?](#why-is-there-no-microphone-in-siri-or-calls)
   - [Why does the music stop while navigation speaks?](#why-does-the-music-stop-while-navigation-speaks)
 - [Other](#other)
@@ -84,6 +85,12 @@ ones such as the RTL8851BU in the TP-Link Archer TX10UB Nano, do not work: Conne
 
 Almost always the cable. Use a real data cable, preferably a short USB 2.0 one, and try a few. Keep the phone unlocked
 and give the "Trust This Computer" prompt a minute or two.
+
+### What does "USB is down, restart the CIC" mean?
+
+The CIC's USB hung and CarPlay could not get it going again. Unplug the iPhone and plug it in again; if it still does not
+connect, restart the CIC. A session that only freezes and then shows "Restarting USB..." recovers by itself: give it up to
+a minute. Please open an issue with the `CPLOGS/` folder (logging on).
 
 ### Why is there no microphone in Siri or calls?
 
