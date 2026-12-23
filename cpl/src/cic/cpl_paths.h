@@ -2,7 +2,7 @@
  * CPPlugin (src/plugin) and libcicplay (src/cic). Laid out like AAPlugin's
  * aap_paths.h, with its own directory so both plugins can be installed side
  * by side. Written under CPL_DIR at runtime: logs (only while CPL_LOGS_ON
- * exists), the AirPlay pairing state (CPL_STATE_DIR), the mode file of the
+ * exists, but for the small record of a USB hang, usb_hangrec.h), the AirPlay pairing state (CPL_STATE_DIR), the mode file of the
  * plugin's Auto-open setting (autostart.off) and the auto-open marker
  * (autostart.run, only around an automatic start). */
 #ifndef CPL_PATHS_H
@@ -15,7 +15,7 @@
 #define CPL_DIR                                                                \
   "/mnt/hbdebug/cpl" /* HDD: binaries + MFi identity (installer) */
 #define CPL_LOGS_ON CPL_DIR "/logs.on" /* exists = logging enabled */
-#define CPL_LOGDIR CPL_DIR "/logs" /* log files (only when enabled) */
+#define CPL_LOGDIR CPL_DIR "/logs" /* log files (when enabled), usbhang.log */
 #define CPL_LIB CPL_DIR "/libcicplay.so"
 #define CPL_XML CPL_DIR "/CPPlugin.xml" /* HMI menu description (HDD, loaded on deferred plugin start) */
 #define CPL_MFI_DIR CPL_DIR "/mfi" /* certificate.p7b + identity.pk8 */
@@ -131,7 +131,10 @@
 #define CPL_AUTO_MAX_FAILS                                                     \
   2 /* automatic starts in a row without a picture -> paused */
 #define CPL_USB_AGAIN_MAX                                                      \
-  3 /* automatic Connects after a USB hang, per CIC start */
+  3 /* automatic Connects after a USB hang, in a row: see CPL_USB_AGAIN_OK_MS */
+#define CPL_USB_AGAIN_OK_MS                                                    \
+  300000 /* a session whose picture came this long before its end: the count  \
+            starts again (usb_again.h) */
 #define CPL_USB_AGAIN_GIVE_UP_MS 30000
 /* Clamp R on after the session it ended: the automatic Connect is given up this long after (the old session's close
  * and the cooldown come first). */

@@ -24,6 +24,7 @@
 #include "usb_recover_qnx.h"
 
 #include "cp_log.h"
+#include "usb_hangrec.h"
 
 #undef TAG                               /* the host tests include several of these files */
 #define TAG "usb-recover"
@@ -435,27 +436,27 @@ void cp_ehci_log(const char *when)
     unsigned i, n, op, at = 0;
     pthread_mutex_lock(&g_look);
     if ((h = pci_attach(0)) == -1) {
-        LOGW(TAG, "EHCI %s: pci_attach errno %d", when, errno);
+        cp_hangrec(CP_LOG_WARN, TAG, "EHCI %s: pci_attach errno %d", when, errno);
         pthread_mutex_unlock(&g_look);
         return;
     }
     if (hc_find(&kHc[2], &a) != 0) {
-        LOGW(TAG, "EHCI %s: not found on PCI", when);
+        cp_hangrec(CP_LOG_WARN, TAG, "EHCI %s: not found on PCI", when);
     } else if (!(r = hc_map(&a))) {
-        LOGW(TAG, "EHCI %s: PCI command/status %08x BAR0 %08x, registers not mapped", when, (unsigned)a.cmd,
+        cp_hangrec(CP_LOG_WARN, TAG, "EHCI %s: PCI command/status %08x BAR0 %08x, registers not mapped", when, (unsigned)a.cmd,
              (unsigned)a.bar);
     } else {
         op = (r[0] & 0xff) / 4;          /* CAPLENGTH: where the operational registers start */
         n = r[1] & 0xf;                  /* HCSPARAMS: ports */
         if (op < 4 || op > 0x20 / 4) {
-            LOGW(TAG, "EHCI %s: PCI command/status %08x, capability register %08x is not an EHCI's", when,
+            cp_hangrec(CP_LOG_WARN, TAG, "EHCI %s: PCI command/status %08x, capability register %08x is not an EHCI's", when,
                  (unsigned)a.cmd, (unsigned)r[0]);
         } else {
             for (i = 0; i < n && i < 4 && at < sizeof(ports); i++)
                 at += (unsigned)snprintf(ports + at, sizeof(ports) - at, " %08x", (unsigned)r[op + 0x11 + i]);
             /* USBSTS 0x1000 halted, 0x10 host system error; PCI status (upper half) 0x2000 master abort,
              * 0x1000 target abort, 0x8000 parity; PORTSC 1 connected, 4 enabled, 0x100 in reset. */
-            LOGI(TAG, "EHCI %s: PCI command/status %08x, USBCMD %08x USBSTS %08x%s USBINTR %08x FRINDEX %08x, ports%s",
+            cp_hangrec(CP_LOG_INFO, TAG, "EHCI %s: PCI command/status %08x, USBCMD %08x USBSTS %08x%s USBINTR %08x FRINDEX %08x, ports%s",
                  when, (unsigned)a.cmd, (unsigned)r[op], (unsigned)r[op + 1],
                  r[op + 1] & 0x1000 ? " (HALTED)" : "", (unsigned)r[op + 2], (unsigned)r[op + 3], ports);
         }
@@ -539,7 +540,7 @@ static void log_async(volatile uint32_t *r, unsigned op)
         if (i < LOOKS - 1)
             sleep_ms(20);
     }
-    LOGI(TAG, "EHCI async list, %d looks 20 ms apart: at%s, QH %08x token%s: %s; USBCMD %08x USBSTS %08x FRINDEX %08x "
+    cp_hangrec(CP_LOG_INFO, TAG, "EHCI async list, %d looks 20 ms apart: at%s, QH %08x token%s: %s; USBCMD %08x USBSTS %08x FRINDEX %08x "
               "-> %08x", LOOKS, at, (unsigned)qh, token, moved ? "moving" : "NOT MOVING", (unsigned)r[op + USBCMD],
          (unsigned)r[op + USBSTS], (unsigned)f0, (unsigned)r[op + FRINDEX]);
 }
@@ -581,20 +582,22 @@ int cp_ehci_async_stuck(void)
     return stuck;
 }
 
+#define QLOG(level, ...) (pass == 1 ? cp_hangrec(level, TAG, __VA_ARGS__) : cp_log(level, TAG, __VA_ARGS__))
 void cp_ehci_log_queues(void)
 {
     volatile uint32_t *r;
     unsigned op = 0, i;
     int pci, pass;
-    if (access(CPL_LOGS_ON, F_OK) != 0 || !(r = ehci_open(&pci, &op)))
+    if (!(r = ehci_open(&pci, &op)))
         return;
-    for (pass = 1; pass <= 2; pass++) {
+    /* The second pass goes into the log only: the hang's record on the disk stays small. */
+    for (pass = 1; pass <= (CP_LOG_ON(CP_LOG_INFO) ? 2 : 1); pass++) {
         uint32_t head = r[op + ASYNCLISTADDR] & ~0x1fu, at = head, q[7], td[3];
-        LOGI(TAG, "EHCI queues, pass %d: USBSTS %08x FRINDEX %08x, async list at %08x", pass,
+        QLOG(CP_LOG_INFO, "EHCI queues, pass %d: USBSTS %08x FRINDEX %08x, async list at %08x", pass,
              (unsigned)r[op + USBSTS], (unsigned)r[op + FRINDEX], (unsigned)head);
         for (i = 0; i < 24; i++) {
             if (read_ram(at, q, 7) != 0) {
-                LOGW(TAG, "  QH %08x: not readable", (unsigned)at);
+                QLOG(CP_LOG_WARN, "  QH %08x: not readable", (unsigned)at);
                 break;
             }
             /* The next transfer waiting in this queue: its token, if there is one. */
@@ -603,7 +606,7 @@ void cp_ehci_log_queues(void)
                 td[2] = 0xffffffffu;
             /* Token: 0x80 active, 0x40 halted, 0x20 buffer, 0x10 babble, 0x08 transaction error; bits 16-30 bytes
              * left. Active in both passes and nothing moving: the phone does not answer. */
-            LOGI(TAG, "  QH %08x: next %08x, device %u endpoint %u%s, caps %08x, qTD now %08x next %08x, token %08x, "
+            QLOG(CP_LOG_INFO, "  QH %08x: next %08x, device %u endpoint %u%s, caps %08x, qTD now %08x next %08x, token %08x, "
                       "next's token %08x", (unsigned)at, (unsigned)q[0], (unsigned)(q[1] & 0x7f),
                  (unsigned)(q[1] >> 8 & 0xf), q[1] & 0x8000 ? " (head)" : "", (unsigned)q[2], (unsigned)q[3],
                  (unsigned)q[4], (unsigned)q[6], (unsigned)td[2]);
@@ -616,6 +619,21 @@ void cp_ehci_log_queues(void)
     }
     log_async(r, op);
     ehci_close(r, pci);
+}
+
+int cp_ehci_frame(int64_t *at_ms)
+{
+    volatile uint32_t *r;
+    struct timespec ts;
+    unsigned op = 0;
+    int pci, frame;
+    if (!(r = ehci_open(&pci, &op)))
+        return -1;
+    frame = (int)(r[op + FRINDEX] & 0x3fff);
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    *at_ms = (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+    ehci_close(r, pci);
+    return frame;
 }
 
 int cp_ehci_connected(void)
@@ -935,6 +953,12 @@ void cp_ehci_log_ports(const char *when)
 
 void cp_ehci_log_queues(void)
 {
+}
+
+int cp_ehci_frame(int64_t *at_ms)
+{
+    (void)at_ms;
+    return -1;
 }
 
 int cp_ehci_connected(void)

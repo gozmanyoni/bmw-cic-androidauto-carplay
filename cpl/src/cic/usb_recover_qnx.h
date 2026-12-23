@@ -3,15 +3,22 @@
 #ifndef CIC_USB_RECOVER_QNX_H
 #define CIC_USB_RECOVER_QNX_H
 
-/* One log line with the EHCI controller's PCI status, command, status and port registers. Only reads. */
+#include <stdint.h>
+
+/* One log line with the EHCI controller's PCI status, command, status and port registers, also for an open hang record
+ * (usb_hangrec.h). Only reads. */
 void cp_ehci_log(const char *when);
 
 /* The EHCI's command, status and CONFIGFLAG, then a line per port with PORTSC's bits. Only reads. */
 void cp_ehci_log_ports(const char *when);
 
-/* With logs on: the controller's list of bulk and control queues, twice, 20 ms apart, then for 140 ms whether it still
- * moves through them. Only reads. */
+/* For the log and an open hang record, only on a hang: the controller's list of bulk and control queues (with logs on
+ * twice, 20 ms apart), then for 140 ms whether it still moves through them. Only reads. */
 void cp_ehci_log_queues(void);
+
+/* The controller's microframe counter, 0..0x3fff (8 a ms while it runs), and when it was read (CLOCK_MONOTONIC); -1 =
+ * not known. Only reads. */
+int cp_ehci_frame(int64_t *at_ms);
 
 /* 1 = the controller has stopped running its bulk and control queues: over 60 ms it did not take up a transfer that is
  * ready in a queue with nothing before it (while it runs that is a matter of microseconds, also with a phone that

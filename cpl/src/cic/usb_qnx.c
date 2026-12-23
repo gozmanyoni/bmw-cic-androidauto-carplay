@@ -53,6 +53,7 @@
 #include CP_USBDI_H
 #else
 #include <sys/usbdi.h>
+#include "usb_hangrec.h"
 #include "usb_recover_qnx.h"
 #endif
 
@@ -69,6 +70,13 @@
  * seconds: that alone says nothing. */
 #define OUT_LOOK_MS 2000
 #define ABORT_WAIT_MS 1000
+/* The controller has stopped: one request to the phone, so that io-usb resets the controller (unstick). How long the
+ * request may take, how long after it was sent data has to move again, the least time between two of them, and how
+ * many a session gets. */
+#define UNSTICK_CTL_MS 400
+#define UNSTICK_MOVE_MS 2500
+#define UNSTICK_AGAIN_MS 5000
+#define UNSTICK_MAX 6
 /* Removals of our own device are not taken as unplugging for this long after
  * a configuration change (io-usb may report the old interfaces as removed). */
 #define RECONFIG_GRACE_MS 2000
@@ -113,6 +121,8 @@ struct qdev {
     volatile int gone;                /* io-usb reported it removed */
     volatile int64_t reconfig_until;  /* see RECONFIG_GRACE_MS */
     int refs;                         /* under g_mx */
+    int unsticks;                     /* under g_mx: unstick()'s attempts in this session */
+    int64_t unstick_end;              /* and when the last one ended */
 };
 
 /* ---------------- the io-usb connection and the table it keeps ---------------- */
@@ -150,6 +160,9 @@ struct in_log {
     } at[IN_LOG];
 };
 static struct in_log g_in_log[2] = {{"ncm in", 0, {{0, 0}}}, {"usbmux in", 0, {{0, 0}}}};
+/* unstick(), all under g_mx: one is running, how many have ended, whether the last one helped. */
+static int g_unstick_on, g_unstick_ok;
+static unsigned g_unstick_n;
 static void (*g_restart_hook)(int up);
 
 static pthread_mutex_t g_cb_lock = PTHREAD_MUTEX_INITIALIZER;   /* held while arrived runs */
@@ -359,12 +372,27 @@ static void in_log_text(const struct in_log *l, uint32_t now, char *out, size_t 
                                (unsigned)(now - l->at[(n - i) % IN_LOG].ms));
 }
 
+/* What a hang looks like, for the log and the hang's record (usb_hangrec.h). */
+static void hang_evidence(const char *when)
+{
+    uint32_t now = (uint32_t)now_ms();
+    int i;
+    cp_hangrec(CP_LOG_INFO, TAG, "last bulk IN %u ms ago, last bulk OUT %u ms ago", (unsigned)(now - g_last_in),
+               (unsigned)(now - g_last_out));
+    for (i = 0; i < 2; i++) {
+        char text[IN_LOG * 22 + 1];
+        in_log_text(&g_in_log[i], now, text, sizeof(text));
+        cp_hangrec(CP_LOG_INFO, TAG, "last transfers of %s (bytes@ms ago):%s", g_in_log[i].name, text);
+    }
+    cp_ehci_log(when);
+    cp_ehci_log_queues();
+}
+
 /* The phone stopped answering while io-usb still lists it, for ms. The session ends as for an unplugged phone, at once
  * instead of after several 5 s waits; the next open gets USB going again (recover_usb). */
 static void link_dead(struct qdev *q, const char *what, int ms, int stuck)
 {
-    uint32_t now = (uint32_t)now_ms();
-    int first, i;
+    int first;
     pthread_mutex_lock(&g_mx);
     first = !g_dead;
     g_dead = 1;
@@ -372,17 +400,12 @@ static void link_dead(struct qdev *q, const char *what, int ms, int stuck)
     q->gone = 1;
     pthread_mutex_unlock(&g_mx);
     if (first) {
-        LOGE(TAG, "the USB link is dead (%s): nothing in or out for %d ms and the iPhone not reported removed%s",
-             what, ms, stuck ? ", the controller no longer runs its queues" : "");
-        LOGI(TAG, "last bulk IN %u ms ago, last bulk OUT %u ms ago", (unsigned)(now - g_last_in),
-             (unsigned)(now - g_last_out));
-        for (i = 0; i < 2; i++) {
-            char text[IN_LOG * 22 + 1];
-            in_log_text(&g_in_log[i], now, text, sizeof(text));
-            LOGI(TAG, "last transfers of %s (bytes@ms ago):%s", g_in_log[i].name, text);
-        }
-        cp_ehci_log("at the hang");
-        cp_ehci_log_queues();
+        cp_hangrec_open();
+        cp_hangrec(CP_LOG_ERROR, TAG, "the USB link is dead (%s): nothing in or out for %d ms and the iPhone not "
+                                      "reported removed%s", what, ms,
+                   stuck ? ", the controller no longer runs its queues" : "");
+        hang_evidence("at the hang");
+        cp_hangrec_close();
     }
 }
 
@@ -1206,17 +1229,200 @@ static int in_quiet(int ms)
     return (uint32_t)now_ms() - g_last_in >= (uint32_t)ms;
 }
 
+/* ---------------- the controller has stopped: getting it going within the session ----------------
+ *
+ * What helps is a "light" reset of the controller: stopped, reset without touching its ports, given its lists again and
+ * started; the transfers in the lists stay queued. devu-ehci.so (the CIC's, read in its disassembly) does one when it
+ * sees a host system error, and when a control request gets no answer in its time while still in its SETUP stage. A
+ * controller that has stopped running its queues never sends that SETUP, so a request with a short time makes io-usb
+ * do it. The bulk transfers of the other threads are not touched, and a controller that runs just answers the request.
+ *
+ * The request comes from a thread of its own: should io-usb not return, the writer still goes on to link_dead(). */
+struct ctl_try {
+    struct qdev *q;
+    int64_t t0;
+    int refs, done, rc, ms;           /* under g_mx */
+};
+
+static void ctl_try_put(struct ctl_try *t)
+{
+    int last;
+    pthread_mutex_lock(&g_mx);
+    last = --t->refs == 0;
+    pthread_mutex_unlock(&g_mx);
+    if (last)
+        free(t);
+}
+
+static void *ctl_try_main(void *arg)
+{
+    struct ctl_try *t = arg;
+    uint8_t status[2] = {0, 0};
+    int rc = q_control(t->q, 0x80, 0 /* GET_STATUS of the device */, 0, 0, status, sizeof(status), UNSTICK_CTL_MS);
+    pthread_mutex_lock(&g_mx);
+    t->rc = rc;
+    t->ms = (int)(now_ms() - t->t0);
+    t->done = 1;
+    pthread_mutex_unlock(&g_mx);
+    q_put(t->q);
+    ctl_try_put(t);
+    return NULL;
+}
+
+static int ctl_try_done(struct ctl_try *t)
+{
+    int done;
+    pthread_mutex_lock(&g_mx);
+    done = t->done;
+    pthread_mutex_unlock(&g_mx);
+    return done;
+}
+
+/* Sends the request. NULL without memory or a thread. ctl_try_put() after it. */
+static struct ctl_try *ctl_try_start(struct qdev *q)
+{
+    struct ctl_try *t = calloc(1, sizeof(*t));
+    pthread_attr_t a;
+    pthread_t id;
+    int rc;
+    if (!t)
+        return NULL;
+    t->q = q;
+    t->t0 = now_ms();
+    t->refs = 2;
+    pthread_mutex_lock(&g_mx);
+    q->refs++;
+    pthread_mutex_unlock(&g_mx);
+    pthread_attr_init(&a);
+    pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
+    rc = pthread_create(&id, &a, ctl_try_main, t);
+    pthread_attr_destroy(&a);
+    if (rc != 0) {
+        q_put(q);
+        free(t);
+        return NULL;
+    }
+    return t;
+}
+
+/* How long the controller's frame counter stood still between two looks: it does while the controller is stopped for
+ * the reset. Good for less than 2 s. */
+static void reset_text(int f0, int64_t m0, int f1, int64_t m1, char *out, size_t size)
+{
+    int lost = (int)(((m1 - m0) * 8 - (f1 - f0)) & 0x3fff) / 8;
+    if (f0 < 0 || f1 < 0)
+        snprintf(out, size, "light reset: not known");
+    else if (lost < 10 || lost > 2048 - 10)          /* the clock's and the looks' own error */
+        snprintf(out, size, "no light reset seen");
+    else
+        snprintf(out, size, "light reset seen (frame counter off by %d ms)", lost);
+}
+
+/* q's controller was seen stopped while x's write was out; n: g_unstick_n before that look. 1 = data moves again (or
+ * the write is done), 0 = no: the link is dead. Both writers may come at once: one sends the request, the other waits
+ * for the outcome. Its write stays submitted throughout. */
+static int unstick(struct qdev *q, struct xfer *x, unsigned n)
+{
+    struct ctl_try *t;
+    char reset[64], answer[64] = "no answer yet";
+    uint32_t in0 = g_last_in, out0 = g_last_out;
+    int64_t t0, m0 = 0, m1 = 0;
+    int nth, f0, f1, el = 0, ok = 0, ended = 0, again;
+    pthread_mutex_lock(&g_mx);
+    if (g_unstick_on || g_unstick_n != n) {
+        while (g_unstick_on && !q->gone) {
+            pthread_mutex_unlock(&g_mx);
+            if (xfer_wait(x, 50))
+                return 1;
+            pthread_mutex_lock(&g_mx);
+        }
+        ok = !g_unstick_on && g_unstick_ok && !q->gone;
+        pthread_mutex_unlock(&g_mx);
+        return ok;
+    }
+    again = q->unsticks && now_ms() - q->unstick_end < UNSTICK_AGAIN_MS;
+    nth = q->unsticks + 1;
+    if (again || nth > UNSTICK_MAX || q->gone) {
+        pthread_mutex_unlock(&g_mx);
+        cp_hangrec_open();
+        cp_hangrec(CP_LOG_WARN, TAG, "%s: the controller has stopped, not reset within the session: %s", x->name,
+                   again ? "the last time was only just before" : "too often in this session");
+        return 0;
+    }
+    q->unsticks = nth;
+    g_unstick_on = 1;
+    pthread_mutex_unlock(&g_mx);
+
+    cp_hangrec_open();
+    cp_hangrec(CP_LOG_WARN, TAG, "USB hangs (%s): the controller has stopped running its queues. Attempt %d of %d in "
+                                 "this session to get it going", x->name, nth, UNSTICK_MAX);
+    hang_evidence("at the hang");
+    f0 = cp_ehci_frame(&m0);
+    t0 = now_ms();
+    if ((t = ctl_try_start(q)) != NULL) {
+        for (;;) {
+            _uint32 st = 0, got = 0;
+            ended = xfer_wait(x, 20);
+            if (ended)
+                usbd_urb_status(x->urb, &st, &got);
+            el = (int)(now_ms() - t0);
+            ok = (st & USBD_URB_STATUS_MASK) == USBD_STATUS_CMP || g_last_in != in0 || g_last_out != out0;
+            if (ok || ended || el >= UNSTICK_MOVE_MS)
+                break;
+            if (q->gone && (ctl_try_done(t) || el >= 2 * UNSTICK_CTL_MS))
+                break;
+        }
+        ok = ok && !q->gone;
+        /* The reset comes before the request's own end. */
+        while (ok && !ctl_try_done(t) && now_ms() - t0 < el + 200)
+            sleep_ms(10);
+        f1 = cp_ehci_frame(&m1);
+        reset_text(f0, m0, f1, m1, reset, sizeof(reset));
+        pthread_mutex_lock(&g_mx);
+        if (t->done)
+            snprintf(answer, sizeof(answer), "%s after %d ms", t->rc >= 0 ? "answered" : "failed", t->ms);
+        pthread_mutex_unlock(&g_mx);
+        ctl_try_put(t);
+        if (ok)
+            cp_hangrec(CP_LOG_WARN, TAG, "USB moves again %d ms after the request (GET_STATUS %s; %s): the session "
+                                         "goes on", el, answer, reset);
+        else
+            cp_hangrec(CP_LOG_ERROR, TAG, "USB does not move %d ms after the request (GET_STATUS %s; %s)%s", el,
+                       answer, reset, q->gone ? ": the iPhone is gone" : ended ? ": the write ended with an error"
+                                                                         : ": on to the recovery by the port");
+    } else {
+        cp_hangrec(CP_LOG_ERROR, TAG, "the request could not be sent (memory)");
+    }
+    if (ok || ended || q->gone)
+        cp_hangrec_close();              /* else link_dead() goes on with it */
+    pthread_mutex_lock(&g_mx);
+    q->unstick_end = now_ms();
+    g_unstick_ok = ok;
+    g_unstick_n++;
+    g_unstick_on = 0;
+    pthread_mutex_unlock(&g_mx);
+    return ok || (ended && !q->gone);    /* a write that ended is its caller's to judge */
+}
+
 /* Waits for a write: 1 when it is done, 0 (with x->timed_out and x->stuck) when it has to be given up: after
- * OUT_TIMEOUT_MS, or earlier once the phone is gone or the controller is seen to have stopped. */
+ * OUT_TIMEOUT_MS, or earlier once the phone is gone or the controller is seen to have stopped and unstick() did not
+ * help. */
 static int out_wait(struct qdev *q, struct xfer *x)
 {
     int ms;
     if (xfer_wait(x, OUT_LOOK_MS))
         return 1;
     for (ms = OUT_LOOK_MS; ms < OUT_TIMEOUT_MS && !q->gone; ms += 1000) {
+        unsigned n;
+        pthread_mutex_lock(&g_mx);
+        n = g_unstick_n;
+        pthread_mutex_unlock(&g_mx);
         if (in_quiet(OUT_LOOK_MS - 500) && cp_ehci_async_stuck() == 1) {
-            x->stuck = 1;
-            break;
+            if (!unstick(q, x, n)) {
+                x->stuck = 1;
+                break;
+            }
+            ms = OUT_LOOK_MS - 1000;     /* the write's time starts again: UNSTICK_MAX times at most */
         }
         if (xfer_wait(x, 1000))
             return 1;
@@ -1267,6 +1473,8 @@ static int phone_out(struct qdev *q, struct xfer *x, const uint8_t *data, size_t
     rc = bulk_out(q, x, data, len);
     if (rc != 0 && x->timed_out && !q->gone && in_quiet(x->timed_out - 500))
         link_dead(q, x->name, x->timed_out, x->stuck);
+    else if (rc != 0 && x->stuck && !g_dead)
+        cp_hangrec_close();              /* unstick()'s; with g_dead the other writer's link_dead() ends it */
     return rc;
 }
 

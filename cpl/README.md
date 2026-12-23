@@ -131,7 +131,13 @@ If a wired iPhone does not show up, look at the `usb-recover` lines `EHCI wait:`
 `cicplay.log`, and judge port 0: `OCA1` / `OVER-CURRENT` or `PP0` there means that the port tripped or lost power. Port 1
 normally reads `00000000`.
 
-If USB hangs during a session (`the USB link is dead` in `cicplay.log`), the session ends and the next Connect, automatic
+If the CIC's USB controller stops during a session (`USB hangs` in `cicplay.log`), CarPlay first tries to get it going
+without ending the session: it sends the iPhone one status request, which makes the CIC's USB driver reset the controller
+when it gets no answer. That takes about three seconds from the hang on, in which the picture stands still; the log then
+says `USB moves again`. It is tried at most 6 times in a session and not within 5 seconds of the last time. This has only
+been tested on a computer so far, not in a car.
+
+If that does not help (`the USB link is dead`), the session ends and the next Connect, automatic
 or not, shows "Restarting USB..." while it switches the phone's port off and on, a second time for longer if needed
 (up to about half a minute). Only then does it restart the CIC's USB driver `io-usb`, and only if the driver's program can
 be opened: on some CICs `/sbin/io-usb` cannot be opened once the CIC runs, and ending it left USB dead, the CIC's own
@@ -142,6 +148,13 @@ CIC": the USB driver is gone or does not answer, so only a restart of the CIC is
 it all again as long as the iPhone is plugged in and not reported back. Whether the longer waits help is not proven: in the one log of a late removal, `io-usb` reported the
 iPhone gone about 6 s after the port was switched, and had not reported it back when the wait of that version ended 1.2 s
 later.
+
+CarPlay connects again by itself at most 3 times in a row after such hangs. The count starts again once a session has had
+its picture for 5 minutes.
+
+Each USB hang is also recorded in `logs/usbhang.log` (and `usbhang.old`, 16 KB each at most), whether logging is on or
+not, and collected with the logs: the state of the controller and its queues, sizes and times of the last transfers, no
+names, serial numbers or addresses.
 
 ### Decoder stage times
 
@@ -383,7 +396,7 @@ open. Back goes to the CarPlay page:
 
 | Row | File in `/mnt/hbdebug/cpl` | Takes effect |
 | --- | --- | --- |
-| Logging | `logs.on` (on) | `plugin.log` at once, the session's logs (`cicplay.log` and the rest) from the next Connect |
+| Logging | `logs.on` (on) | `plugin.log` and `cicplay.log` at once, also during a session; the other logs from the next Connect |
 | Auto-open | `autostart.off` (off) | at once |
 
 The tick is how the setting really is: if its file cannot be written or removed, the setting and its tick stay as they

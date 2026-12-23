@@ -14,6 +14,7 @@
 #include "cpl_meta.h"      /* the phone's Now Playing (Clamp R's pause): outside the anonymous namespace */
 #ifndef CPL_HMI_HOST_TEST
 #include "cpl_paths.h"
+#include "usb_again.h"
 #include "cpl_hmi_api.h"
 #ifdef __QNX__
 extern "C" {
@@ -113,6 +114,7 @@ int cicplay_arrivals(void);
 int cicplay_apple_present(void);
 int cicplay_wired_present(void);
 int cicplay_usb_hung(void);
+void cicplay_logs_changed(void);
 int cicplay_dongle_lost(void);
 int cicplay_voice_wanted(void);
 void cicplay_voice_connection(int);
@@ -361,6 +363,7 @@ static fn_location g_cp_location = 0;
 static fn_int1 g_cp_route = 0;
 /* USB watch for auto-open; optional (auto-open is off without them). */
 static fn_int g_cp_watch_start = 0, g_cp_arrivals = 0, g_cp_present = 0;
+static fn_void g_cp_logs_changed = 0;    /* optional: cicplay.log only from the next Connect without it */
 static fn_int g_cp_usb_hung = 0;         /* optional: no reconnect after a USB hang without it */
 static fn_int g_cp_dongle_lost = 0;      /* optional: no reconnect when an unplugged Wi-Fi dongle is back without it */
 static fn_int g_cp_wired = 0;            /* optional: without it auto-open always waits CPL_AUTO_SETTLE_MS */
@@ -465,6 +468,7 @@ static int load_lib(void* app) {
                 g_cp_arrivals = (fn_int)dlsym(h, "cicplay_arrivals");
                 g_cp_present = (fn_int)dlsym(h, "cicplay_apple_present");
                 g_cp_usb_hung = (fn_int)dlsym(h, "cicplay_usb_hung");
+                g_cp_logs_changed = (fn_void)dlsym(h, "cicplay_logs_changed");
                 g_cp_dongle_lost = (fn_int)dlsym(h, "cicplay_dongle_lost");
                 g_cp_wired = (fn_int)dlsym(h, "cicplay_wired_present");
                 if (!(g_cp_watch_start && g_cp_watch_stop && g_cp_arrivals && g_cp_present))
@@ -540,6 +544,7 @@ static void hmi_bind_cicplay() {
     g_cp_arrivals = &cicplay_arrivals;
     g_cp_present = &cicplay_apple_present;
     g_cp_usb_hung = &cicplay_usb_hung;
+    g_cp_logs_changed = &cicplay_logs_changed;
     g_cp_dongle_lost = &cicplay_dongle_lost;
     g_cp_wired = &cicplay_wired_present;
     g_cp_voice_wanted = &cicplay_voice_wanted;
@@ -2660,7 +2665,7 @@ static volatile int g_ao_need_unplug = 0; /* a session ran: wait until the phone
 /* USB hung in a session that had shown its picture: ao_thread connects again once, whatever Auto-open says (libcicplay
  * restarts io-usb in that Connect). Connect or Disconnect ends the wish. */
 static volatile int g_usb_again = 0;
-static volatile int g_usb_agains = 0;     /* such reconnects since the CIC started */
+static volatile int g_usb_agains = 0;     /* such reconnects in a row (usb_again.h) */
 static volatile long g_usb_again_ms = 0;
 /* The Wi-Fi dongle was unplugged in a session (not Disconnect): once it is back within CPL_DONGLE_AGAIN_MS and has
  * stayed CPL_DONGLE_SETTLE_MS (it re-enumerates while it starts), ao_thread connects again, whatever Auto-open says.
@@ -3006,7 +3011,8 @@ static void* cp_poll_thread(void*) {
     g_ao_last_end = mono_ms();
     g_ao_need_unplug = 1;
     if (g_cp_usb_hung && g_cp_usb_hung()) {
-        clog_val("USB hung in this session; reconnects so far", g_usb_agains);
+        g_usb_agains = cpl_usb_agains_now(g_usb_agains, pic_ms ? mono_ms() - pic_ms : -1);
+        clog_val("USB hung in this session; reconnects in a row so far", g_usb_agains);
         if (g_session_shown && !g_bye && g_usb_agains < CPL_USB_AGAIN_MAX) { g_usb_again_ms = g_ao_last_end; g_usb_again = 1; }
     }
     if (g_cp_dongle_lost && g_cp_dongle_lost() && !g_bye) {
@@ -5902,6 +5908,7 @@ static int set_action(void* app, int i) {
 static void hmi_on_logs(void* app, int on) {
     g_set_failed = on == g_logs;
     g_logs = on;
+    if (g_cp_logs_changed) g_cp_logs_changed();   /* cicplay.log too, also in the middle of a session */
     set_show(app);
 }
 static void hmi_on_page_open(void* app) {

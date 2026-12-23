@@ -279,7 +279,8 @@ static void sink_file(const char *line)
 }
 static void sink_drop(const char *line) { (void)line; }
 
-/* Never stderr: libcarplay runs inside HmiMain. */
+/* Never stderr: libcarplay runs inside HmiMain. Called at each Connect and when the settings page switches logging,
+ * also while a session runs: the sink is in place before the first line can come. */
 static void log_setup(void)
 {
     if (access(CPL_LOGS_ON, F_OK) == 0) {
@@ -291,8 +292,8 @@ static void log_setup(void)
         /* Logs off: no line is formatted (cp_log returns at once) and the hot paths skip the
          * statistics that only feed log lines (CP_LOG_ON). The plugin's status and page do
          * not go through cp_log. The sink stays as a guard: never stderr. */
-        cp_log_sink = sink_drop;
         cp_log_threshold = CP_LOG_OFF;
+        cp_log_sink = sink_drop;
     }
 }
 
@@ -2597,5 +2598,11 @@ int cicplay_apple_present(void) { return cp_usb_qnx_apple_present() || cp_rtl_qn
 int cicplay_wired_present(void) { return cp_usb_qnx_apple_present(); }
 /* 1 if USB hung in the last session: the next Connect gets USB going first. CPPlugin then connects again by itself. */
 int cicplay_usb_hung(void) { return cp_usb_qnx_dead(); }
+/* logs.on was made or removed (settings page): cicplay.log begins or ends now, not at the next Connect. */
+void cicplay_logs_changed(void)
+{
+    log_setup();
+    LOGI(TAG, "=== libcicplay " CPL_VERSION ": logging switched on%s ===", cicplay_busy() ? " during a session" : "");
+}
 /* 1 if the last session ended because its Wi-Fi dongle was unplugged: CPPlugin connects again when it is back. */
 int cicplay_dongle_lost(void) { return g_dongle_lost; }
