@@ -691,8 +691,13 @@ int cp_ehci_port_cycle(int off_ms)
     return rc;
 }
 
+/* What hc_master_off() and hc_quiet() change, as io-usb had it. 0: not read, nothing to put back. */
+struct hc_was {
+    uint32_t cmd, intr;
+};
+
 /* No more interrupts from the three: once io-usb is gone nobody would answer them. */
-static void hc_quiet(void)
+static void hc_quiet(struct hc_was was[3])
 {
     struct hc_at a;
     int i;
@@ -701,24 +706,65 @@ static void hc_quiet(void)
         unsigned op;
         if (hc_find(&kHc[i], &a) != 0 || !(r = hc_map(&a)))
             continue;
-        if (kHc[i].device != 0x1562)
+        if (kHc[i].device != 0x1562) {
+            was[i].intr = r[0x10 / 4];                             /* HcInterruptEnable: reads as what is on */
             r[0x14 / 4] = 0x80000000u;                             /* HcInterruptDisable: all */
-        else if ((op = ehci_op(r)) != 0)
+        } else if ((op = ehci_op(r)) != 0) {
+            was[i].intr = r[op + USBINTR];
             r[op + USBINTR] = 0;
+        }
         hc_unmap(r);
     }
 }
 
 /* Off: bus mastering of all three. Then, with io-usb gone, hc_reset_all(). 0 or -1. */
-static int hc_master_off(void)
+static int hc_master_off(struct hc_was was[3])
 {
     struct hc_at a;
     int i, rc = 0;
-    for (i = 0; i < 3; i++)
-        if (hc_find(&kHc[i], &a) != 0 || hc_command(&a, a.cmd & ~PCI_CMD_MASTER) != 0) {
+    for (i = 0; i < 3; i++) {
+        int found = hc_find(&kHc[i], &a) == 0;
+        if (found)
+            was[i].cmd = a.cmd;
+        if (!found || hc_command(&a, a.cmd & ~PCI_CMD_MASTER) != 0) {
             LOGE(TAG, "%s: bus mastering not turned off", kHc[i].name);
             rc = -1;
         }
+    }
+    return rc;
+}
+
+/* Undoes both for an io-usb that goes on running. 0, or -1 if a controller could not be put back. */
+static int hc_put_back(const struct hc_was was[3])
+{
+    struct hc_at a;
+    int i, rc = 0;
+    for (i = 0; i < 3; i++) {
+        volatile uint32_t *r;
+        unsigned op;
+        int ok;
+        if (!was[i].cmd)
+            continue;
+        ok = hc_find(&kHc[i], &a) == 0 && hc_command(&a, was[i].cmd) == 0;
+        if (ok && was[i].intr) {
+            a.cmd = was[i].cmd;
+            if ((r = hc_map(&a)) == NULL) {
+                ok = 0;
+            } else {
+                if (kHc[i].device != 0x1562)
+                    r[0x10 / 4] = was[i].intr;
+                else if ((op = ehci_op(r)) != 0)
+                    r[op + USBINTR] = was[i].intr;
+                else
+                    ok = 0;
+                hc_unmap(r);
+            }
+        }
+        if (!ok) {
+            LOGE(TAG, "%s: not put back as io-usb had it", kHc[i].name);
+            rc = -1;
+        }
+    }
     return rc;
 }
 
@@ -766,6 +812,7 @@ int cp_iousb_restartable(void)
 int cp_iousb_stop(void)
 {
     int pid = io_usb_pid(), h, rc = 0;
+    struct hc_was was[3];
     if (pid < 0) {
         LOGE(TAG, "cannot look for io-usb: /proc errno %d", errno);
         return -1;
@@ -789,10 +836,11 @@ int cp_iousb_stop(void)
         LOGE(TAG, "pci_attach errno %d: io-usb is left as it is", errno);
         return -1;
     }
-    if (hc_master_off() != 0) {
-        rc = -1;                         /* a controller could go on writing: leave things as they are */
+    memset(was, 0, sizeof(was));
+    if (hc_master_off(was) != 0) {
+        rc = -1;                         /* a controller could go on writing: io-usb stays */
     } else if (pid > 0) {
-        hc_quiet();
+        hc_quiet(was);
         if (kill(pid, SIGKILL) != 0 && errno != ESRCH) {
             LOGE(TAG, "SIGKILL to io-usb (pid %d): errno %d", pid, errno);
             rc = -1;
@@ -800,6 +848,12 @@ int cp_iousb_stop(void)
             LOGE(TAG, "io-usb (pid %d) is not gone %d ms after SIGKILL", pid, GONE_WAIT_MS);
             rc = -2;
         }
+    }
+    if (rc == -1) {
+        if (pid > 0 && hc_put_back(was) == 0)
+            LOGW(TAG, "io-usb (pid %d) is left running, the controllers as it had them", pid);
+        else
+            rc = -2;
     }
     if (rc == 0) {
         if (hc_reset_all() == 0)

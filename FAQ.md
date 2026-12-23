@@ -89,7 +89,7 @@ and give the "Trust This Computer" prompt a minute or two.
 ### What does "USB is down, restart the CIC" mean?
 
 The CIC's USB hung and CarPlay could not get it going again. Unplug the iPhone and plug it in again; if it still does not
-connect, restart the CIC. A session that only freezes and then shows "Restarting USB..." recovers by itself: give it up to
+connect, restart the CIC. A session that freezes and then shows "Restarting USB..." may recover by itself: give it up to
 a minute. Please open an issue with the `CPLOGS/` folder (logging on).
 
 ### Why is there no microphone in Siri or calls?

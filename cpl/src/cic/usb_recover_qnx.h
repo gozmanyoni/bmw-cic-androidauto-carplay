@@ -33,8 +33,9 @@ int cp_ehci_port_cycle(int off_ms);
 int cp_iousb_restartable(void);
 
 /* Ends io-usb (SIGKILL, with the controllers' interrupts and bus mastering off) if it runs, and resets the
- * controllers. 0 = it is gone and they are quiet, -1 = it was left running (also when cp_iousb_restartable() says
- * no), -2 = killed, but it is not gone yet or a controller did not reset: call it again later.
+ * controllers. 0 = it is gone and they are quiet, -1 = it was left running, the controllers as it had them (also when
+ * cp_iousb_restartable() says no), -2 = USB is in an unknown state: killed, but not gone yet or a controller did not
+ * reset; or not killed and a controller could not be put back or silenced. Call it again later.
  * Every connection to io-usb in this process is dead after it: disconnect them before cp_iousb_start(). */
 int cp_iousb_stop(void);
 /* Starts io-usb, as it ran when cp_iousb_stop() or cp_iousb_restartable() last saw it, else as the CIC's starter

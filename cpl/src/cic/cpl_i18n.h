@@ -158,7 +158,7 @@ static const struct cpl_tr kCplTr[] = {
     {CPL_MSG_WL_HAS_ADDRESS, "CarPlay wird gesucht...|À la recherche de CarPlay...|Cerco CarPlay...|Localizando CarPlay...|Zoeken naar CarPlay...|À procura do CarPlay...|Szukam CarPlay...|Поиск CarPlay..."},
     {CPL_MSG_WL_NOT_STARTED, "CarPlay ist nicht gestartet|CarPlay ne s'est pas lancé|CarPlay non è partito|CarPlay no arrancó|CarPlay is niet gestart|O CarPlay não arrancou|CarPlay nie wystartował|Не удалось запустить CarPlay"},
     {CPL_MSG_WL_ASKING, "CarPlay auf dem iPhone wird gestartet...|Lancement de CarPlay sur l'iPhone...|Avvio CarPlay sull'iPhone...|Abriendo CarPlay en el iPhone...|CarPlay op de iPhone wordt gestart...|A abrir o CarPlay no iPhone...|Uruchamiam CarPlay na iPhonie...|Запуск CarPlay на iPhone..."},
-    /* why a session ended */
+    /* why a session ended (CPL_MSG_RESULT_USB_DOWN has no translations yet: no row, shown in English) */
     {CPL_MSG_RESULT_NO_DSP_ROUTE, "DSP-Route fehlt|Route DSP absente|Percorso DSP assente|Falta la ruta DSP|DSP-route ontbreekt|Falta a rota DSP|Nie ma trasy DSP|Отсутствует путь через DSP"},
     {CPL_MSG_RESULT_WL_DONGLE, "WLAN-Adapter ausgefallen|Adaptateur Wi-Fi en panne|Adattatore Wi-Fi guasto|Adaptador Wi-Fi averiado|Wifi-adapter werkt niet|Adaptador Wi-Fi avariado|Awaria adaptera Wi-Fi|Сбой Wi-Fi-адаптера"},
     {CPL_MSG_RESULT_WL_UNPLUGGED, "WLAN-Adapter abgezogen|Adaptateur Wi-Fi débranché|Adattatore Wi-Fi scollegato|Adaptador Wi-Fi desconectado|Wifi-adapter losgekoppeld|Adaptador Wi-Fi desligado|Odłączono adapter Wi-Fi|Адаптер Wi-Fi отключён"},
