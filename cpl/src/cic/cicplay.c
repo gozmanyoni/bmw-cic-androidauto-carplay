@@ -2017,7 +2017,8 @@ static void *worker(void *arg)
         {   /* before the phone is there: logged even if none comes */
             char text[32];
             FILE *f = fopen(CPL_CHARGE_TXT, "r");
-            int v = f ? cpl_charge_ma(text, (int)fread(text, 1, sizeof(text), f), CPL_CHARGE_MAX_MA) : -1;
+            int v = f ? cpl_charge_ma(text, (int)fread(text, 1, sizeof(text), f), (int)sizeof(text), CPL_CHARGE_MAX_MA)
+                      : -1;
             if (f)
                 fclose(f);
             if (v >= 0)

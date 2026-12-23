@@ -109,7 +109,7 @@ both can be installed side by side.
 | `name.txt` | car name shown on the iPhone (default `BMW`) |
 | `drive.txt` | `0` left-hand drive, `1` right-hand drive |
 | `maxfps.txt` | highest frame rate offered to the iPhone, 5..60 in steps of 5 (the stick ships 25; without the file: 10) |
-| `charge.txt` | charging current offered to a wired iPhone in mA, 0..500 (without the file, or with anything else in it: 500). `0` or `300` is worth trying if the USB link is unstable |
+| `charge.txt` | charging current offered to a wired iPhone in mA, 0..500 (without the file, or with anything else in it: 500). The value is only sent after the phone has been detected and CarPlay negotiation has started: `0` or `300` is worth trying if the link drops after connecting, but cannot help with a phone that never shows up |
 | `autostart.off` | present: Auto-open off |
 | `logs.on` | present: logging on |
 | `nosvs.on` | see [Troubleshooting](#troubleshooting) |
@@ -123,6 +123,10 @@ A setting removed from the stick is removed from the car at the next install (ex
 With logging on (the **Logging** button or `CPLSET/logs.on`), CarPlay writes to `/mnt/hbdebug/cpl/logs/`. The next
 time a CarPlay stick is installed, the logs (with `sloginfo` and any crash dumps) are moved to `CPLOGS/<n>/` on the
 stick. Attach them, with `CPLINSTALL.TXT`, to bug reports.
+
+If a wired iPhone does not show up, look at the `usb-recover` lines `EHCI wait:`, `EHCI timeout:` and `EHCI cancel:` in
+`cicplay.log`, and judge port 0: `OCA1` / `OVER-CURRENT` or `PP0` there means that the port tripped or lost power. Port 1
+normally reads `00000000`.
 
 ### Decoder stage times
 

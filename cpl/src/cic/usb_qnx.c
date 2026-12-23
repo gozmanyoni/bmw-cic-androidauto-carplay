@@ -1808,7 +1808,7 @@ struct cp_usb *cp_usb_qnx_open(int64_t deadline_ms, int (*cancelled)(void), stru
 {
     usbd_device_instance_t in, skip, scanned;
     int requested = 0, skipping = 0, announced = 0, told_no_ncm = 0, last_err = 0, have_scanned = 0;
-    int step = 0, listed;                /* step: recover_usb's */
+    int step = 0, listed, timed_out;     /* step: recover_usb's */
     int64_t skip_since = 0, scanned_at = 0, busy_since = 0;    /* busy_since: the first EBUSY of a run of them */
     if (ncm)
         *ncm = NULL;
@@ -1966,13 +1966,14 @@ struct cp_usb *cp_usb_qnx_open(int64_t deadline_ms, int (*cancelled)(void), stru
             }
         } else if (!announced++) {
             LOGI(TAG, "waiting for an iPhone on USB");
-            cp_ehci_log_ports("wait");
+            cp_ehci_log_ports("wait");       /* none listed, or a listed one that was scanned just before */
         }
-        if (now_ms() >= deadline_ms || (cancelled && cancelled())) {
+        timed_out = now_ms() >= deadline_ms;
+        if (timed_out || (cancelled && cancelled())) {
             LOGE(TAG, busy_since ? "another driver still holds the iPhone"
                       : requested ? "the iPhone did not come back with a CarPlay configuration"
                                   : "no iPhone on USB");
-            cp_ehci_log_ports("timeout");    /* over-current, or a port without power? */
+            cp_ehci_log_ports(timed_out ? "timeout" : "cancel");    /* over-current, or port 0 without power? */
             break;
         }
         sleep_ms(250);

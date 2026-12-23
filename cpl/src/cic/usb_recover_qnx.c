@@ -259,12 +259,13 @@ void cp_ehci_log_ports(const char *when)
     for (i = 0; i < ehci_ports(r); i++) {
         uint32_t v = r[op + PORTSC + i];
         /* Connected, connect change, enabled, over-current now, over-current change, power, an OHCI has the port, line
-         * status (0 SE0, 1 K, 2 J). io-usb clears change bits as it polls, so a past one may not show. With a phone:
-         * port 0 00001005, port 1 00000000 (cp_ehci_log's lines from a car). */
-        LOGI(TAG, "EHCI %s: port %u %08x CCS%u CSC%u PE%u OCA%u OCC%u PP%u PO%u LS%u%s%s", when, i, (unsigned)v,
+         * status (0 SE0, 1 K, 2 J). io-usb clears change bits as it polls, so a past one may not show. The phone is
+         * on port 0, the one to judge: 00001005 with a phone. Port 1 normally reads 00000000, so PP0 there is no fault
+         * (cp_ehci_log's lines from a car). */
+        LOGI(TAG, "EHCI %s: port %u %08x CCS%u CSC%u PE%u OCA%u OCC%u PP%u PO%u LS%u%s", when, i, (unsigned)v,
              (unsigned)(v & 1), (unsigned)(v >> 1 & 1), (unsigned)(v >> 2 & 1), (unsigned)(v >> 4 & 1),
              (unsigned)(v >> 5 & 1), (unsigned)(v >> 12 & 1), (unsigned)(v >> 13 & 1), (unsigned)(v >> 10 & 3),
-             v & PORT_OVER_CURRENT ? " OVER-CURRENT" : "", v & PORT_POWER ? "" : " NO POWER");
+             v & PORT_OVER_CURRENT ? " OVER-CURRENT" : "");
     }
     ehci_close(r, pci);
 }
