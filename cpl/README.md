@@ -264,7 +264,8 @@ effect, and does not stretch screen mirroring.
 | `0`, empty or anything else | off (the last two with a warning in `cicplay.log`) |
 
 **To test:** `2` in `CPLSET/l1scale.on`, `720x272` in `CPLSET/res.txt`, `logs.on`. Other sizes for `res.txt` once that
-works: `768x288`, then `896x336` (wider than 840, the capture unit's line buffer: may not work). Sizes above 1024 are not
+works: `768x288`, then `896x336`. Both may be cut at the right or fail: the capture unit's line length (`CHP`, logged at
+the start) is set to 720 pixels, and 840 is the most it can hold. CarPlay does not change it. Sizes above 1024 are not
 stretched.
 
 With `2`, CarPlay's layer is put in the mode for the camera's picture, with the camera capture itself off and its buffer
@@ -280,8 +281,10 @@ What to look at, and note with the time:
 `cicplay.log` has the answer in the `capmode: RESULT:` lines, and before them for each way the address written (`CBOA`),
 the one the chip shows (`CBDA0`) and what that is: the requested one, `FROZEN` at a surface of ours, `ZERO`, `L1DA's own
 value` (the register is not what the manual says), or `FOREIGN` (BMW's). A foreign address is never used. After that a
-line every 250 pictures gives the time from the write to the chip's change and the picture rate. While the reversing
-camera or a video is on the screen, up to 40 `BMW's camera / video` lines record BMW's own settings (read only).
+line every 250 pictures gives the time from the write to the chip's change and the picture rate; `works but one vsync
+late, frame rate halves` means what it says. `L1 was taken away` is BMW's layer manager switching the layer during a
+try: the same way is tried again, up to five times in a row. While the reversing camera or a video is on the screen, up
+to 40 `BMW's camera / video` lines record BMW's own settings (read only).
 
 With `l1scale.on` on the stick, the installer also copies the CIC's graphics driver once to `CPLOGS/devg-carmine.so`. It is
 BMW's file, for looking up how BMW starts the capture: keep it to yourself, never commit or publish it, and leave it out

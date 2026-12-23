@@ -25,6 +25,8 @@
  *  - VIE on while we hold L1, or a value of someone else's in the registers: L1 is handed back at once, and this mode is
  *    over until CarPlay is opened again. Looked at in each flip, each wait, and every 10 ms or so in between (l1_timer).
  *  - A thread that wants L1 (the camera's list) does not wait for the end of a wait of ours (g_l1_hurry).
+ *  - L1 switched off or set up otherwise by layermanager during a wait says nothing about the chip: not counted against
+ *    the step, tried again (CAP_TAKEN_MAX times in a row).
  *  - A fatal signal puts them back without the lock (cap_emergency); the thread that has it sees that after its own next
  *    write and takes that write back. */
 
@@ -38,6 +40,9 @@ static const char *const k_cms[] = {"-", "1 single buffer mode", "2 second L1CS 
 #define CAP_FLIP_MS 50               /* and at a flip */
 #define CAP_FLIP_FAILS 3             /* flips in a row not followed, once some were: the next step */
 #define CAP_PROVEN 3                 /* flips followed: said to work */
+#define CAP_TAKEN_MAX 5              /* waits in a row spoilt by layermanager; after that they count as failed */
+#define CAP_AGAIN_MS 40              /* the wait for the second write of L1DA (cap_exit_locked) */
+#define CAP_SLOW_MS 20.0             /* CBOA to CBDA0 on average: more than one vsync (16.7 ms) */
 #define CAP_LAG_MS 100               /* our own registers may read back as before for this long */
 #define CAP_LOG_FLIPS 8              /* each logged, then a summary every CAP_SUM_FLIPS */
 #define CAP_SUM_FLIPS 250
@@ -68,6 +73,9 @@ static struct {
     uint32_t da[L1_NSURF];           /* our surfaces when they were written */
     uint32_t mark;                   /* L1DA meanwhile: an address of ours that CBOA never gets */
     long long odd_ms;                /* the registers read back neither as now nor as before since then */
+    int gone;                        /* the last wait: L1 was off or not set up as ours */
+    int taken;                       /* such waits since a flip was followed */
+    int slow_told;
     int vie;                         /* a wait ended because VIE is on */
     long long vie_ms;                /* put back with VIE on at that time */
     int frozen;                      /* surface CBDA0 stayed at in single buffer mode, -1 none */
@@ -76,7 +84,7 @@ static struct {
     int fails, told;
     unsigned long flips, bad, bad_logged, early, drift;
     double lat_sum, lat_min, lat_max;
-    unsigned long lat_n;
+    unsigned long lat_n, sum_n;      /* since the last summary: flips timed, flips followed */
     long long sum_ms;
     volatile uint32_t *ctl, *com;    /* clock enables; VCCC's page */
     long long sample_ms;
@@ -84,8 +92,23 @@ static struct {
     uint32_t sample[12];
 } CM = {.frozen = -1, .want_single = -1, .single = -1, .single_next = -1};
 
-/* Set (without the lock) by a thread that wants to hand back: a wait of ours ends early. */
+/* How many threads want the lock to hand back: a wait of ours ends early. A count: the first of two that gets the lock
+ * must not cancel the other's wish. Its own lock, held for the addition only. */
 static volatile int g_l1_hurry;
+static pthread_mutex_t g_l1_hurry_m = PTHREAD_MUTEX_INITIALIZER;
+
+static void cap_hurry(int d)
+{
+    pthread_mutex_lock(&g_l1_hurry_m);
+    g_l1_hurry += d;
+    pthread_mutex_unlock(&g_l1_hurry_m);
+}
+static void l1_lock_hurry(void)
+{
+    cap_hurry(1);
+    pthread_mutex_lock(&g_l1m);
+    cap_hurry(-1);
+}
 
 static void scale_put_locked(void);
 static void scale_restore_locked(const char *why, int quiet);
@@ -473,22 +496,29 @@ static void cap_point_locked(uint32_t da)
 }
 
 /* After DCM2 = 3: until CBDA0 is want and a vsync has applied L1's registers. 1 so; 0 not within limit_ms, or VIE came on
- * (CM.vie), or another thread wants L1. *v: CBDA0 last read, *ms: when it first was want. */
+ * (CM.vie), or another thread wants L1, or L1 is off or not set up as ours (CM.gone: at once if applied). *v: CBDA0 last
+ * read, *ms: when it first was want. */
 static int cap_wait_locked(uint32_t want, unsigned limit_ms, uint32_t *v, double *ms)
 {
     volatile uint32_t *r = L1S.regs;
     double t0 = l1_now_msf(), t = 0;
-    int seen = 0, ruf;
+    int seen = 0, ruf, gone, ngone = 0;
+    uint32_t m;
     *ms = -1;
+    CM.gone = 0;
     for (;;) {
         ruf = (r[L1R_DCM2] & 2u) != 0;   /* before CBDA0: what is read after a clear RUF is the new frame's */
         *v = r[L1R_L1DA] & CAP_ADDR_MASK;
+        m = r[L1R_L1M];
+        /* (L1CS alone missing is the chip's answer, not another writer) */
+        gone = !(r[L1R_DCM1] & L1_DCM1_L1E) || ((m ^ L1M_OURS) & ~L1M_CS);
         t = l1_now_msf() - t0;
         if (cap_vie()) {
             CM.vie = 1;
             return 0;
         }
-        if (*v == want && (r[L1R_L1M] & L1M_CS)) {
+        ngone = gone && !ruf ? ngone + 1 : 0;
+        if (*v == want && (m & L1M_CS) && !gone) {
             if (!seen) {
                 seen = 1;
                 *ms = t;
@@ -499,8 +529,10 @@ static int cap_wait_locked(uint32_t want, unsigned limit_ms, uint32_t *v, double
         } else {
             seen = 0;
         }
-        if (t >= limit_ms || g_l1_hurry || CM.dead)
+        if (ngone >= 2 || t >= limit_ms || g_l1_hurry || CM.dead) {
+            CM.gone = gone;
             return 0;
+        }
 #ifdef __QNXNTO__
         {
             struct timespec ts = {0, 1000000L};
@@ -529,14 +561,53 @@ static void cap_l1_write_locked(void)
     r[L1R_DCM2] = 3u;
 }
 
-/* Out of capture mode, L1 kept: the small picture, then (applied) the capture's registers back. */
+/* Out of capture mode, L1 kept: the small picture, then (applied) the capture's registers back. While the applied L1CS
+ * is 1, L1DA is the read-only CBDA0 and the first write of it probably lost: written again after that. L1S.ruf_late:
+ * that is not applied yet (no vsync, or cut short for a thread that hands L1 back). */
 static void cap_exit_locked(const char *why)
 {
+    volatile uint32_t *r = L1S.regs;
+    double t0;
     CM.live = 0;
     L1S.sc.want = 0;
     cap_l1_write_locked();
     ruf_wait_locked();
     cap_all_restore_locked(why, 0);
+    if (L1S.ruf_late)
+        return;                          /* the next flip or timer tick writes it */
+    L1S.ruf_late = 1;
+    if (g_l1_hurry || CM.dead)
+        return;
+    r[L1R_L1DA] = r[L1R_L1DA2] = cap_da();
+    r[L1R_DCM2] = 3u;
+    t0 = l1_now_msf();
+    while ((r[L1R_DCM2] & 2u) && !g_l1_hurry && l1_now_msf() - t0 < CAP_AGAIN_MS) {
+#ifdef __QNXNTO__
+        struct timespec ts = {0, 1000000L};
+        nanosleep(&ts, NULL);
+#else
+        if (l1_test_ruf_hook)
+            l1_test_ruf_hook();
+        else
+            usleep(200);
+#endif
+    }
+    L1S.ruf_late = (r[L1R_DCM2] & 2u) != 0;
+}
+
+/* After a wait that failed: 1 if that is because L1 was taken away, so the step is not to blame. */
+static int cap_taken_locked(const char *when)
+{
+    volatile uint32_t *r = L1S.regs;
+    if (!CM.gone)
+        return 0;
+    CM.taken++;
+    if (CM.taken <= CAP_TAKEN_MAX + 1)
+        LOGW(TAG, "capmode: step %s: L1 was taken away during the %s (DCM1 0x%08x L1M 0x%08x, ours 0x%08x), %d in a "
+                  "row: %s", k_cms[CM.step], when, (unsigned)r[L1R_DCM1], (unsigned)r[L1R_L1M], (unsigned)L1M_OURS,
+             CM.taken,
+             CM.taken <= CAP_TAKEN_MAX ? "not counted, tried again" : "counted as failed from here on");
+    return CM.taken <= CAP_TAKEN_MAX;
 }
 
 /* The next step after a failed one. why has CBDA0's reading. */
@@ -544,8 +615,10 @@ static void cap_next_locked(const char *why)
 {
     int was = CM.step;
     CM.step++;
-    CM.fails = 0;
+    CM.fails = CM.taken = CM.slow_told = 0;
     CM.flips = 0;
+    CM.lat_sum = CM.lat_min = CM.lat_max = 0;
+    CM.lat_n = CM.sum_n = 0;
     if (CM.step == CMS_SINGLE) {
         if (CM.frozen >= 0)
             CM.want_single = CM.frozen;
@@ -627,7 +700,7 @@ static int cap_enter_locked(void)
     uint32_t stride = cap_stride(), len = L1S.s[0].info.stride * (uint32_t)L1_H, cie, rows, v = 0, vcm, da;
     const char *no = NULL;
     char why[160];
-    int i, ok;
+    int i, ok, same;
     double ms;
     CM.lost = CM.vie = 0;
     CM.odd_ms = 0;
@@ -706,13 +779,13 @@ static int cap_enter_locked(void)
         cap_bmw_locked("the capture was switched on (VIE 1)");
         return 0;
     }
-    i = cap_reads_ours();
+    same = cap_reads_ours();
     if (CM.told++ < 6)
         cap_state_log(ok ? "started" : "tried");
     LOGI(TAG, "capmode: step %s, picture %ux%u, stride %u: CBOA 0x%08x written, CBDA0 0x%08x (%s) %.1f ms after; L1DA was "
               "set to 0x%08x", k_cms[CM.step], CM.w, CM.h, (unsigned)stride, (unsigned)da, (unsigned)v, cap_what(v, da),
          ms, (unsigned)CM.mark);
-    if (ok && i) {
+    if (ok && same) {
         CM.fails = 0;
         CM.sum_ms = l1_now_ms();
         if (CM.step == CMS_SINGLE)
@@ -721,16 +794,21 @@ static int cap_enter_locked(void)
                  CM.want_single);
         return 1;
     }
+    i = g_l1_hurry && !CM.dead;
+    if (!ok && !i && !CM.dead && cap_taken_locked("start")) {
+        cap_exit_locked("L1 was taken away");
+        L1S.ruf_late = 1;                /* flipped again, which takes L1 back first; then this step again */
+        return 0;
+    }
     if (!(r[L1R_L1M] & L1M_CS))
         snprintf(why, sizeof why, "L1CS did not stick (L1M 0x%08x)", (unsigned)r[L1R_L1M]);
-    else if (!i)
+    else if (!same)
         snprintf(why, sizeof why, "the capture registers do not read back as written (CBM 0x%08x, wrote 0x%08x)",
                  (unsigned)c[CAPR_CBM], (unsigned)CM.cbm);
     else
         snprintf(why, sizeof why, "CBDA0 0x%08x, wanted 0x%08x: %s", (unsigned)v, (unsigned)da, cap_what(v, da));
     if (CM.cbm & CBM_SBUF)
         CM.frozen = (r[L1R_L1M] & L1M_CS) ? cap_ours_addr(v) : -1;
-    i = g_l1_hurry && !CM.dead;
     cap_exit_locked("step failed");
     if (!i)
         cap_next_locked(why);            /* (cut short for another thread: the same step again later) */
@@ -749,6 +827,20 @@ static void cap_step_locked(void)
     cap_enter_locked();
 }
 
+/* The display takes each new address one vsync late: said once per step, and in each summary. */
+static int cap_slow_locked(void)
+{
+    double avg = CM.lat_n >= CAP_LOG_FLIPS ? CM.lat_sum / (double)CM.lat_n : 0.0;
+    if (avg <= CAP_SLOW_MS)
+        return 0;
+    if (!CM.slow_told) {
+        CM.slow_told = 1;
+        LOGW(TAG, "capmode: RESULT: works but one vsync late, frame rate halves (step %s, CBOA to CBDA0 %.1f ms on "
+                  "average over %lu flips)", k_cms[CM.step], avg, CM.lat_n);
+    }
+    return 1;
+}
+
 static void cap_sum_log(const char *when)
 {
     long long now = l1_now_ms();
@@ -758,13 +850,14 @@ static void cap_sum_log(const char *when)
         return;
     cap_vccc(&vccc);
     LOGI(TAG, "capmode: %s: step %s, %lu flips followed, %lu not, %.1f per s; CBOA to CBDA0 min %.1f avg %.1f max %.1f ms, "
-              "%lu before the vsync; CBOA %08x CBDA0 %08x%s, CBM %08x VCM %08x VCCC %08x, drift %lu",
-         when, k_cms[CM.step], CM.flips, CM.bad, s > 0 ? (double)CM.lat_n / s : 0.0, CM.lat_min,
+              "%lu before the vsync; CBOA %08x CBDA0 %08x%s, CBM %08x VCM %08x VCCC %08x, drift %lu%s",
+         when, k_cms[CM.step], CM.flips, CM.bad, s > 0 ? (double)CM.sum_n / s : 0.0, CM.lat_min,
          CM.lat_n ? CM.lat_sum / (double)CM.lat_n : 0.0, CM.lat_max, CM.early, (unsigned)L1S.sc.cap[CAPR_CBOA],
          (unsigned)L1S.regs[L1R_L1DA], (L1S.regs[L1R_L1DA] & CAP_ADDR_MASK) == CM.cur ? "" : " NOT THE SAME",
-         (unsigned)L1S.sc.cap[CAPR_CBM], (unsigned)L1S.sc.cap[CAPR_VCM], (unsigned)vccc, CM.drift);
+         (unsigned)L1S.sc.cap[CAPR_CBM], (unsigned)L1S.sc.cap[CAPR_VCM], (unsigned)vccc, CM.drift,
+         cap_slow_locked() ? "; works but one vsync late, frame rate halves" : "");
     CM.lat_sum = CM.lat_min = CM.lat_max = 0;
-    CM.lat_n = 0;
+    CM.lat_n = CM.sum_n = 0;
     CM.sum_ms = now;
 }
 
@@ -773,9 +866,9 @@ static int cap_keep_locked(int why)
 {
     volatile uint32_t *r = L1S.regs;
     uint32_t da, before, v = 0;
-    double ms;
+    double ms = 0;
     char text[160];
-    int rc, ok;
+    int rc, ok = 0, still = 0;           /* still: one surface for all pictures, and the display reads it */
     if ((rc = cap_watch_locked()) != 0)
         return rc == 1 ? 0 : keep_locked(why);
     da = CM.step == CMS_SINGLE ? CM.da[CM.want_single] : CM.da[L1S.front];
@@ -789,11 +882,12 @@ static int cap_keep_locked(int why)
             return 0;
         }
         L1S.rflips++;
-        if (CM.step == CMS_SINGLE)
-            return 0;                    /* the picture is where the display reads already */
-        if (da != CM.cur)
-            cap_point_locked(da);
-        r[L1R_DCM2] = 3u;
+        still = CM.step == CMS_SINGLE && before == da;
+        if (!still) {
+            if (da != CM.cur)
+                cap_point_locked(da);
+            r[L1R_DCM2] = 3u;
+        }
     } else {
         L1S.rflip_gf++;                  /* a list or a root change took L1: through the driver, then ours again */
         if (da != CM.cur)
@@ -802,34 +896,44 @@ static int cap_keep_locked(int why)
         if (rc != 0 || why != A_FLIP)
             return rc;
     }
-    ok = cap_wait_locked(da, CAP_FLIP_MS, &v, &ms);
+    if (still) {
+        ok = 1;
+        v = before;
+    } else {
+        ok = cap_wait_locked(da, CAP_FLIP_MS, &v, &ms);
+    }
     L1S.last_assert_ms = l1_now_ms();
     if (CM.vie) {
         cap_bmw_locked("the capture was switched on (VIE 1)");
         return 0;
     }
     if (ok) {
-        CM.fails = 0;
+        CM.fails = CM.taken = 0;
         CM.flips++;
-        CM.lat_sum += ms;
-        if (!CM.lat_n || ms < CM.lat_min)
-            CM.lat_min = ms;
-        if (ms > CM.lat_max)
-            CM.lat_max = ms;
-        CM.lat_n++;
+        CM.sum_n++;
+        if (!still) {
+            CM.lat_sum += ms;
+            if (!CM.lat_n || ms < CM.lat_min)
+                CM.lat_min = ms;
+            if (ms > CM.lat_max)
+                CM.lat_max = ms;
+            CM.lat_n++;
+        }
         if (CM.flips <= CAP_LOG_FLIPS)
             LOGI(TAG, "capmode: flip %lu: CBOA 0x%08x, CBDA0 0x%08x -> 0x%08x after %.1f ms", CM.flips, (unsigned)da,
                  (unsigned)before, (unsigned)v, ms);
-        if (CM.flips == CAP_PROVEN)
+        if (CM.flips == CAP_PROVEN && CM.step != CMS_SINGLE)
             LOGI(TAG, "capmode: RESULT: CBDA0 follows CBOA with the capture off (step %s). Full screen: it works. Small or "
                       "cropped: L1CS and VMAG are not enough, the scaler probably needs VIE 1", k_cms[CM.step]);
+        if (CM.flips == CAP_LOG_FLIPS)
+            cap_slow_locked();
         if (CM.flips % CAP_SUM_FLIPS == 0)
             cap_sum_log("running");
         L1S.ruf_late = 0;
         return 0;
     }
     L1S.ruf_late = 1;                    /* not acked: the DSP keeps off the surface that may still be shown */
-    if (g_l1_hurry || CM.dead)
+    if (g_l1_hurry || CM.dead || cap_taken_locked("flip"))
         return 0;
     CM.bad++;
     CM.fails++;
@@ -912,10 +1016,10 @@ static void cap_setup_locked(int sel)
 {
     CM.sel = 0;
     CM.step = CMS_SBUF;
-    CM.elig = CM.lost = CM.fails = CM.told = 0;
+    CM.elig = CM.lost = CM.fails = CM.told = CM.gone = CM.taken = CM.slow_told = 0;
     CM.frozen = CM.want_single = CM.single = CM.single_next = -1;
     CM.stride = CM.stride_next = 0;
-    CM.flips = CM.bad = CM.bad_logged = CM.early = CM.drift = CM.lat_n = 0;
+    CM.flips = CM.bad = CM.bad_logged = CM.early = CM.drift = CM.lat_n = CM.sum_n = 0;
     CM.lat_sum = CM.lat_min = CM.lat_max = 0;
     CM.samples = CM.sampled = 0;
     if (!sel)
@@ -929,4 +1033,7 @@ static void cap_setup_locked(int sel)
     LOGI(TAG, "capmode: EXPERIMENT (" CPL_L1SCALE_ON ": 2): a CarPlay picture smaller than %dx%d is shown through L1's "
               "capture mode, enlarged by Carmine's scaler, the capture itself off", L1_W, L1_H);
     cap_state_log("at the set-up");
+    LOGI(TAG, "capmode: CHP 0x%x: the capture unit is set to %u px a line (at most 840; not changed by CarPlay): a "
+              "wider picture may be cut or fail", (unsigned)(L1S.sc.cap[CAPR_CHP] & 0x1ffu),
+         (unsigned)(L1S.sc.cap[CAPR_CHP] & 0x1ffu) * 2u);
 }

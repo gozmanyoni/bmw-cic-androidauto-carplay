@@ -1228,9 +1228,7 @@ static int l1_show_hook(int *cids, int n, int display)
             has_menu = 1;
     }
     if (has28) {
-        g_l1_hurry = 1;
-        pthread_mutex_lock(&g_l1m);
-        g_l1_hurry = 0;
+        l1_lock_hurry();
         L1S.last28_ms = l1_now_ms();
         if (display == 0)
             L1S.last_list_28 = 1;
@@ -1637,9 +1635,7 @@ int l1_take(void)
 
 void l1_handback(const char *why)
 {
-    g_l1_hurry = 1;
-    pthread_mutex_lock(&g_l1m);
-    g_l1_hurry = 0;
+    l1_lock_hurry();
     L1S.want = 0;
     L1S.paused = 0;
     L1S.menu_off = 0;                    /* the plugin puts HmiMain's alpha back next */
@@ -2018,8 +2014,14 @@ int l1_flip(int idx, uint32_t ycc)
     }
     if (rc == 0 && L1S.autost == AUTO_ARMED)
         rc = auto_show_locked();
-    if (rc == 0 && CM.sel)
+    if (rc == 0 && CM.sel) {
+        int late = L1S.ruf_late;
         cap_step_locked();
+        if (!late && L1S.ruf_late) {     /* the try left L1 without this picture applied: as above */
+            L1S.late_flips++;
+            rc = L1_FLIP_LATE;
+        }
+    }
     pthread_mutex_unlock(&g_l1m);
     return rc;
 }

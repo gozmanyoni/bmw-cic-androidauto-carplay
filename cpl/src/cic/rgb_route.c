@@ -852,6 +852,8 @@ static void configure(void)
     c.width = RGB_W;
     c.height = RGB_H;
     c.stride = R.stride;
+    if (R.front >= 0 && R.layout.single >= 0)
+        R.front = R.layout.single;       /* until now all pictures went there: what L1 shows, whatever slot was last */
     slots_for(R.front, slot);
     for (i = 0; i < RGB_NBUF; i++)
         c.buf_bus[i] = R.buf[slot[i]].bus;
