@@ -25,7 +25,9 @@ CPL_SET_ONLY="logs.on name.txt drive.txt buttons.txt offdelay.txt"
 # field50.on: the measurement mode (cpl_paths.h CPL_FIELD50_ON), in the list so that a stick without it takes it off.
 # tvofree.on: an experiment with the measuring DSP blob (cpl_paths.h CPL_TVOFREE_ON), likewise.
 # charge.txt: the current offered to a wired iPhone (cpl_paths.h CPL_CHARGE_TXT), likewise: without it the default.
-CPL_SWITCHES="nosvs.on popups.on field50.on tvofree.on charge.txt"
+# l1scale.on, res.txt: experiments, the stretch and the size offered to the phone (cpl_paths.h CPL_L1SCALE_ON,
+# CPL_RES_TXT), likewise: without them the full-size picture as ever.
+CPL_SWITCHES="nosvs.on popups.on field50.on tvofree.on charge.txt l1scale.on res.txt"
 [ -f "$USB/CPLSET/switches.list" ] && CPL_SWITCHES="$CPL_SWITCHES $(cat "$USB/CPLSET/switches.list")"
 
 cpl_switches() {

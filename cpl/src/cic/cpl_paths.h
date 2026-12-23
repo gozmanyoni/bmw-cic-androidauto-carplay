@@ -304,6 +304,10 @@
  * full 1280x480 by Carmine's up-scaler (l1_scale.h, l1_layer.c). Read when L1
  * is set up. Without it nothing changes. */
 #define CPL_L1SCALE_ON CPL_DIR "/l1scale.on"
+/* The display size offered to the phone, "WxH" or "WxH@FPS" (cpl_res.h),
+ * instead of 1280x480 (and of field50.on's). A size below 1280x480 without a
+ * rate gets CPL_F50_FPS; a rate replaces maxfps.txt. */
+#define CPL_RES_TXT CPL_DIR "/res.txt"
 /* outputLatencyMicros declared in /info for the media streams (100 "media",
  * 102). 0 as DiPlay and Apple's receiver SDK stub declare, although the DRA300
  * path adds its 200 ms FIFO, up to 147 ms with the DSP (pull) and the DSP's own
