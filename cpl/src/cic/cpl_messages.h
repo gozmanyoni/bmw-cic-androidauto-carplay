@@ -197,7 +197,8 @@
 #define CPL_MSG_RESULT_WL_BT "Bluetooth USB failed"
 #define CPL_MSG_RESULT_WL_FAILED "Wireless failed: %s" /* the step */
 #define CPL_MSG_RESULT_NO_IPHONE "No iPhone in CarPlay mode"
-#define CPL_MSG_RESULT_USB_DOWN "USB is down, restart the CIC"
+#define CPL_MSG_RESULT_USB_DOWN "USB is down, restart the CIC" /* the CIC's USB driver is gone */
+#define CPL_MSG_RESULT_USB_REPLUG "Replug the iPhone, or restart the CIC" /* it runs, but the iPhone did not come back */
 #define CPL_MSG_RESULT_PAIRING_DENIED "User denied pairing"
 #define CPL_MSG_RESULT_IAP2 "CarPlay failed to start"
 #define CPL_MSG_RESULT_LEFT_AIRPLAY "iPhone disconnected"

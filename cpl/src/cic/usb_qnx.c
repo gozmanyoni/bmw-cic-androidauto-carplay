@@ -132,7 +132,7 @@ static volatile int g_dead;
 static usbd_device_instance_t g_dead_inst;  /* under g_mx: the phone it happened with */
 static int g_down;                          /* io-usb was ended and not started again (the opening thread's own) */
 static int g_open_hung;                     /* finish_open failed on it (the opening thread's own) */
-static volatile int g_lost;                 /* the last open could not get USB going again */
+static volatile int g_lost;                 /* the last open could not get USB going again: cp_usb_qnx_lost()'s value */
 /* recover_usb() switched the port and the phone was not reported back since: the next open tries again, also when
  * io-usb has reported the removal (g_dead is 0 then). Cleared by a phone's insertion and by an open that works. */
 static volatile int g_unrecovered;
@@ -592,7 +592,7 @@ static int recover_usb(int *step, int (*cancelled)(void))
         LOGW(TAG, "io-usb has let go of the iPhone: waiting for it to come back");
         return 0;
     }
-    g_lost = 1;
+    g_lost = 2;
     LOGE(TAG, "USB still hangs and io-usb was not restarted: replug the iPhone, or restart the CIC");
     return -1;
 }
@@ -2160,7 +2160,7 @@ struct cp_usb *cp_usb_qnx_open(int64_t deadline_ms, int (*cancelled)(void), stru
                                   : "no iPhone on USB");
             cp_ehci_log_ports(timed_out ? "timeout" : "cancel");    /* over-current, or port 0 without power? */
             if (timed_out && g_unrecovered && !nothing_plugged_in()) {
-                g_lost = 1;
+                g_lost = 2;
                 LOGE(TAG, "the iPhone did not come back after the USB hang: replug it, or restart the CIC");
             }
             break;

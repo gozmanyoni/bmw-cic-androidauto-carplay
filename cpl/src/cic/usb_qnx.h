@@ -28,8 +28,8 @@ int cp_usb_qnx_apple_present(void);
  * for longer, then a restart of io-usb if that is sure to work, each once per open; it does so too when it finds the
  * link dead itself (see usb_recover_qnx.h). */
 int cp_usb_qnx_dead(void);
-/* 1 if that did not help in the last cp_usb_qnx_open(): USB stays hung, or io-usb down, probably until the CIC
- * restarts. */
+/* Not 0 if that did not help in the last cp_usb_qnx_open(). 1: io-usb is down, or cannot be reached, probably until the
+ * CIC restarts. 2: io-usb still runs, but the iPhone hangs or did not come back: replugging it may help. */
 int cp_usb_qnx_lost(void);
 /* Called around such a restart, on the opening thread: 0 = io-usb is gone (close other connections to it now),
  * 1 = the new one is up. */

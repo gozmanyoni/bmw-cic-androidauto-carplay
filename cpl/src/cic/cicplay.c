@@ -2058,10 +2058,11 @@ static void *worker(void *arg)
         cp_usb_qnx_on_restart(on_usb_restart);
         int urc = usb_iphone_open(NULL, CPL_STATE_DIR, 30000, &usb);
         if (urc < 0) {
-            int denied = urc == USB_IPHONE_ERR_DENIED, lost = !denied && cp_usb_qnx_lost();
+            int denied = urc == USB_IPHONE_ERR_DENIED, lost = denied ? 0 : cp_usb_qnx_lost();
+            const char *down = lost == 2 ? CPL_MSG_RESULT_USB_REPLUG : CPL_MSG_RESULT_USB_DOWN;
             snprintf(g_result, sizeof(g_result), "%s",
-                     denied ? CPL_MSG_RESULT_PAIRING_DENIED : lost ? CPL_MSG_RESULT_USB_DOWN : CPL_MSG_RESULT_NO_IPHONE);
-            status(denied ? CPL_MSG_PAIRING_DENIED : lost ? CPL_MSG_RESULT_USB_DOWN : CPL_MSG_NO_IPHONE);
+                     denied ? CPL_MSG_RESULT_PAIRING_DENIED : lost ? down : CPL_MSG_RESULT_NO_IPHONE);
+            status(denied ? CPL_MSG_PAIRING_DENIED : lost ? down : CPL_MSG_NO_IPHONE);
             goto stop;
         }
         usb_open = 1;

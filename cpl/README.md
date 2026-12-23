@@ -136,9 +136,10 @@ or not, shows "Restarting USB..." while it switches the phone's port off and on,
 (up to about half a minute). Only then does it restart the CIC's USB driver `io-usb`, and only if the driver's program can
 be opened: on some CICs `/sbin/io-usb` cannot be opened once the CIC runs, and ending it left USB dead, the CIC's own
 iPod function included. Whether it could be restarted is logged at each wired session's start (`could be started again` /
-`could not be started again`). "USB is down, restart the CIC" means that none of this helped: replug the iPhone, and if
-that does not help either, restart the CIC. The next Connect tries it all again as long as the iPhone is plugged in and
-not reported back. Whether the longer waits help is not proven: in the one log of a late removal, `io-usb` reported the
+`could not be started again`). If none of this helped, the status says one of two things. "Replug the iPhone, or
+restart the CIC": the USB driver still runs, but the iPhone did not come back; replug it first. "USB is down, restart the
+CIC": the USB driver is gone or does not answer, so only a restart of the CIC is likely to help. The next Connect tries
+it all again as long as the iPhone is plugged in and not reported back. Whether the longer waits help is not proven: in the one log of a late removal, `io-usb` reported the
 iPhone gone about 6 s after the port was switched, and had not reported it back when the wait of that version ended 1.2 s
 later.
 
