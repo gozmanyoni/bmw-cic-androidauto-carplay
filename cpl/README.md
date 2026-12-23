@@ -187,14 +187,16 @@ frame size: `Y` / 720 = 576 rows is PAL, 480 NTSC.
 A measuring blob also logs, every 5 s of decoding, what handing the pictures to vdd (BMW's decoder task) and tvo costs:
 
 ```
-avc: vw n125 avg29000 max42000 rdy6/7 held0 given125 q125/29000 e3
+avc: vw n125 avg29000 max42000 rdy6/7 held0 given125 q125/29000 e3 f0
 ```
 
 `n` gaps from the end of a get-picture call with a picture to the next decode call, their average and maximum in µs;
 `rdy` the lowest and highest number of pictures ready in tvo at both ends of the gaps; `held` pictures not reported to
 vdd (only with `tvofree.on`, below), `given` pictures reported; `q` how many of the gaps began with the next picture
-already sent, and the average of those; `e` get-picture calls that had no picture. A gap also contains the wait for the
-phone's next picture, so judge the wait for a free tvo frame by `q`, not by `avg`. (The numbers are only an example.)
+already sent, and the average of those; `e` get-picture calls that had no picture; `f` pictures reported by the 25-hold
+valve (below; also in `given`). A gap also contains the wait for the phone's next picture, so `q` is closer to the wait
+for a free tvo frame than `avg`, but it is only an upper bound: a picture counts as sent when the SH4 puts it in the host
+ring, so `q` includes the rest of its way to the DSP. (The numbers are only an example.)
 
 ### Decoding without tvo's pace (`CPLSET/tvofree.on`)
 
@@ -202,14 +204,26 @@ An experiment, not for driving, and not yet tried in a car. CarPlay's picture go
 decoder still reports every picture to vdd, which queues an unused frame to tvo. tvo takes 25 a second; once its queue
 is full, the decoder waits for it, so the screen gets no more than 25 pictures/s. With an empty file `tvofree.on` in
 the stick's `CPLSET/` (a later stick without it takes it off again) **and** a measuring DSP blob (`STAGET=1`), a picture
-that went out over PCI is reported only while tvo has fewer than 3 ready. Any other blob ignores the file. It is read at
-the start of each stream; `cicplay.log` then has a `tvofree: EXPERIMENT` line. Use it with `field50.on` and a moving
-picture, and compare with a run without it:
+that went out over PCI is reported only while tvo has fewer than 3 ready. As a safety valve, after 25 withheld pictures
+in a row one is reported all the same (should tvo have stopped for good, these fill its queue in the end). Any other
+blob ignores the file. It is read at the start of each stream; `cicplay.log` then has a `tvofree: EXPERIMENT` line. Use
+it with `field50.on` and a moving picture, and compare with a run without it. The `avc: vw` line needs decoding to go
+on, so the withheld pictures are also logged at once, when their total in the stream reaches 1, 2, 4, 8, 16, 32, 64 and
+then every 256:
 
-- Works: `held` is above 0, `q`'s average is near 0 or `q` counts next to no gaps, `rdy` stays at 3 or below after
-  the first line, the flips go above 40/s at 720x272, and the backlog (`sent` - `decoded`) stays low.
-- Does not work: decoding stops or vdd logs errors after a certain number of held pictures (vdd may keep something for
-  every picture it is not told about), or `vonly.warn.stalled` in `cicaalive.log`. Take the file off again.
+```
+avc: vh 32 rdy3 id819134e8
+```
+
+the total, the pictures ready in tvo, and the ID (hex) of the picture that vdd is not told about.
+
+- Works: `held` is above 0, the flips go above 40/s at 720x272, `rdy` stays at 3 or below after the first line, and the
+  backlog (`sent` - `decoded`) stays low. Do not judge by `q` alone.
+- Does not work: the picture freezes within seconds of motion, the `avc: vh` lines stop at a fixed total (vdd may keep
+  something for every picture it is not told about), `vonly.warn.stalled` in `cicaalive.log`, or `rgb.dsp.stalled` in
+  `cicplay.log`. vdd's own error messages mostly do not show at the normal DSP debug level, so their absence says nothing.
+- To recover, remove `tvofree.on` from the stick, plug it in, and reboot the unit. Removing the file alone takes effect
+  only at the next stream session.
 
 ## Uninstalling
 

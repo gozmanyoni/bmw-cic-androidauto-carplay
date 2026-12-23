@@ -5,8 +5,9 @@
  *
  * A "gap" runs from the end of a get-picture call that had a picture to the start of the next decode call: vdd's own
  * work, the wait for a free tvo pool frame, and the wait for the next NAL when none has come yet. The shim cannot
- * tell the last two apart, so the gaps that began with the host's `sent` ahead of `decoded` (the next picture was on
- * its way already) are also summed on their own: those are the pool wait.
+ * tell the last two apart, so the gaps that began with the host's `sent` ahead of `decoded` are also summed on their
+ * own. Those are an upper bound of the pool wait, not the pool wait: `sent` counts when the SH4 puts the frame in the
+ * host ring, so they still contain the rest of its way to the DSP.
  */
 #ifndef VWAIT_H
 #define VWAIT_H
@@ -19,6 +20,7 @@
 #define VW_MAX_MS     100000u       /* ... and counts as this at most, so the sums cannot overflow */
 #define VW_READY_HOLD 3u            /* tvofree: a picture is handed over only while tvo's ready count is below this */
 #define VW_POOL       10u           /* tvo's pool frames: a higher "ready count" is none, nothing is withheld on it */
+#define VW_HOLD_RUN   25u           /* safety valve: after this many withheld in a row, one is handed over anyway */
 
 typedef struct vwait {
     uint32_t n, sum, max;           /* this window: gaps, us */
@@ -27,6 +29,8 @@ typedef struct vwait {
     uint32_t rmin, rmax;            /* tvo's ready count, sampled at both ends of the gaps */
     uint32_t win_ms;                /* ms tick at the window's start */
     int open, open_q, have_win;
+    uint32_t forced;                /* this window: hand-overs by the safety valve (also in given) */
+    uint32_t total, run;            /* since vw_reset, vw_next keeps them: pictures withheld; of them in a row now */
 } vwait_t;
 
 static void vw_ready(vwait_t *v, uint32_t ready)
@@ -47,6 +51,31 @@ static void vw_reset(vwait_t *v)
 static int vw_hold(int on, uint32_t ready)
 {
     return on && ready >= VW_READY_HOLD && ready <= VW_POOL;
+}
+
+/* vw_hold with the safety valve, once per picture: vdd sees at least one in VW_HOLD_RUN + 1 even if the ready count is
+ * a constant (wrong address); a tvo that stands still gets its pool filled. Any hand-over starts the run again. */
+static int vw_withhold(vwait_t *v, int on, uint32_t ready)
+{
+    if (!vw_hold(on, ready)) {
+        v->run = 0;
+        return 0;
+    }
+    if (v->run >= VW_HOLD_RUN) {
+        v->run = 0;
+        v->forced++;
+        return 0;
+    }
+    v->run++;
+    v->total++;
+    return 1;
+}
+
+/* 1: log this total of withheld pictures at once (1, 2, 4 .. 64, then every 256): the window's line comes from a
+ * decode call, so it never comes when vdd stops calling. */
+static int vw_milestone(uint32_t total)
+{
+    return total && (total <= 64u ? !(total & (total - 1u)) : !(total & 255u));
 }
 
 /* A get-picture call that had a picture ends: a gap begins. behind: the host has sent more than was decoded. */
@@ -87,7 +116,11 @@ static int vw_end(vwait_t *v, uint32_t us, uint32_t ms, uint32_t ready, uint32_t
 
 static void vw_next(vwait_t *v, uint32_t now_ms)
 {
+    uint32_t total = v->total, run = v->run;
+
     vw_reset(v);
+    v->total = total;
+    v->run = run;
     v->have_win = 1;
     v->win_ms = now_ms;
 }

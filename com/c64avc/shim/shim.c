@@ -809,14 +809,15 @@ static void tm_log(void)
 #define DSP_MS()    (*(volatile uint32_t *)IMG_DSP_MS_TICK)
 static vwait_t VW;
 static uint32_t vw_t0, vw_ms0;
-/* a decode call starts (before anything of ours): the gap ends. Under 75 characters. */
+/* a decode call starts (before anything of ours): the gap ends. The line has up to 79 characters. */
 static void vw_decode(void)
 {
     uint32_t us = ht_us(ht_since(vw_t0)), now = DSP_MS();
     if (!vw_end(&VW, us, now - vw_ms0, TVO_READY(), now))
         return;
-    LOG((L, "avc: vw n%d avg%d max%d rdy%d/%d held%d given%d q%d/%d e%d", VW.n, VW.sum / VW.n, VW.max, VW.rmin,
-         VW.rmax, VW.held, VW.given, VW.qn, VW.qn ? VW.qsum / VW.qn : 0u, VW.empty));
+    LOG((L, "avc: vw n%d avg%d max%d rdy%d/%d held%d given%d q%d/%d e%d f%d", VW.n, VW.sum / VW.n, VW.max, VW.rmin,
+         VW.rmax, VW.held, VW.given, VW.qn, VW.qn ? VW.qsum / VW.qn : 0u, VW.empty,
+         VW.forced));
     vw_next(&VW, now);
 }
 /* a get-picture call ends (after everything of ours) */
@@ -1350,7 +1351,7 @@ static int32_t h264_get_picture(shim_inst_t *s, XDM_BufDesc *out, uint32_t *oa)
     /* The experiment CPLSET/tvofree.on (host flag RGBOUT_HF_TVOFREE). On the L1 route vdd's frame holds nothing
      * new, but with OA_FLAG_PICTURE vdd queues it to tvo all the same; tvo takes 25 a second, and with its queue full
      * vdd waits ~30 ms for a free frame before every decode call. So while tvo has VW_READY_HOLD frames ready, the
-     * picture is not reported.
+     * picture is not reported (but one after VW_HOLD_RUN withheld in a row is: vw_withhold).
      * The outArgs are then, word for word, those of a get-picture call without a picture (the !pend.valid return
      * above: what shim_process set at the start of the call, and IALG_EOK): error 0, consumed 0, frame type -1,
      * outputID 0, flags 0. vdd must then keep the frame it offered, for the next picture. What differs from the calls
@@ -1362,8 +1363,10 @@ static int32_t h264_get_picture(shim_inst_t *s, XDM_BufDesc *out, uint32_t *oa)
      * a picture ends the drain. Nothing is kept from a withheld picture, so there is no state to undo at a stop,
      * a new session or a fallback to vdd's frames. */
     ready = TVO_READY();
-    held = vw_hold(l1 && !s->flushing && (rgbout_host_flags() & RGBOUT_HF_TVOFREE), ready);
+    held = vw_withhold(&VW, l1 && !s->flushing && (rgbout_host_flags() & RGBOUT_HF_TVOFREE), ready);
     if (held) {
+        if (vw_milestone(VW.total))
+            LOG((L, "avc: vh %d rdy%d id%x", VW.total, ready, oa[OA_OUTID]));
         oa[OA_FTYPE] = (uint32_t)-1;
         oa[OA_OUTID] = 0;
         oa[OA_FLAGS] = 0;
