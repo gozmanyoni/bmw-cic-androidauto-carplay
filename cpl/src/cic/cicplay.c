@@ -58,6 +58,7 @@
 #include "airplay/ap_mirror.h"
 #include "cp_log.h"
 #include "cp_mfi.h"
+#include "cpl_charge.h"
 #include "cpl_messages.h"
 #include "cpl_paths.h"
 #include "../plugin/dark_mode.h"
@@ -2012,6 +2013,21 @@ static void *worker(void *arg)
         cp_wireless_page_phone(wireless_ctx, 1);
         status(CPL_MSG_WL_WAITING);
     } else {
+        int charge_ma = CPL_CHARGE_MA;
+        {   /* before the phone is there: logged even if none comes */
+            char text[32];
+            FILE *f = fopen(CPL_CHARGE_TXT, "r");
+            int v = f ? cpl_charge_ma(text, (int)fread(text, 1, sizeof(text), f), CPL_CHARGE_MAX_MA) : -1;
+            if (f)
+                fclose(f);
+            if (v >= 0)
+                charge_ma = v;
+            if (f && v < 0)
+                LOGW(TAG, "charging current: %d mA (default: " CPL_CHARGE_TXT " is not a number 0..%d)", charge_ma,
+                     CPL_CHARGE_MAX_MA);
+            else
+                LOGI(TAG, "charging current: %d mA (%s)", charge_ma, f ? CPL_CHARGE_TXT : "default");
+        }
         status(cp_usb_qnx_dead() ? CPL_MSG_USB_RESTARTING : CPL_MSG_CONNECT_USB);
         cp_usb_qnx_on_restart(on_usb_restart);
         int urc = usb_iphone_open(NULL, CPL_STATE_DIR, 30000, &usb);
@@ -2034,7 +2050,7 @@ static void *worker(void *arg)
         wc.firmware_version = CPL_VERSION;
         wc.hardware_version = "1.0";
         wc.usb_interface = 3;
-        wc.available_current_ma = CPL_CHARGE_MA;
+        wc.available_current_ma = charge_ma;
         wc.ip_addresses[0] = usb.address;
         wc.ip_address_count = 1;
         wc.airplay_port = airplay_port(airplay);
