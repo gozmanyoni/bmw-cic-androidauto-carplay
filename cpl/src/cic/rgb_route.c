@@ -10,7 +10,8 @@
  *                        (cicplay_l1_arm), which then does not wait for the plugin's next tick. If L1 cannot be set up there is no picture: the start fails, the
  *                        capture stays (is bound back), the plugin stops the display with a text.
  *   cicplay_rgb_poll()   every tick: CPL_RGBST_* (rgb_mailbox / cpl_paths.h); l1_tick; moves the stop on: the
- *                        surfaces are freed here, once the DSP is idle.
+ *                        surfaces are freed here, once the DSP is idle. Another configuration (P_RECONF) begins here, too;
+ *                        the flip thread ends it (reconf_end).
  *   cicplay_rgb_stop()   L1 handed back at once (capture bound), enable 0; the surfaces stay until the DSP block
  *                        shows state 0 with done_seq unchanged for idle_ms (the DSP must never write into VRAM that
  *                        may belong to someone else). If the DSP never goes idle they stay (parked) and a later start
@@ -74,6 +75,10 @@ struct rgb_buf {
 };
 
 static struct {
+    /* Held by cicplay_rgb_start / poll / stop throughout, and by the flip thread while it ends a P_RECONF (reconf_end):
+     * phase and all that configure() and quiesced() use. Taken before lock and l1_layer.c's; the flip thread only tries. */
+    pthread_mutex_t plock;
+    volatile int reconf;             /* phase is P_RECONF: the flip thread sees to it (written under lock) */
     pthread_mutex_t lock;            /* active, thread_idle, front, last_ack, fail */
     pthread_cond_t cond;
     int lock_ok;
@@ -87,7 +92,7 @@ static struct {
     struct l1_layout layout;         /* l1scale.on: as last configured */
     int flip_prio;                   /* the flip thread's priority (its start line; in every flips line) */
     unsigned session_gen;
-    long long t_start, t_stop, q_since;
+    long long t_start, t_stop, t_reconf, q_since;
     uint32_t q_seq;
     int parked_told;
     /* flip thread */
@@ -134,7 +139,8 @@ static int lock_init(void)
 {
     if (R.lock_ok)
         return 0;
-    if (pthread_mutex_init(&R.lock, NULL) != 0 || pthread_cond_init(&R.cond, NULL) != 0) {
+    if (pthread_mutex_init(&R.plock, NULL) != 0 || pthread_mutex_init(&R.lock, NULL) != 0 ||
+        pthread_cond_init(&R.cond, NULL) != 0) {
         LOGE(TAG, "rgb.thread.lock_init: mutex/cond not created: no picture route");
         return -1;
     }
@@ -760,6 +766,8 @@ static void flip_prio(void)
     LOGI(TAG, "flip thread up, priority %d (policy %d)", was, policy);
 }
 
+static void reconf_end(void);
+
 static void *flip_main(void *arg)
 {
     static struct flip_ctx c;            /* one flip thread per process */
@@ -769,11 +777,14 @@ static void *flip_main(void *arg)
     for (;;) {
         int i;
         while (!R.active && !R.quit) {
+            int live = l1_cap_live();    /* reconfiguring with L1 on: the camera may want the capture unit meanwhile */
             R.thread_idle = 1;
-            if (l1_cap_live()) {         /* reconfiguring with L1 on: the camera may want the capture unit meanwhile */
+            if (live || R.reconf) {
                 pthread_mutex_unlock(&R.lock);
                 sleep_us(10000);
-                l1_timer();
+                if (live)
+                    l1_timer();
+                reconf_end();
                 pthread_mutex_lock(&R.lock);
                 continue;
             }
@@ -1016,6 +1027,19 @@ static void configure(void)
         first_kf_ask(R.t_start);
 }
 
+static void phase_set(int phase)
+{
+#ifdef __QNXNTO__
+    R.phase = phase;
+#else
+    __atomic_store_n(&R.phase, phase, __ATOMIC_SEQ_CST);      /* cicplay_l1_state() reads it without plock */
+#endif
+    pthread_mutex_lock(&R.lock);
+    R.reconf = phase == P_RECONF;
+    pthread_cond_signal(&R.cond);
+    pthread_mutex_unlock(&R.lock);
+}
+
 /* Enable 0 and the flip thread paused; quiesced() then says when the DSP is idle. */
 static void quiesce_begin(int phase)
 {
@@ -1024,10 +1048,10 @@ static void quiesce_begin(int phase)
     if (phase != P_RECONF)
         l1_handback(phase == P_STOP ? "route stop" : "route failed");
     cpr_host_disable();
-    R.phase = phase;
-    R.q_since = now_ms();
+    R.t_reconf = R.q_since = now_ms();
     R.q_seq = mb[CPR_D_DONE_SEQ];
     R.parked_told = 0;
+    phase_set(phase);
 }
 
 static int quiesced(long long now)
@@ -1041,6 +1065,23 @@ static int quiesced(long long now)
         R.q_since = now;
     }
     return thread_is_idle() && st == 0 && now - R.q_since >= (long long)g_t.idle_ms;
+}
+
+/* Flip thread, idle, every 10 ms while P_RECONF lasts: configures as soon as the DSP is idle. With enable 0 there is no new
+ * picture, so this does not wait for the plugin's next tick (250 ms, over a second under load). configure() may run here:
+ * it writes the mailbox, reads l1_layer.c's state and asks for a key frame, all behind mutexes, and calls neither libgf nor
+ * the layermanager. What does (the surfaces, at a start and after a stop) stays on the HMI thread. */
+static void reconf_end(void)
+{
+    if (!R.reconf || pthread_mutex_trylock(&R.plock) != 0)
+        return;
+    if (R.phase == P_RECONF && quiesced(now_ms())) {
+        long long ms = now_ms() - R.t_reconf;
+        configure();
+        phase_set(P_RUN);
+        LOGI(TAG, "configured again by the flip thread %lld ms after enable 0", ms);
+    }
+    pthread_mutex_unlock(&R.plock);
 }
 
 static void dsp_block_log(const char *why)
@@ -1062,10 +1103,8 @@ static void fail(const char *code)
 }
 
 /* ---------------- exported (CPPlugin, HMI thread) ---------------- */
-int cicplay_rgb_start(void)
+static int route_start(void)
 {
-    if (lock_init() != 0)
-        return -1;
     if (!cpr_ready() || !cpr_stream_on()) {
         LOGW(TAG, "rgb.start.not_offered: this session did not offer the native route");
         return -1;
@@ -1082,8 +1121,9 @@ int cicplay_rgb_start(void)
         /* The last stop is still waiting for the DSP: keep the surfaces, configure again
          * once the DSP is idle. WAIT (not SHOWING) until a picture of this display is flipped:
          * the front buffer holds the last display's. */
-        R.phase = P_RECONF;
+        R.t_reconf = R.t_stop;
         R.flipped_any = 0;
+        phase_set(P_RECONF);
         LOGI(TAG, "start during a stop: L1 surfaces reused once the DSP is idle");
         return 0;
     default:
@@ -1100,15 +1140,24 @@ int cicplay_rgb_start(void)
         return 0;
     }
     configure();
-    R.phase = P_RUN;
+    phase_set(P_RUN);
     return 0;
 }
 
-int cicplay_rgb_poll(void)
+int cicplay_rgb_start(void)
+{
+    int rc;
+    if (lock_init() != 0)
+        return -1;
+    pthread_mutex_lock(&R.plock);
+    rc = route_start();
+    pthread_mutex_unlock(&R.plock);
+    return rc;
+}
+
+static int route_poll(void)
 {
     long long now = now_ms();
-    if (!R.lock_ok)
-        return CPL_RGBST_IDLE;
     l1_tick();
     if (R.take_fail && (R.phase == P_RUN || R.phase == P_RECONF)) {
         const char *code = R.take_fail;
@@ -1246,7 +1295,7 @@ int cicplay_rgb_poll(void)
          * picture; a display already shown stays shown (the plugin acts on SHOWING once). */
         if (quiesced(now)) {
             configure();
-            R.phase = P_RUN;
+            phase_set(P_RUN);
         }
         return CPL_RGBST_WAIT;
     case P_STOP:
@@ -1254,7 +1303,7 @@ int cicplay_rgb_poll(void)
             LOGI(TAG, "stop: DSP idle (state 0, done_seq %u for %u ms) %lld ms after enable 0", (unsigned)R.q_seq,
                  g_t.idle_ms, now - R.t_stop);
             surfaces_free("DSP idle");
-            R.phase = P_IDLE;
+            phase_set(P_IDLE);
             return CPL_RGBST_IDLE;
         }
         if (!R.parked_told && now - R.t_stop > (long long)g_t.park_ms) {
@@ -1272,11 +1321,27 @@ int cicplay_rgb_poll(void)
     }
 }
 
+int cicplay_rgb_poll(void)
+{
+    int rc;
+    if (!R.lock_ok)
+        return CPL_RGBST_IDLE;
+    pthread_mutex_lock(&R.plock);
+    rc = route_poll();
+    pthread_mutex_unlock(&R.plock);
+    return rc;
+}
+
 /* ---------------- L1 exports (CPPlugin, HMI thread; release also from destroy) ---------------- */
 /* CPL_L1ST_*: OFF unless the route runs (surfaces made, not idle). */
 int cicplay_l1_state(void)
 {
-    if (!R.lock_ok || !R.have || R.phase == P_IDLE || R.phase == P_FAILED || R.phase == P_STOP)
+#ifdef __QNXNTO__
+    int phase = R.phase;
+#else
+    int phase = __atomic_load_n(&R.phase, __ATOMIC_SEQ_CST);
+#endif
+    if (!R.lock_ok || !R.have || phase == P_IDLE || phase == P_FAILED || phase == P_STOP)
         return CPL_L1ST_OFF;
     return l1_state();
 }
@@ -1345,6 +1410,7 @@ void cicplay_rgb_stop(void)
 {
     if (!R.lock_ok)
         return;
+    pthread_mutex_lock(&R.plock);
     if (R.phase == P_RUN || R.phase == P_RECONF || R.phase == P_FAILED) {
         int from = R.phase;
         quiesce_begin(P_STOP);
@@ -1352,6 +1418,7 @@ void cicplay_rgb_stop(void)
         LOGI(TAG, "stop: L1 handed back, enable 0 (from %s); surfaces freed once the DSP is idle",
              from == P_FAILED ? "failed" : from == P_RECONF ? "reconfigure" : "running");
     }
+    pthread_mutex_unlock(&R.plock);
 }
 
 #undef TAG
