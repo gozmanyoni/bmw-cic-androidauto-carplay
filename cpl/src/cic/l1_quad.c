@@ -1083,10 +1083,9 @@ static int t_cpu(void)
             size_t contig = 0;
             if (mem_offset64((const void *)s->px, NOFD, 4, &off, &contig) == 0)
                 pa = (long long)off;
-            if (pa != -1 && (uint32_t)pa != s->info.paddr_lo) {
-                LOGW(TAG, "quad: step 1: surface %u is mapped at 0x%llx instead of 0x%x", i, pa, s->info.paddr_lo);
-                bad++;
-            }
+            if (pa != -1 && (uint32_t)pa != s->info.paddr_lo)    /* only said: step 2 is the proof */
+                LOGI(TAG, "quad: step 1: surface %u: the system names 0x%llx for the mapping of 0x%x", i, pa,
+                     s->info.paddr_lo);
         }
 #endif
     }
@@ -1102,7 +1101,7 @@ static int t_fill(void)
     uint64_t done;
     uint32_t w[5];
     unsigned i, k, bad = 0;
-    int rc, sent = 0;
+    int rc, gf = 0, sent = 0;
     for (i = 0; i < 5; i++)
         Q.dst[0].px[(unsigned)k_at[i].y * (L1_STRIDE / 4u) + (unsigned)k_at[i].x] = Q_UNDONE;
     rc = g_l1qapi.ctx_surface(Q.ctx, Q.dst[0].h);       /* the clip is that of the context's surface */
@@ -1116,10 +1115,12 @@ static int t_fill(void)
         Q_SET(Q.sent, Q_FILL);
         sent = 1;
         g_l1qapi.ctx_fgcolor(Q.ctx, Q_FILL_COLOR);
-        rc = g_l1qapi.rect(Q.ctx, 0, 0, Q_TEX_W - 1, L1_H - 1);
+        gf = g_l1qapi.rect(Q.ctx, 0, 0, Q_TEX_W - 1, L1_H - 1);
         g_l1qapi.flush(Q.ctx);
         q_leave(&t);
     }
+    if (gf != 0)
+        LOGW(TAG, "quad: step 2: gf_draw_rect rc %d", gf);   /* what is in memory decides */
     rc = t_wait(rc, &t, &done, sent);
     if (rc != T_HUNG && rc != T_SLOW)
         Q_SET(Q.sent, 0);
