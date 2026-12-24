@@ -5976,25 +5976,7 @@ static int phones_read() {
     g_ph_n = all < 0 ? 0 : all < CPL_PHONE_ROWS ? all : CPL_PHONE_ROWS;
     return g_ph_n;
 }
-static void phones_show(void* app) {
-    static char t[CPL_PHONE_ROWS][PHONE_TEXT_MAX];
-    const char* rows[CPL_PHONE_ROWS];
-    char to[18];
-    int last = 1, switching = sw_target(to);
-    phones_read();
-    for (int i = 0; i < g_ph_n; ++i) {
-        const bt_phone& p = g_ph[i];
-        unsigned n = put_phone(t[i], 0, p);
-        n = put_str(t[i], n, p.main ? CPL_MSG_PHONE_IS_MAIN : p.used && last ? CPL_MSG_PHONE_IS_LAST : "");
-        if (p.here) n = put_str(t[i], n, CPL_MSG_PHONE_HERE);
-        else if (switching && phone_same(p.mac, to)) n = tr_append(t[i], n, PHONE_TEXT_MAX, CPL_MSG_PHONE_CONNECTING);
-        t[i][n] = 0;
-        if (!p.main) last = 0;
-        rows[i] = t[i];
-    }
-    if (g_ph_n) ui_rows(app, MODEL_PHONE_LIST, rows, g_ph_n);
-    else { rows[0] = CPL_MSG_PHONES_NONE; ui_rows(app, MODEL_PHONE_LIST, rows, 1); }   /* a row that does nothing */
-}
+#include "cpl_phones_hmi.h"
 static const bt_phone* phone_chosen() {
     phones_read();
     for (int i = 0; i < g_ph_n; ++i) if (phone_same(g_ph[i].mac, g_ph_mac)) return &g_ph[i];
@@ -6117,15 +6099,14 @@ static void hmi_on_phones(void* app, int what) {
     if (what == CPL_ADD_NEXT) { add_next(app); return; }
     if (what == CPL_PHONES_ADD) { add_open(app, ADD_STEPS); return; }
     if (what >= CPL_PHONE_ROW) {
-        int i = what - CPL_PHONE_ROW;
-        if (i >= g_ph_n) return;      /* "No phones yet" */
-        g_ph_mac[put_str(g_ph_mac, 0, g_ph[i].mac)] = 0;
+        if (!phone_row_pressed(what - CPL_PHONE_ROW)) return;
+        if (!phone_chosen()) { phones_show(app, 0); return; }   /* gone since the page was filled */
         phone_show(app, PHONE_OK);
         host_trigger(app, EVENT_PHONE);
         return;
     }
     if (what == CPL_PHONES_SHOW || what == CPL_PHONES_OPEN) {
-        phones_show(app);
+        phones_show(app, what == CPL_PHONES_OPEN);
         if (what == CPL_PHONES_OPEN) host_trigger(app, EVENT_PHONES);
         return;
     }
@@ -6133,7 +6114,7 @@ static void hmi_on_phones(void* app, int what) {
     if (what == CPL_PHONE_DEL_SHOW) { phone_del_show(app); return; }
     const bt_phone* p = phone_chosen();
     if (!p) {   /* gone meanwhile (removed, or forgotten after a new pairing): back to the list */
-        if (what == CPL_PHONE_DEL_YES || what == CPL_PHONE_DEL_NO) { phones_show(app); host_trigger(app, EVENT_PHONES); }
+        if (what == CPL_PHONE_DEL_YES || what == CPL_PHONE_DEL_NO) { phones_show(app, 1); host_trigger(app, EVENT_PHONES); }
         return;
     }
     if (what == CPL_PHONE_MAIN) {
@@ -6161,7 +6142,7 @@ static void hmi_on_phones(void* app, int what) {
         if (p->here) { phone_show(app, PHONE_REMOVE_BUSY); host_trigger(app, EVENT_PHONE); return; }
         int ok = bt_phones_remove(CPL_STATE_DIR, g_ph_mac) == 0;
         clog_val("phones: one removed, saved", ok);
-        phones_show(app);   /* the row gone says it; a row still there, that it was not */
+        phones_show(app, 1);   /* the row gone says it; a row still there, that it was not */
         host_trigger(app, EVENT_PHONES);
     }
 }

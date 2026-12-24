@@ -1,0 +1,131 @@
+/* Part of cpl_hmi.cpp (included there once): the "Phones" page, one row for each paired phone. HMI thread only.
+ *
+ * A row is a button with a picture (the icon, CPL_PHONE_ICON) and a text model: rows of HmiMain's own lists take no
+ * picture of ours. CPPlugin.xml has CPL_PHONE_ROWS of them, hidden and not selectable until PluginApp::setProperty shows
+ * those in use (HmiMain's CAbstractComponent: property 2 is "selectable", 3 "visible"). Without setProperty they stay
+ * hidden and the page's list (42) has the phones, as text; without the picture the rows have only their text.
+ * HmiMain drops a property for a component it has not made yet, so all of them go out again once the page is shown. */
+
+enum {
+    PR_TEXT = 1020,       /* + row */
+    PR_ICON = 1040,       /* raImageModel of every row */
+    PR_NONE_TEXT = 1041,
+    PR_BUTTON = 1050,     /* + row; its action is CPL_PHONE_ACTION_FIRST + row */
+    PR_NONE = 1070,       /* the label "No phones yet" */
+    PR_LIST = 42,
+    PR_SELECTABLE = 2, PR_VISIBLE = 3,
+    PR_ICON_MAX = 8192
+};
+typedef void (*PrParcelBool)(void* self, bool v);
+typedef void (*PrParcelDtor)(void* self);
+typedef void (*PrSetProperty)(void* app, unsigned component, unsigned property, const void* parcel);
+typedef void (*PrImageCtor)(void* self, const unsigned char* png, unsigned len);
+typedef void (*PrImageUpdate)(void* app, unsigned model, const void* image);
+static struct {
+    int looked, icon;                /* icon: image holds the picture */
+    PrParcelBool parcel; PrParcelDtor parcel_dtor; PrSetProperty set;
+    PrImageCtor image_ctor; PrImageUpdate image_update;
+    unsigned long image[32];         /* a bmw::Image, made once and kept; larger than it needs */
+    unsigned char png[PR_ICON_MAX];
+    void* app;                       /* whom the below was sent to */
+    int again;                       /* the page was only about to open: send all of it once more */
+    unsigned shown;                  /* bit: row, CPL_PHONE_ROWS: the "none" label */
+} g_pr;
+
+/* The phones as the page shows them: a row pressed is the phone it showed, whatever the list has become since. */
+static char g_ph_shown[CPL_PHONE_ROWS][18];
+static int g_ph_shown_n;
+
+#ifndef CPL_PHONES_SYM
+static void* pr_sym(const char* lib, const char* name) {
+    void* h = dlopen(0, 2);
+    void* p = h ? dlsym(h, name) : 0;
+    if (!p && (h = dlopen(lib, 2)) != 0) p = dlsym(h, name);   /* loaded already: HmiMain needs both */
+    return p;
+}
+#define CPL_PHONES_SYM(lib, name) pr_sym(lib, name)
+#endif
+static void pr_lookup() {
+    static const char kApp[] = "libAppFramework.A.so", kCore[] = "libCoreFramework.A.so";
+    g_pr.looked = 1;
+    g_pr.parcel = (PrParcelBool)CPL_PHONES_SYM(kCore, "_ZN3bmw6ParcelC1Eb");
+    g_pr.parcel_dtor = (PrParcelDtor)CPL_PHONES_SYM(kApp, "_ZN3bmw6ParcelD1Ev");
+    if (!g_pr.parcel_dtor) g_pr.parcel_dtor = (PrParcelDtor)CPL_PHONES_SYM(kCore, "_ZN3bmw6ParcelD2Ev");
+    g_pr.set = (PrSetProperty)CPL_PHONES_SYM(kApp, "_ZN3bmw9PluginApp11setPropertyEjjRKNS_6ParcelE");
+    g_pr.image_ctor = (PrImageCtor)CPL_PHONES_SYM(kCore, "_ZN3bmw5ImageC1EPKhj");
+    g_pr.image_update = (PrImageUpdate)CPL_PHONES_SYM(kApp, "_ZN3bmw9PluginApp11updateModelEjRKNS_5ImageE");
+    if (!g_pr.parcel || !g_pr.parcel_dtor || !g_pr.set) clog("phones: HmiMain lacks setProperty, the list is used");
+    else if (!g_pr.image_ctor || !g_pr.image_update) clog("phones: HmiMain lacks bmw::Image, rows without the icon");
+}
+static int pr_rows_ok() { return g_pr.parcel && g_pr.parcel_dtor && g_pr.set; }
+static void pr_icon_load() {
+    static const unsigned char kPng[8] = {0x89, 'P', 'N', 'G', 13, 10, 26, 10};
+    if (g_pr.icon || !g_pr.image_ctor || !g_pr.image_update) return;
+    int f = open(CPL_PHONE_ICON, 0 /* O_RDONLY */), n = 0, r;
+    if (f >= 0) {
+        while (n < PR_ICON_MAX && (r = read(f, g_pr.png + n, PR_ICON_MAX - n)) > 0) n += r;
+        close(f);
+    }
+    int ok = n > 8 && n < PR_ICON_MAX;   /* a full buffer: cut off */
+    for (int i = 0; ok && i < 8; ++i) ok = g_pr.png[i] == kPng[i];
+    if (!ok) { clog("phones: no icon file (phone.png), rows without it"); return; }
+    g_pr.image_ctor(g_pr.image, g_pr.png, (unsigned)n);
+    g_pr.icon = 1;
+}
+static void pr_set(void* app, unsigned component, unsigned property, int on) {
+    unsigned long parcel[64];
+    for (unsigned i = 0; i < 64; ++i) parcel[i] = 0;
+    g_pr.parcel(parcel, on != 0);
+    g_pr.set(app, component, property, parcel);
+    g_pr.parcel_dtor(parcel);
+}
+static unsigned phone_row_text(char* t, const bt_phone& p, const char* switching_to) {
+    unsigned n = put_phone(t, 0, p);
+    n = put_str(t, n, p.main ? CPL_MSG_PHONE_IS_MAIN : p.last ? CPL_MSG_PHONE_IS_LAST : "");
+    if (p.here) n = put_str(t, n, CPL_MSG_PHONE_HERE);
+    else if (switching_to && phone_same(p.mac, switching_to)) n = tr_append(t, n, PHONE_TEXT_MAX, CPL_MSG_PHONE_CONNECTING);
+    t[n] = 0;
+    return n;
+}
+/* opening: the page is opened right after this; 0: it is on the screen. */
+static void phones_show(void* app, int opening) {
+    static char t[CPL_PHONE_ROWS][PHONE_TEXT_MAX];
+    const char* rows[CPL_PHONE_ROWS];
+    char to[18];
+    int switching = sw_target(to);
+    phones_read();
+    g_ph_shown_n = g_ph_n;
+    for (int i = 0; i < g_ph_n; ++i) {
+        phone_row_text(t[i], g_ph[i], switching ? to : 0);
+        rows[i] = t[i];
+        copy_str(g_ph_shown[i], g_ph[i].mac, sizeof g_ph_shown[i]);
+    }
+    if (!g_pr.looked) pr_lookup();
+    if (!pr_rows_ok()) {
+        if (g_ph_n) ui_rows(app, MODEL_PHONE_LIST, rows, g_ph_n);
+        else { rows[0] = CPL_MSG_PHONES_NONE; ui_rows(app, MODEL_PHONE_LIST, rows, 1); }   /* a row that does nothing */
+        return;
+    }
+    int all = opening || g_pr.again || g_pr.app != app;
+    unsigned want = g_ph_n ? (1u << g_ph_n) - 1 : 1u << CPL_PHONE_ROWS;
+    if (all) {
+        pr_icon_load();
+        if (g_pr.icon) g_pr.image_update(app, PR_ICON, g_pr.image);
+        ui(app, PR_NONE_TEXT, CPL_MSG_PHONES_NONE);
+        pr_set(app, PR_LIST, PR_VISIBLE, 0);
+    }
+    for (int i = 0; i <= CPL_PHONE_ROWS; ++i) {
+        int row = i < CPL_PHONE_ROWS, on = (want >> i) & 1;
+        if (row && (on || all || ((g_pr.shown >> i) & 1))) ui(app, PR_TEXT + i, on ? t[i] : "");
+        if (!all && on == (int)((g_pr.shown >> i) & 1)) continue;
+        if (row) pr_set(app, PR_BUTTON + i, PR_SELECTABLE, on);
+        pr_set(app, row ? PR_BUTTON + i : PR_NONE, PR_VISIBLE, on);
+    }
+    g_pr.shown = want; g_pr.app = app; g_pr.again = opening;
+}
+/* A row pressed: 1 with g_ph_mac the phone it showed. */
+static int phone_row_pressed(int row) {
+    if (row < 0 || row >= g_ph_shown_n) return 0;   /* "No phones yet" */
+    copy_str(g_ph_mac, g_ph_shown[row], sizeof g_ph_mac);
+    return 1;
+}

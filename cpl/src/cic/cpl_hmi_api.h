@@ -54,6 +54,7 @@ enum {
 int cicplay_hmi_switch_phone(const char *mac);
 
 #define CPL_PHONE_ROWS 16 /* every phone the Bluetooth stack keeps */
+#define CPL_PHONE_ACTION_FIRST 1000 /* + the row: the Phones page's buttons (CPPlugin.xml), handed on as CPL_PHONE_ROW + row */
 
 /* Callbacks provided by CPPlugin.so (NOR flash) to libcicplay.so's HMI module. */
 typedef struct cpl_hmi_host {

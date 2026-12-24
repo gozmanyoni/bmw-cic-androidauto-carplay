@@ -75,6 +75,23 @@
       <raAction id="737" />
       <raAction id="738" />
       <raAction id="739" />
+      <!-- the Phones page's rows (cpl_hmi_api.h CPL_PHONE_ACTION_FIRST, cpl_phones_hmi.h) -->
+      <raAction id="1000" />
+      <raAction id="1001" />
+      <raAction id="1002" />
+      <raAction id="1003" />
+      <raAction id="1004" />
+      <raAction id="1005" />
+      <raAction id="1006" />
+      <raAction id="1007" />
+      <raAction id="1008" />
+      <raAction id="1009" />
+      <raAction id="1010" />
+      <raAction id="1011" />
+      <raAction id="1012" />
+      <raAction id="1013" />
+      <raAction id="1014" />
+      <raAction id="1015" />
       <hmiAction id="820" target="900" />
       <hmiAction id="821" target="901" />
       <hmiAction id="822" target="902" />
@@ -168,6 +185,24 @@
       <raBoolModel id="814" value="FALSE" />
       <raBoolModel id="815" value="FALSE" />
       <raBoolModel id="816" value="FALSE" />
+      <raDataModel id="1020" />
+      <raDataModel id="1021" />
+      <raDataModel id="1022" />
+      <raDataModel id="1023" />
+      <raDataModel id="1024" />
+      <raDataModel id="1025" />
+      <raDataModel id="1026" />
+      <raDataModel id="1027" />
+      <raDataModel id="1028" />
+      <raDataModel id="1029" />
+      <raDataModel id="1030" />
+      <raDataModel id="1031" />
+      <raDataModel id="1032" />
+      <raDataModel id="1033" />
+      <raDataModel id="1034" />
+      <raDataModel id="1035" />
+      <raImageModel id="1040" />
+      <raDataModel id="1041" />
       <raDataRequestModel id="430" modelType="vehicle.location" />
       <raDataRequestModel id="431" modelType="mmi.language" />
     </models>
@@ -205,6 +240,59 @@
         <components>
           <button id="41" action="617" text="Add a phone" />
           <separator id="43" />
+          <!-- hidden (3: visible) and not selectable (2) until libcicplay shows those in use -->
+          <button id="1050" action="1000" model="1020" imageModel="1040">
+            <properties><property id="2" value="false" /><property id="3" value="false" /></properties>
+          </button>
+          <button id="1051" action="1001" model="1021" imageModel="1040">
+            <properties><property id="2" value="false" /><property id="3" value="false" /></properties>
+          </button>
+          <button id="1052" action="1002" model="1022" imageModel="1040">
+            <properties><property id="2" value="false" /><property id="3" value="false" /></properties>
+          </button>
+          <button id="1053" action="1003" model="1023" imageModel="1040">
+            <properties><property id="2" value="false" /><property id="3" value="false" /></properties>
+          </button>
+          <button id="1054" action="1004" model="1024" imageModel="1040">
+            <properties><property id="2" value="false" /><property id="3" value="false" /></properties>
+          </button>
+          <button id="1055" action="1005" model="1025" imageModel="1040">
+            <properties><property id="2" value="false" /><property id="3" value="false" /></properties>
+          </button>
+          <button id="1056" action="1006" model="1026" imageModel="1040">
+            <properties><property id="2" value="false" /><property id="3" value="false" /></properties>
+          </button>
+          <button id="1057" action="1007" model="1027" imageModel="1040">
+            <properties><property id="2" value="false" /><property id="3" value="false" /></properties>
+          </button>
+          <button id="1058" action="1008" model="1028" imageModel="1040">
+            <properties><property id="2" value="false" /><property id="3" value="false" /></properties>
+          </button>
+          <button id="1059" action="1009" model="1029" imageModel="1040">
+            <properties><property id="2" value="false" /><property id="3" value="false" /></properties>
+          </button>
+          <button id="1060" action="1010" model="1030" imageModel="1040">
+            <properties><property id="2" value="false" /><property id="3" value="false" /></properties>
+          </button>
+          <button id="1061" action="1011" model="1031" imageModel="1040">
+            <properties><property id="2" value="false" /><property id="3" value="false" /></properties>
+          </button>
+          <button id="1062" action="1012" model="1032" imageModel="1040">
+            <properties><property id="2" value="false" /><property id="3" value="false" /></properties>
+          </button>
+          <button id="1063" action="1013" model="1033" imageModel="1040">
+            <properties><property id="2" value="false" /><property id="3" value="false" /></properties>
+          </button>
+          <button id="1064" action="1014" model="1034" imageModel="1040">
+            <properties><property id="2" value="false" /><property id="3" value="false" /></properties>
+          </button>
+          <button id="1065" action="1015" model="1035" imageModel="1040">
+            <properties><property id="2" value="false" /><property id="3" value="false" /></properties>
+          </button>
+          <label id="1070" text="" model="1041">
+            <properties><property id="2" value="false" /><property id="3" value="false" /></properties>
+          </label>
+          <!-- for an HmiMain that cannot show them -->
           <list id="42" model="621" action="611" />
         </components>
       </hmiState>
