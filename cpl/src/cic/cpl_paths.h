@@ -306,11 +306,18 @@
  * Without the file nothing changes. */
 #define CPL_TVOFREE_ON CPL_DIR "/tvofree.on"
 /* Experiment (cpl/README.md "Full screen from a smaller picture"): while this
- * file exists with 1 or 2 in it, a CarPlay picture smaller than the panel is
- * put through Carmine's up-scaler (l1_scale.h, l1_layer.c): 2 with L1 in
- * capture mode (l1_capmode.h), 1 the first test, known not to enlarge. Empty,
- * 0 or anything else: off. Read when L1 is set up. Without it nothing changes. */
+ * file exists with 4 in it, a 720 wide CarPlay picture is widened by the DSP
+ * and stretched to 480 lines by Carmine's 2D engine, if that passes its
+ * self-test (l1_quad.h). 1: the first test of the up-scaler (l1_scale.h), known
+ * not to enlarge. 2: retired (the up-scaler in L1's capture mode, l1_capmode.h):
+ * logged, off. Empty, 0 or anything else: off. Read when L1 is set up. Without
+ * it nothing changes. */
 #define CPL_L1SCALE_ON CPL_DIR "/l1scale.on"
+/* Its self-test's mark on the hard disk: written before each test, deleted
+ * after it, so left if the test hung the graphics chip (or the CIC was
+ * switched off meanwhile): no more tests while it is there. Deleted when
+ * CarPlay is opened with l1scale.on not at 4. */
+#define CPL_L1SCALE_MARK CPL_DIR "/l1scale.test"
 /* RAM: the capture unit's registers from before that mode 2, while it has them:
  * put back at the next start if HmiMain was killed meanwhile. */
 #define CPL_L1CAP_SAVE "/dev/shmem/cpl.l1cap"

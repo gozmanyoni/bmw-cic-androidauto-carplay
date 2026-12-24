@@ -169,7 +169,11 @@ void l1_set_mirror(int on);
 /* l1scale.on 2 (l1_capmode.h): how the DSP is to write the surfaces. stride: their row length, 0: no wish (the surfaces'
  * own); single: >= 0: all pictures into that surface, -1: all three in turn. commit (rgb_route.c configure(), the DSP
  * idle and the flip thread paused): this is what the DSP does from the next flip on. */
-struct l1_layout { uint32_t stride; int single; };
+struct l1_layout {
+    uint32_t stride;
+    int single;
+    unsigned quad;                  /* l1scale.on 4: > 0: 1280 x this into l1_quad.h's source surfaces, not into L1's */
+};
 void l1_layout(struct l1_layout *l, int commit);
 /* 1: L1 shows our surface through the capture unit: l1_timer has to go on looking whether BMW wants that. */
 int l1_cap_live(void);
@@ -188,7 +192,7 @@ void l1_keep_list(int cid);
  * word (with CPR_YCC_W, the picture's width: L1's window, written in the same update as the surface). 0: done, and
  * the surface that was on screen before is off it (applied at a vsync, or L1 is not on screen): the DSP may be told
  * so (ack). L1_FLIP_LATE: written, but the hardware did not apply it (no vsync in the RUF wait):
- * the old front may still be scanned out, so no ack; called again at the next poll. L1_FLIP_TAKE_FAILED: the take
+ * the old front may still be scanned out, so no ack; idx L1_NSURF + i: l1_quad.h's destination i. Called again at the next poll. L1_FLIP_TAKE_FAILED: the take
  * after a stall failed. Else gf_layer_update's rc (positive; 22 for an idx that is no surface). */
 #define L1_FLIP_TAKE_FAILED (-2)
 #define L1_FLIP_LATE (-3)
