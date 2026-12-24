@@ -381,7 +381,10 @@ static void hc_unmap(volatile uint32_t *r)
 #define PORTSC 0x11
 #define PORT_CONNECTED 0x1u
 #define PORT_CHANGES 0x2au               /* connect, enable and over-current change: cleared by writing 1 */
+#define PORT_ENABLED 0x4u
 #define PORT_OVER_CURRENT 0x10u
+#define PORT_SUSPENDED 0x80u
+#define PORT_RESET 0x100u
 #define PORT_POWER 0x1000u
 #define PORT_OWNER 0x2000u               /* an OHCI controller has the port */
 #define CMD_RS 0x1u                      /* USBCMD */
@@ -590,24 +593,94 @@ static void log_async(volatile uint32_t *r, unsigned op)
          (unsigned)r[op + USBSTS], (unsigned)f0, (unsigned)r[op + FRINDEX]);
 }
 
-/* A queue whose last transfer is done (neither active nor halted) while its next one is ready: 1 and which, or 0. */
-static int waiting_queue(volatile uint32_t *r, unsigned op, uint32_t *qh, uint32_t *td)
+/* The list of bulk and control queues at one moment. */
+#define LIST_MAX 24
+struct look {
+    uint32_t at, frindex;
+    unsigned n;
+    uint32_t word[LIST_MAX][3];          /* of each queue: qTD now, next, token */
+    uint32_t qh, td;                     /* a queue whose last transfer is done while its next one is ready; 0: none */
+    int out;                             /* that one is a bulk OUT's */
+    int partly;                          /* a bulk IN is active and has got a part of its bytes, not all */
+};
+
+static void look_list(volatile uint32_t *r, unsigned op, struct look *l)
 {
     uint32_t head = r[op + ASYNCLISTADDR] & ~0x1fu, at = head, q[7], t[3];
-    int i;
-    for (i = 0; i < 24 && read_ram(at, q, 7) == 0; i++) {
-        *qh = at;
-        *td = q[4];
-        if (!(q[6] & 0xc0) && !(q[4] & 1) && read_ram(q[4] & ~0x1fu, t, 3) == 0 && (t[2] & 0x80))
-            return 1;
+    memset(l, 0, sizeof(*l));
+    l->at = head;
+    l->frindex = r[op + FRINDEX];
+    while (l->n < LIST_MAX && read_ram(at, q, 7) == 0) {
+        int bulk = (q[1] >> 8 & 0xf) != 0;
+        l->word[l->n][0] = q[3];
+        l->word[l->n][1] = q[4];
+        l->word[l->n++][2] = q[6];
+        /* Token: 0x80 active, 0x40 halted; bits 8-9 0 OUT, 1 IN; bits 16-30 bytes left. */
+        if (!l->out && !(q[6] & 0xc0) && !(q[4] & 1) && read_ram(q[4] & ~0x1fu, t, 3) == 0 && (t[2] & 0x80)) {
+            int out = bulk && !(q[6] & 0x300) && !(t[2] & 0x300);
+            if (out || !l->qh) {
+                l->qh = at;
+                l->td = q[4];
+                l->out = out;
+            }
+        }
+        /* The transfer's descriptor keeps the length it was given until the transfer ends. */
+        if (bulk && (q[6] & 0x3c0) == 0x180 && read_ram(q[3] & ~0x1fu, t, 3) == 0 && (t[2] & 0x3c0) == 0x180 &&
+            (q[6] >> 16 & 0x7fff) < (t[2] >> 16 & 0x7fff))
+            l->partly = 1;
         at = q[0] & ~0x1fu;
         if ((q[0] & 1) || at == head)
             break;
     }
+}
+
+/* A queue whose last transfer is done (neither active nor halted) while its next one is ready: 1 and which, or 0. */
+static int waiting_queue(volatile uint32_t *r, unsigned op, uint32_t *qh, uint32_t *td)
+{
+    struct look l;
+    look_list(r, op, &l);
+    *qh = l.qh;
+    *td = l.td;
+    return l.qh != 0;
+}
+
+/* A device on a port, enabled, neither suspended nor in reset. */
+static int port_runs(volatile uint32_t *r, unsigned op)
+{
+    unsigned i;
+    for (i = 0; i < ehci_ports(r); i++)
+        if ((r[op + PORTSC + i] & (PORT_CONNECTED | PORT_ENABLED | PORT_SUSPENDED | PORT_RESET | PORT_OWNER)) ==
+            (PORT_CONNECTED | PORT_ENABLED))
+            return 1;
     return 0;
 }
 
-int cp_ehci_async_stuck(void)
+#define EARLY_LOOKS 5                    /* 15 ms apart */
+static int stuck_early(volatile uint32_t *r, unsigned op)
+{
+    struct look first, l;
+    uint32_t before = 0;
+    int i;
+    for (i = 0; i < EARLY_LOOKS; i++) {
+        if (i)
+            sleep_ms(15);
+        if ((r[op + USBCMD] & (CMD_RS | CMD_ASE)) != (CMD_RS | CMD_ASE) ||
+            (r[op + USBSTS] & (STS_ASS | STS_HALTED | STS_HSE)) != STS_ASS || !port_runs(r, op))
+            return 0;
+        look_list(r, op, &l);
+        if (!l.out || !l.partly)
+            return 0;
+        if (!i)
+            first = l;
+        else if (l.frindex == before || l.at != first.at || l.n != first.n || l.qh != first.qh ||
+                 l.td != first.td || memcmp(l.word, first.word, sizeof(l.word)) != 0)
+            return 0;
+        before = l.frindex;
+    }
+    return 1;
+}
+
+int cp_ehci_async_stuck(int early)
 {
     volatile uint32_t *r;
     unsigned op = 0;
@@ -615,6 +688,11 @@ int cp_ehci_async_stuck(void)
     int pci, i, stuck;
     if (!(r = ehci_open(&pci, &op)))
         return -1;
+    if (early) {
+        stuck = stuck_early(r, op);
+        ehci_close(r, pci);
+        return stuck;
+    }
     stuck = (r[op + USBCMD] & 0x21) == 0x21;                 /* running, async list on */
     for (i = 0; i < 4 && stuck; i++) {
         if (i)
@@ -637,11 +715,11 @@ void cp_ehci_log_queues(int quick)
         return;
     /* The second pass goes into the log only: the hang's record on the disk stays small. */
     for (pass = 1; pass <= passes; pass++) {
-        uint32_t head = r[op + ASYNCLISTADDR] & ~0x1fu, at = head, q[7], td[3];
+        uint32_t head = r[op + ASYNCLISTADDR] & ~0x1fu, at = head, q[12], td[8];
         QLOG(CP_LOG_INFO, "EHCI queues, pass %d: USBSTS %08x FRINDEX %08x, async list at %08x", pass,
              (unsigned)r[op + USBSTS], (unsigned)r[op + FRINDEX], (unsigned)head);
         for (i = 0; i < 24; i++) {
-            if (read_ram(at, q, 7) != 0) {
+            if (read_ram(at, q, 12) != 0) {
                 QLOG(CP_LOG_WARN, "  QH %08x: not readable", (unsigned)at);
                 break;
             }
@@ -655,6 +733,19 @@ void cp_ehci_log_queues(int quick)
                       "next's token %08x", (unsigned)at, (unsigned)q[0], (unsigned)(q[1] & 0x7f),
                  (unsigned)(q[1] >> 8 & 0xf), q[1] & 0x8000 ? " (head)" : "", (unsigned)q[2], (unsigned)q[3],
                  (unsigned)q[4], (unsigned)q[6], (unsigned)td[2]);
+            /* A bulk IN under way: the whole queue head and its transfer's descriptor. An overlay that is not of this
+             * descriptor (buffer pages, bytes, toggle) would be a stale one. */
+            if (pass == 1 && (q[1] >> 8 & 0xf) && (q[6] & 0x380) == 0x180) {
+                QLOG(CP_LOG_INFO, "    all of it: %08x %08x %08x %08x %08x %08x %08x %08x %08x %08x %08x %08x",
+                     (unsigned)q[0], (unsigned)q[1], (unsigned)q[2], (unsigned)q[3], (unsigned)q[4], (unsigned)q[5],
+                     (unsigned)q[6], (unsigned)q[7], (unsigned)q[8], (unsigned)q[9], (unsigned)q[10], (unsigned)q[11]);
+                if (read_ram(q[3] & ~0x1fu, td, 8) == 0)
+                    QLOG(CP_LOG_INFO, "    its qTD %08x: next %08x %08x, token %08x, buffers %08x %08x %08x %08x %08x",
+                         (unsigned)(q[3] & ~0x1fu), (unsigned)td[0], (unsigned)td[1], (unsigned)td[2], (unsigned)td[3],
+                         (unsigned)td[4], (unsigned)td[5], (unsigned)td[6], (unsigned)td[7]);
+                else
+                    QLOG(CP_LOG_INFO, "    its qTD %08x: not readable", (unsigned)(q[3] & ~0x1fu));
+            }
             at = q[0] & ~0x1fu;
             if ((q[0] & 1) || at == head)
                 break;
@@ -670,15 +761,17 @@ void cp_ehci_log_queues(int quick)
 /* ---------------- a stopped controller, got going under io-usb ----------------
  *
  * The controller stands still in a queue of the async list, that queue's transfer active, no error bit set, while it
- * goes on sending SOFs. The queues are in memory and in order: what has to go is the state inside the controller. Two
- * ways, both while io-usb runs and the phone stays connected:
+ * goes on sending SOFs. The queues are in memory and in order: what has to go is the state inside the controller. Three
+ * ways, one after the other until data moves, all while io-usb runs and the phone stays connected:
  *
- * (a) The async schedule off and on (ASE, then ASS follows). SOFs go on.
- * (b) Else a light reset (LHCRST): the controller stopped, reset without its ports ("without affecting the state of
- *     the ports or the relationship to the companion host controllers", ISP1562 data sheet, USBCMD), its registers
- *     given back as io-usb had them, started. No SOFs meanwhile. A device takes 3 ms without them for a suspend, so it
- *     has to be over well before. devu-ehci.so has the same reset, but waits in steps of 10 ms: in the cars the phone
- *     was gone just after it.
+ * (a) The async schedule off (ASE, then ASS follows), its list pointer set to the list's head, and on. SOFs go on.
+ * (b) The controller halted and started (RUN, HCHalted), its registers given back.
+ * (c) A light reset (LHCRST): the controller stopped, reset without its ports ("without affecting the state of the ports or
+ *     the relationship to the companion host controllers", ISP1562 data sheet, USBCMD), its registers given back as
+ *     io-usb had them, started. In the cars (a) without the list pointer did not help, and after (c) it took up
+ *     transfers but no data came.
+ * No SOFs during (b) and (c). A device takes 3 ms without them for a suspend, so it has to be over well before.
+ * devu-ehci.so has the same reset, but waits in steps of 10 ms: in the cars the phone was gone just after it.
  * Never HCRESET: that resets the ports too.
  *
  * io-usb meanwhile. The CIC has one CPU, and devu-ehci.so touches registers and queues only in threads: its interrupt
@@ -692,8 +785,8 @@ void cp_ehci_log_queues(int quick)
  *    is gone again (or never goes: then that is the right thing for it to do). A reset that does not end in 5 ms is the
  *    other exception: the CPU is let go between further looks, with the controller's interrupts off by then.
  *  - An interrupt it has yet to handle: USBSTS would lose it. Then this waits, outside the section.
- *  - A doorbell (IAAD) that was not answered: rung again after (b); (a) is left out, it must not be set with ASE off.
- *  - ASYNCLISTADDR can point at a queue that io-usb has unlinked by now: (b) starts at the list's head, as io-usb does.
+ *  - A doorbell (IAAD) that was not answered: rung again after (b) or (c); (a) is left out, it must not be set with ASE off.
+ *  - ASYNCLISTADDR can point at a queue that io-usb has unlinked by now: all three start at the list's head, as io-usb does.
  * Not covered: a packet the controller has acknowledged but not written back is lost, as with io-usb's own reset. */
 #ifndef EHCI_RD                          /* else a host test's controller */
 #define EHCI_RD(r, i) ((r)[i])
@@ -701,77 +794,215 @@ void cp_ehci_log_queues(int quick)
 #define FAST_NS() cp_cycles_ns()
 #define FAST_PRIO 63                     /* nothing of io-usb's or the CIC's is above it */
 #endif
-/* ---------------- register 0x6C ---------------- */
+/* ---------------- the controller's PCI settings, stock or test ----------------
+ *
+ * An experiment against the hangs. As the CIC sets the EHCI function up, its cache line size is 0 (so it cannot ask for
+ * whole lines) and its latency timer 0x20: after 32 bus clocks it has to let the bus go when another master wants it. The
+ * test values are 8 words, the SH7785's line of 32 bytes, and 0x80. Both are plain read/write bytes (ISP1562 data
+ * sheet, tables 13 and 14); written one by one, so nothing else in that word is. Sessions take turns.
+ *
+ * They stay in the controller when HmiMain is killed: what is found at a start is not taken for the CIC's own unless it
+ * is the known 00/20, and any mixture with ours is put back to that first. */
+#define PCI_LINE 0x0c                    /* cache line size, latency timer, header type, BIST */
+#define PCI_LATENCY 0x0d
+#define EHCI_ID 0x15621131u
+#define EHCI_CLASS 0x0c0320u
+#define STOCK_LINE 0x00u
+#define STOCK_LATENCY 0x20u
+#define TEST_LINE 0x08u
+#define TEST_LATENCY 0x80u
+#ifndef PCI_LAST_FILE                    /* the host tests set their own */
+#define PCI_LAST_FILE CPL_STATE_DIR "/usbpci_last.txt"
+#endif
 
-/* The ISP1564's System Tuning register (data sheet rev. 02, tables 116-119): bit 1 RBD, ring buffering disable, and bit 0
- * WMD, watermark disable, for "systems with congested PCI bus" and data overruns and underruns. Reset value 0 unless a
- * pin is tied high, the other bits to be written as 0. The ISP1562's data sheet (rev. 03, table 77 ff.) has "reserved"
- * there. */
-#define TUNE_REG (0x6c / 4)              /* from BAR0 */
-#define TUNE_OFF 3u
-static int g_tuned;                      /* under g_look: it reads TUNE_OFF by our write */
+enum { PCI_STOCK, PCI_TEST };
+static const char *const kPciName[2] = {"stock", "test"};
+static int g_pci_test;                   /* under g_look: the test values are in, by us */
+static struct {                          /* under g_look: the turns, as in PCI_LAST_FILE */
+    int known, last;                     /* PCI_STOCK or PCI_TEST */
+    unsigned n[2];                       /* sessions so far */
+} g_turn;
 static const char *volatile g_tune_state = "not looked at";
+
+/* The EHCI function on PCI, known by its identity and class, and the word at PCI_LINE. 0, then pci_close(); -1. */
+static int pci_open(int *h, struct hc_at *a, uint32_t *word)
+{
+    uint32_t id = 0, class = 0;
+    pthread_mutex_lock(&g_look);
+    if ((*h = pci_attach(0)) != -1) {
+        if (hc_find(&kHc[2], a) == 0 && pci_read_config32(a->bus, a->devfunc, 0, 1, &id) == PCI_SUCCESS &&
+            id == EHCI_ID && pci_read_config32(a->bus, a->devfunc, 8, 1, &class) == PCI_SUCCESS &&
+            class >> 8 == EHCI_CLASS && pci_read_config32(a->bus, a->devfunc, PCI_LINE, 1, word) == PCI_SUCCESS)
+            return 0;
+        pci_detach((unsigned)*h);
+    }
+    pthread_mutex_unlock(&g_look);
+    return -1;
+}
+
+static void pci_close(int h)
+{
+    pci_detach((unsigned)h);
+    pthread_mutex_unlock(&g_look);
+}
+
+/* The two bytes. *word: what reads back. 0, or -1 if that is not what was asked for, or anything else has changed. */
+static int pci_set(const struct hc_at *a, unsigned line, unsigned latency, uint32_t *word)
+{
+    char l = (char)line, t = (char)latency;
+    uint32_t want = (*word & 0xffff0000u) | latency << 8 | line;
+    int rc = pci_write_config8(a->bus, a->devfunc, PCI_LINE, 1, &l);
+    if (pci_write_config8(a->bus, a->devfunc, PCI_LATENCY, 1, &t) != PCI_SUCCESS)
+        rc = -1;
+    if (pci_read_config32(a->bus, a->devfunc, PCI_LINE, 1, word) != PCI_SUCCESS)
+        return -1;
+    return rc == PCI_SUCCESS && *word == want ? 0 : -1;
+}
+
+/* Is this an ISP1562? The ISP1561's EHCI has the same PCI identity, but four ports and other offsets. */
+static int is_1562(const struct hc_at *a)
+{
+    volatile uint32_t *r = hc_map(a);
+    int is;
+    if (!r)
+        return 0;
+    is = ehci_op(r) == 0x20 / 4 && (EHCI_RD(r, 1) & 0xf) == 2;
+    hc_unmap(r);
+    return is;
+}
+
+/* PCI_STOCK or PCI_TEST if a file says which, -1: they take turns. */
+static int pci_forced(void)
+{
+    char b[8] = "";
+    int fd;
+    if (access(CPL_USBPCI_OFF, F_OK) == 0)
+        return PCI_STOCK;
+    if ((fd = open(CPL_USBPCI_TXT, O_RDONLY)) < 0)
+        return -1;
+    if (read(fd, b, sizeof(b) - 1) < 4)
+        b[0] = 0;
+    close(fd);
+    return !strncmp(b, "test", 4) ? PCI_TEST : !strncmp(b, "stoc", 4) ? PCI_STOCK : -1;
+}
+
+/* Whose turn it is, noted on the disk before anything is written: a session that ends by HmiMain's end counts too. Without
+ * the file they go on taking turns while this HmiMain runs. */
+static int pci_next(void)
+{
+    char b[48] = "";
+    int fd, n;
+    if (!g_turn.known && (fd = open(PCI_LAST_FILE, O_RDONLY)) >= 0) {
+        char last[8] = "";
+        unsigned s = 0, t = 0;
+        n = read(fd, b, sizeof(b) - 1);
+        close(fd);
+        b[n > 0 ? n : 0] = 0;
+        if (sscanf(b, "%7s %u %u", last, &s, &t) == 3 && (!strcmp(last, "stock") || !strcmp(last, "test"))) {
+            g_turn.last = !strcmp(last, "test");
+            g_turn.n[PCI_STOCK] = s;
+            g_turn.n[PCI_TEST] = t;
+            g_turn.known = 1;
+        }
+    }
+    g_turn.last = g_turn.known ? !g_turn.last : PCI_STOCK;
+    g_turn.known = 1;
+    g_turn.n[g_turn.last]++;
+    n = snprintf(b, sizeof(b), "%s %u %u\n", kPciName[g_turn.last], g_turn.n[PCI_STOCK], g_turn.n[PCI_TEST]);
+    fd = open(PCI_LAST_FILE ".new", O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd >= 0) {
+        int ok = write(fd, b, (size_t)n) == n;
+        ok = fsync(fd) == 0 && ok;
+        ok = close(fd) == 0 && ok;
+        if (ok && rename(PCI_LAST_FILE ".new", PCI_LAST_FILE) == 0)
+            return g_turn.last;
+    }
+    LOGW(TAG, "EHCI: whose turn it was is not noted (errno %d)", errno);
+    return g_turn.last;
+}
 
 void cp_ehci_tune(void)
 {
-    volatile uint32_t *r;
-    unsigned op = 0;
-    uint32_t was, is;
-    int pci, off = access(CPL_USBRING_OFF, F_OK) == 0;
-    if (!(r = ehci_open(&pci, &op))) {   /* logged there. Only a 1131:1562's */
-        g_tune_state = "not looked at (no registers)";
+    struct hc_at a;
+    uint32_t was = 0, word;
+    int h, forced, mode;
+    if (pci_open(&h, &a, &was) != 0) {
+        g_tune_state = "left alone (no ISP1562 on PCI)";
+        LOGW(TAG, "EHCI: PCI settings left alone, no 1131:1562 found");
         return;
     }
-    /* The ISP1561's EHCI has the same PCI identity, but four ports and other offsets. */
-    if (op != 0x20 / 4 || (EHCI_RD(r, 1) & 0xf) != 2) {
+    word = was;
+    g_pci_test = 0;
+    if ((was >> 24) || !is_1562(&a)) {
         g_tune_state = "left alone (not an ISP1562)";
-        LOGW(TAG, "EHCI: register 6C left alone, CAPLENGTH %02x HCSPARAMS %08x are not an ISP1562's", op * 4,
-             (unsigned)EHCI_RD(r, 1));
-    } else if ((was = EHCI_RD(r, TUNE_REG)) == TUNE_OFF) {
-        /* Ours, from a session whose HmiMain was killed: there has been no reset of the controller since. */
-        g_tuned = !off;
-        if (off)
-            EHCI_WR(r, TUNE_REG, 0);
-        g_tune_state = off ? "put back to 0 (switched off)" : "3 (ring buffering and watermark off), found so";
-        LOGW(TAG, "EHCI: register 6C reads 3 at the start, left by an earlier session: %s (%08x now)",
-             off ? "put back to 0 (" CPL_USBRING_OFF ")" : "kept, back to 0 at this one's end",
-             (unsigned)EHCI_RD(r, TUNE_REG));
-    } else if (off || was) {
-        g_tune_state = off ? "left alone (switched off)" : "not 0 at the start, left alone";
-        LOGI(TAG, "EHCI: register 6C left alone%s, it reads %08x", off ? " (" CPL_USBRING_OFF ")" : "", (unsigned)was);
-    } else {
-        EHCI_WR(r, TUNE_REG, TUNE_OFF);
-        is = EHCI_RD(r, TUNE_REG);
-        g_tuned = is == TUNE_OFF;
-        if (g_tuned) {
-            g_tune_state = "3 (ring buffering and watermark off)";
-            LOGI(TAG, "EHCI: register 6C 0 -> 3, reads back 3: ring buffering and watermark off, if it is the ISP1564's");
-        } else {
-            EHCI_WR(r, TUNE_REG, 0);
-            g_tune_state = "absent";
-            LOGW(TAG, "EHCI: register 6C absent (3 written, %08x read; %08x after writing 0 again)", (unsigned)is,
-                 (unsigned)EHCI_RD(r, TUNE_REG));
+        LOGW(TAG, "EHCI: PCI settings left alone, it is not an ISP1562 (0C reads %08x)", (unsigned)was);
+        goto out;
+    }
+    if (((was & 0xff) != STOCK_LINE && (was & 0xff) != TEST_LINE) ||
+        ((was >> 8 & 0xff) != STOCK_LATENCY && (was >> 8 & 0xff) != TEST_LATENCY)) {
+        g_tune_state = "left alone (neither stock nor test)";
+        LOGW(TAG, "EHCI: PCI settings left alone, 0C reads %08x: neither the CIC's nor ours", (unsigned)was);
+        goto out;
+    }
+    if ((was & 0xffff) != (STOCK_LATENCY << 8 | STOCK_LINE)) {
+        int ok = pci_set(&a, STOCK_LINE, STOCK_LATENCY, &word) == 0;
+        LOGW(TAG, "EHCI: PCI 0C read %08x at the start, left by a session that was cut off: %s (%08x now)", (unsigned)was,
+             ok ? "put back" : "NOT PUT BACK", (unsigned)word);
+        if (!ok) {
+            g_pci_test = 1;              /* tried again at the end */
+            g_tune_state = "UNKNOWN (an earlier session's, not put back)";
+            goto out;
         }
     }
-    ehci_close(r, pci);
+    forced = pci_forced();
+    mode = forced >= 0 ? forced : pci_next();
+    was = word;
+    if (mode == PCI_TEST) {
+        g_pci_test = 1;
+        if (pci_set(&a, TEST_LINE, TEST_LATENCY, &word) != 0) {
+            uint32_t got = word;
+            word = was;                  /* what the rest of it should be */
+            g_pci_test = pci_set(&a, STOCK_LINE, STOCK_LATENCY, &word) != 0;
+            g_tune_state = g_pci_test ? "UNKNOWN (test values refused, not put back)" : "stock (test values refused)";
+            LOGW(TAG, "EHCI: PCI mode test: line 08 latency 80 written, but 0C reads %08x: put back, %08x now",
+                 (unsigned)got, (unsigned)word);
+            goto out;
+        }
+    }
+    g_tune_state = mode == PCI_TEST ? "test (line 08, latency 80)" : "stock (line 00, latency 20)";
+    if (forced >= 0)
+        LOGI(TAG, "EHCI: PCI mode %s, by its switch: 0C was %08x, %s, reads %08x", kPciName[mode], (unsigned)was,
+             mode == PCI_TEST ? "line 08 latency 80 written" : "nothing written", (unsigned)word);
+    else
+        LOGI(TAG, "EHCI: PCI mode %s, session %u of stock and %u of test: 0C was %08x, %s, reads %08x", kPciName[mode],
+             g_turn.n[PCI_STOCK], g_turn.n[PCI_TEST], (unsigned)was,
+             mode == PCI_TEST ? "line 08 latency 80 written" : "nothing written", (unsigned)word);
+out:
+    pci_close(h);
 }
 
 void cp_ehci_untune(void)
 {
-    volatile uint32_t *r;
-    unsigned op = 0;
-    uint32_t is;
-    int pci;
-    if (!g_tuned)                        /* set and cleared by the session's own thread only */
+    struct hc_at a;
+    uint32_t was = 0, word;
+    int h;
+    if (!g_pci_test)                     /* set and cleared by the session's own thread only */
         return;
-    if (!(r = ehci_open(&pci, &op)))
-        return;                          /* still set: the next session's start finds it so and takes it over */
-    if ((is = EHCI_RD(r, TUNE_REG)) == TUNE_OFF)
-        EHCI_WR(r, TUNE_REG, 0);
-    LOGI(TAG, "EHCI: register 6C %08x -> %08x at the session's end%s", (unsigned)is, (unsigned)EHCI_RD(r, TUNE_REG),
-         is == TUNE_OFF ? "" : ": it was changed during the session");
-    g_tuned = 0;
-    ehci_close(r, pci);
+    if (pci_open(&h, &a, &was) != 0) {
+        LOGW(TAG, "EHCI: PCI settings not put back, no 1131:1562 found: the next session's start does");
+        return;
+    }
+    word = was;
+    if (((was & 0xff) == STOCK_LINE || (was & 0xff) == TEST_LINE) &&
+        ((was >> 8 & 0xff) == STOCK_LATENCY || (was >> 8 & 0xff) == TEST_LATENCY)) {
+        g_pci_test = pci_set(&a, STOCK_LINE, STOCK_LATENCY, &word) != 0;
+        LOGI(TAG, "EHCI: PCI 0C %08x -> %08x at the session's end%s", (unsigned)was, (unsigned)word,
+             g_pci_test ? ": NOT PUT BACK, the next session's start tries again" : "");
+    } else {
+        g_pci_test = 0;
+        LOGW(TAG, "EHCI: PCI 0C reads %08x at the session's end, changed by another: left so", (unsigned)was);
+    }
+    pci_close(h);
 }
 
 const char *cp_ehci_tune_state(void)
@@ -790,7 +1021,11 @@ const char *cp_ehci_tune_state(void)
 #define FAST_TRIES 10                    /* while an interrupt waits for io-usb, 2 ms apart */
 #define FAST_MOVE_MS 30
 
-enum { FAST_ASE = 1, FAST_LIGHT = 2, FAST_FINISH = 4 };   /* what to do in the section */
+#define WATCH_MS 200                     /* after a step: the port is read every 5 ms, and has data moved? */
+#define WATCH_PORTS 10                   /* values of the port that are kept */
+
+/* What to do in the section, in this order from call to call. */
+enum { FAST_LIST = 1, FAST_HALT = 2, FAST_LIGHT = 4, FAST_FINISH = 8 };
 
 struct fast {
     volatile uint32_t *r, *token;        /* the registers, and the token of the queue it stands in */
@@ -802,7 +1037,7 @@ struct fast {
     /* what came of it */
     const char *refused;                 /* nothing was written, why; pending: worth another try */
     int pending, did;                    /* did: FAST_ bits */
-    int tuned;                           /* register 6C written again */
+    int cleared;                         /* by the stop: 1 PERIODICLISTBASE, 2 FRINDEX, 4 USBINTR, 8 CONFIGFLAG */
     uint32_t cmd, sts, intr, frindex, port0[2], port1[2], cmd1, sts1, sts_reset, periodic, config, config1;
     int ass_off_us, ass_on_us, halt_us, reset_us, run_us;    /* -1: not in its time */
     unsigned gap_us, held_us;            /* from RUN off to running again: SOFs were gone no longer; the whole section */
@@ -843,7 +1078,7 @@ static const char *fast_check(struct fast *f)
     return NULL;
 }
 
-/* The end of (b): the reset is over (or given up on), everything back and running. */
+/* The end of (b) and (c): it is halted, or its reset is over (or given up on). Everything back and running. */
 static void fast_start(struct fast *f)
 {
     volatile uint32_t *r = f->r;
@@ -856,13 +1091,11 @@ static void fast_start(struct fast *f)
         EHCI_WR(r, op + CONFIGFLAG, f->config);
     if (EHCI_RD(r, 2) & 1)                           /* HCCPARAMS: 64-bit addresses. Not the ISP1562 */
         EHCI_WR(r, op + CTRLDSSEGMENT, 0);
+    f->cleared = (EHCI_RD(r, op + PERIODICLISTBASE) != f->periodic) | (EHCI_RD(r, op + FRINDEX) != f->frindex) << 1 |
+                 (EHCI_RD(r, op + USBINTR) != f->intr) << 2 | ((f->config ^ f->config1) & 1) << 3;
     EHCI_WR(r, op + PERIODICLISTBASE, f->periodic);
     EHCI_WR(r, op + ASYNCLISTADDR, f->head);
     EHCI_WR(r, op + FRINDEX, f->frindex);
-    if (g_tuned && EHCI_RD(r, TUNE_REG) == 0) {      /* g_look is held by who started this thread */
-        EHCI_WR(r, TUNE_REG, TUNE_OFF);
-        f->tuned = 1;
-    }
     EHCI_WR(r, op + USBINTR, f->intr);
     EHCI_WR(r, op + USBCMD, base | CMD_RS);
     f->run_us = fast_poll(f, USBSTS, STS_HALTED, 0, FAST_RUN_US);
@@ -873,27 +1106,61 @@ static void fast_start(struct fast *f)
         EHCI_WR(r, op + USBCMD, base | CMD_RS | CMD_PSE | CMD_ASE | CMD_IAAD);
 }
 
-/* (b). f->cmd: USBCMD as io-usb had it. */
-static void fast_light_reset(struct fast *f)
+/* RUN off, and what a halt or a reset may clear. f->cmd: USBCMD as io-usb had it. */
+static void fast_stop(struct fast *f)
 {
     volatile uint32_t *r = f->r;
     unsigned op = f->op;
-    uint32_t base = f->cmd & ~(CMD_RS | CMD_PSE | CMD_ASE | CMD_IAAD);
-    f->did |= FAST_LIGHT;
     f->periodic = EHCI_RD(r, op + PERIODICLISTBASE);
     f->config = EHCI_RD(r, op + CONFIGFLAG);
     f->t_stop = FAST_NS();
-    EHCI_WR(r, op + USBCMD, base);
+    EHCI_WR(r, op + USBCMD, f->cmd & ~(CMD_RS | CMD_PSE | CMD_ASE | CMD_IAAD));
     f->halt_us = fast_poll(f, USBSTS, STS_HALTED, STS_HALTED, FAST_HALT_US);
     f->frindex = EHCI_RD(r, op + FRINDEX);
-    /* Also if it did not halt, as io-usb does: it is stuck, and only halting or the reset get it out of that. */
+}
+
+/* The rest of (c), after fast_stop(). Also if it did not halt, as io-usb does: only the reset gets it out of that. */
+static void fast_reset(struct fast *f)
+{
+    volatile uint32_t *r = f->r;
+    unsigned op = f->op;
+    f->did |= FAST_LIGHT;
     EHCI_WR(r, op + USBINTR, 0);
-    EHCI_WR(r, op + USBCMD, base | CMD_LHCRST);
+    EHCI_WR(r, op + USBCMD, (f->cmd & ~(CMD_RS | CMD_PSE | CMD_ASE | CMD_IAAD)) | CMD_LHCRST);
     f->reset_us = fast_poll(f, USBCMD, CMD_LHCRST, 0, FAST_RESET_US);
     if (f->reset_us < 0)
         f->unfinished = 1;               /* what is written now it would forget. No interrupt comes from it meanwhile */
     else
         fast_start(f);
+}
+
+/* (b): a controller that does not halt cannot be started again (RUN may be set only when it has): then (c) at once. */
+static void fast_halt(struct fast *f)
+{
+    f->did |= FAST_HALT;
+    fast_stop(f);
+    if (f->halt_us < 0)
+        fast_reset(f);
+    else
+        fast_start(f);
+}
+
+/* (a). 0, or -1: not possible now, or the schedule does not go off. */
+static int fast_list(struct fast *f)
+{
+    volatile uint32_t *r = f->r;
+    unsigned op = f->op;
+    if ((f->cmd & CMD_IAAD) || !(f->sts & STS_ASS))
+        return -1;
+    f->did |= FAST_LIST;
+    EHCI_WR(r, op + USBCMD, f->cmd & ~CMD_ASE);
+    f->ass_off_us = fast_poll(f, USBSTS, STS_ASS, 0, FAST_ASS_US);
+    if (f->ass_off_us < 0)
+        return -1;
+    EHCI_WR(r, op + ASYNCLISTADDR, f->head);         /* allowed with the schedule off, also while it runs */
+    EHCI_WR(r, op + USBCMD, f->cmd);
+    f->ass_on_us = fast_poll(f, USBSTS, STS_ASS, STS_ASS, FAST_ON_US);
+    return 0;
 }
 
 /* The section: no system call, nothing that waits for another thread. */
@@ -915,18 +1182,17 @@ static void fast_section(struct fast *f)
         f->refused = "nothing is connected any more";
         return;
     }
-    if (f->todo == FAST_ASE && !(f->cmd & CMD_IAAD) && (f->sts & STS_ASS)) {
-        f->did |= FAST_ASE;
-        EHCI_WR(r, op + USBCMD, f->cmd & ~CMD_ASE);
-        f->ass_off_us = fast_poll(f, USBSTS, STS_ASS, 0, FAST_ASS_US);
-        if (f->ass_off_us >= 0) {
-            EHCI_WR(r, op + USBCMD, f->cmd);
-            f->ass_on_us = fast_poll(f, USBSTS, STS_ASS, STS_ASS, FAST_ON_US);
-        }
+    if (!((f->port0[0] | (f->ports > 1 ? f->port0[1] : 0)) & PORT_ENABLED)) {
+        f->refused = "its port is not enabled any more";
+        return;
     }
-    /* ASE may be changed only while ASS agrees with it: a controller that does not even stop needs (b) at once. */
-    if (!(f->did & FAST_ASE) || f->ass_off_us < 0)
-        fast_light_reset(f);
+    /* ASE may be changed only while ASS agrees with it: a controller whose schedule does not go off needs (b) at once. */
+    if (f->todo == FAST_LIGHT) {
+        fast_stop(f);
+        fast_reset(f);
+    } else if (f->todo != FAST_LIST || fast_list(f) != 0) {
+        fast_halt(f);
+    }
 after:
     for (i = 0; i < f->ports; i++)
         f->port1[i] = EHCI_RD(r, op + PORTSC + i);
@@ -987,6 +1253,7 @@ static void fast_run(struct fast *f, int todo)
         f->pending = f->did = f->unfinished = 0;
         f->ass_off_us = f->ass_on_us = f->halt_us = f->reset_us = f->run_us = -1;
         f->gap_us = f->held_us = 0;
+        f->cleared = 0;
         if (fast_thread(f, todo) != 0) {
             f->refused = "no thread at that priority";
             return;
@@ -1028,44 +1295,75 @@ static int still_waiting(uint32_t qh, uint32_t td)
            (t[2] & 0x80);
 }
 
-/* How long after the section the controller took up what waited, in ms; -1 = not in FAST_MOVE_MS. */
-static int fast_moves(uint32_t qh, uint32_t td)
+/* The time after a step: was the ready transfer taken up, has data moved, and what did the phone's port do? */
+struct watch {
+    int taken, ms;                       /* taken up after that many ms, -1: not; how long it was watched */
+    int moved;                           /* as cp_ehci_fast_unwedge()'s moved says at the end */
+    unsigned port, n, reads;             /* which port; values kept; how often it was read */
+    struct {
+        uint32_t v;
+        int ms;
+    } at[WATCH_PORTS];
+};
+
+static void fast_watch(const struct fast *f, uint32_t qh, uint32_t td, int (*moved)(void *), void *user, struct watch *w)
 {
-    int ms;
-    for (ms = 0; ms <= FAST_MOVE_MS; ms += 2) {
-        if (!still_waiting(qh, td))
-            return ms;
-        sleep_ms(2);
+    uint64_t t0 = FAST_NS();
+    memset(w, 0, sizeof(*w));
+    w->taken = -1;
+    w->port = f->ports > 1 && !(f->port0[0] & PORT_CONNECTED);
+    for (;;) {
+        uint32_t v = EHCI_RD(f->r, f->op + PORTSC + w->port);
+        w->ms = (int)(cp_cycles_diff(FAST_NS(), t0) / 1000000u);
+        w->reads++;
+        if ((!w->n || w->at[w->n - 1].v != v) && w->n < WATCH_PORTS) {
+            w->at[w->n].v = v;
+            w->at[w->n++].ms = w->ms;
+        }
+        if (w->taken < 0 && !still_waiting(qh, td))
+            w->taken = w->ms;
+        if ((w->moved = moved ? moved(user) : 0) != 0 || w->ms >= WATCH_MS ||
+            (w->taken < 0 && w->ms >= FAST_MOVE_MS) || w->reads > WATCH_MS)
+            return;
+        sleep_ms(5);
     }
-    return -1;
 }
 
-static void fast_log(const struct fast *f, int moves)
+static void fast_log(const struct fast *f, const struct watch *w)
 {
-    char how[300] = "";
+    char how[340] = "", port[WATCH_PORTS * 17 + 1] = "";
+    unsigned i, at = 0;
     if (f->refused) {
         cp_hangrec(CP_LOG_WARN, TAG, "EHCI: left alone, %s (USBCMD %08x USBSTS %08x USBINTR %08x, priority %d)%s", f->refused,
-                   (unsigned)f->cmd, (unsigned)f->sts, (unsigned)f->intr, f->prio, moves >= 0 ? ": it runs again" : "");
+                   (unsigned)f->cmd, (unsigned)f->sts, (unsigned)f->intr, f->prio, w->taken >= 0 ? ": it runs again" : "");
         return;
     }
-    if (f->did & FAST_LIGHT)
-        snprintf(how, sizeof(how), "%slight reset, no SOFs for %u us at most (halted after %d, reset %d, running %d us), "
-                 "USBSTS %08x then, CONFIGFLAG %x/%x, FRINDEX %04x, async list from %08x%s",
-                 f->did & FAST_ASE ? "async schedule did not go off in its time; " : "", f->gap_us, f->halt_us,
+    if (f->did & (FAST_HALT | FAST_LIGHT))
+        snprintf(how, sizeof(how), "%s%s, no SOFs for %u us at most (halted after %d, reset %d, running %d us), "
+                 "USBSTS %08x then, CONFIGFLAG %x/%x, FRINDEX %04x, async list from %08x, cleared %x",
+                 f->did & FAST_LIST ? "async schedule did not go off in its time; " : "",
+                 !(f->did & FAST_LIGHT) ? "step 2, halted and started" :
+                 f->did & FAST_HALT ? "step 2, did not halt: light reset" : "step 3, light reset", f->gap_us, f->halt_us,
                  f->reset_us, f->run_us, (unsigned)f->sts_reset, (unsigned)f->config, (unsigned)f->config1,
-                 (unsigned)f->frindex, (unsigned)f->head, f->tuned ? ", register 6C written again" : "");
+                 (unsigned)f->frindex, (unsigned)f->head, (unsigned)f->cleared);
     else
-        snprintf(how, sizeof(how), "async schedule off (ASS after %d us) and on (%d us)", f->ass_off_us, f->ass_on_us);
+        snprintf(how, sizeof(how), "step 1, async schedule off (ASS after %d us), list from %08x, and on (%d us)",
+                 f->ass_off_us, (unsigned)f->head, f->ass_on_us);
     cp_hangrec(CP_LOG_WARN, TAG, "EHCI: %s; %u us in all at priority %d; ports %08x %08x -> %08x %08x, USBCMD %08x -> %08x, "
-                                 "USBSTS %08x -> %08x: %s (%d ms)", how, f->held_us, f->prio, (unsigned)f->port0[0],
+                                 "USBSTS %08x -> %08x", how, f->held_us, f->prio, (unsigned)f->port0[0],
                (unsigned)f->port0[1], (unsigned)f->port1[0], (unsigned)f->port1[1], (unsigned)f->cmd,
-               (unsigned)f->cmd1, (unsigned)f->sts, (unsigned)f->sts1, moves >= 0 ? "it runs again" : "STILL STUCK",
-               moves >= 0 ? moves : FAST_MOVE_MS);
+               (unsigned)f->cmd1, (unsigned)f->sts, (unsigned)f->sts1);
+    for (i = 0; i < w->n; i++)
+        at += (unsigned)snprintf(port + at, sizeof(port) - at, " %08x@%d", (unsigned)w->at[i].v, w->at[i].ms);
+    cp_hangrec(CP_LOG_WARN, TAG, "EHCI: %s; port %u in %d ms after it, %u reads, changes (value@ms):%s",
+               w->moved > 0 ? "DATA MOVES" : w->moved < 0 ? "the iPhone is gone or a transfer ended with an error" :
+               w->taken >= 0 ? "it runs again, no data yet" : "STILL STUCK", w->port, w->ms, w->reads, port);
 }
 
-int cp_ehci_fast_unwedge(void)
+int cp_ehci_fast_unwedge(int (*moved)(void *user), void *user)
 {
     struct fast f;
+    struct watch w;
     volatile uint32_t *page = NULL;
     uint32_t qh = 0, td = 0, at, q[7];
     int pci, i, step, rc = -1;
@@ -1092,14 +1390,20 @@ int cp_ehci_fast_unwedge(void)
         cp_hangrec(CP_LOG_WARN, TAG, "EHCI: left alone, its list has no head");
         goto out;
     }
-    for (step = FAST_ASE; step <= FAST_LIGHT && rc != 1; step++) {
-        int ms;
-        if (fast_stands(&f) != 0) {
-            ms = fast_moves(qh, td);
-            cp_hangrec(CP_LOG_WARN, TAG, "EHCI: left alone, the list %s", ms >= 0 ? "moves again" : "moves, not that queue, or "
-                                                                                           "cannot be read");
-            if (ms >= 0)
+    for (step = FAST_LIST; step <= FAST_LIGHT; step <<= 1) {
+        int m = moved ? moved(user) : 0;
+        if (m) {
+            cp_hangrec(CP_LOG_WARN, TAG, "EHCI: no %sstep, %s", rc < 0 ? "" : "further ",
+                       m > 0 ? "data moves" : "the iPhone is gone or a transfer ended with an error");
+            if (m > 0)
                 rc = 1;
+            break;
+        }
+        if (fast_stands(&f) != 0) {
+            if (!still_waiting(qh, td))
+                rc = 1;
+            cp_hangrec(CP_LOG_WARN, TAG, "EHCI: left alone, the list %s", rc == 1 ? "moves again" : "moves, not that queue, or "
+                                                                                          "cannot be read");
             break;
         }
         page = (volatile uint32_t *)mmap_device_memory(NULL, 0x1000, PROT_READ | PROT_NOCACHE, 0, f.at & ~0xfffu);
@@ -1108,16 +1412,22 @@ int cp_ehci_fast_unwedge(void)
         f.token = page + (f.at & 0xfff) / 4 + 6;
         fast_run(&f, step);
         munmap_device_memory((void *)page, 0x1000);
-        ms = fast_moves(qh, td);
-        fast_log(&f, ms);
-        if (ms >= 0)
+        fast_watch(&f, qh, td, moved, user, &w);
+        fast_log(&f, &w);
+        if (w.taken >= 0 || w.moved > 0)
             rc = 1;                      /* also if nothing was done here: then something else got it going */
         else if (!f.refused)
             rc = 0;
-        if (f.refused)
+        if (w.moved || f.refused || (f.did & FAST_LIGHT))
             break;
-        if (f.did & FAST_LIGHT)
-            break;
+        if (rc == 1) {                   /* it took that one up, but no data came: has it stopped again? */
+            if (!stuck_early(f.r, f.op) || !waiting_queue(f.r, f.op, &qh, &td))
+                break;
+            cp_hangrec(CP_LOG_WARN, TAG, "EHCI: it has stopped again");
+            rc = 0;
+        }
+        if (f.did & FAST_HALT)
+            step = FAST_HALT;            /* the first step went on to it */
     }
 out:
     ehci_close(f.r, pci);
@@ -1319,6 +1629,7 @@ int cp_iousb_stop(void)
 {
     int pid = io_usb_pid(), h, rc = 0;
     struct hc_was was[3];
+    cp_ehci_untune();                    /* nothing, unless the session's end could not put the PCI settings back */
     if (pid < 0) {
         LOGE(TAG, "cannot look for io-usb: /proc errno %d", errno);
         return -1;
@@ -1449,8 +1760,10 @@ void cp_ehci_log_queues(int quick)
     (void)quick;
 }
 
-int cp_ehci_fast_unwedge(void)
+int cp_ehci_fast_unwedge(int (*moved)(void *user), void *user)
 {
+    (void)moved;
+    (void)user;
     return -1;
 }
 
@@ -1483,8 +1796,9 @@ int cp_ehci_port_cycle(int off_ms)
     return -1;
 }
 
-int cp_ehci_async_stuck(void)
+int cp_ehci_async_stuck(int early)
 {
+    (void)early;
     return -1;
 }
 

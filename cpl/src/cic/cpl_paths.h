@@ -330,9 +330,11 @@
  * CP_USB_SMALL_IN in usb_qnx.c), but of 16384 as before. Read at each wired
  * connect. */
 #define CPL_USBSMALL_OFF CPL_DIR "/usbsmall.off"
-/* Exists: the USB controller's register 0x6C is left as it is, but for a 3
- * an earlier session left there (usb_recover_qnx.h, cp_ehci_tune). Read at each wired connect. */
-#define CPL_USBRING_OFF CPL_DIR "/usbring.off"
+/* The USB controller's PCI cache line size and latency timer (usb_recover_qnx.h, cp_ehci_tune): by itself sessions with
+ * the CIC's values and with test values take turns. usbpci.off exists: always the CIC's. usbpci.txt: "stock" or "test" for
+ * every session. Read at each wired connect. */
+#define CPL_USBPCI_OFF CPL_DIR "/usbpci.off"
+#define CPL_USBPCI_TXT CPL_DIR "/usbpci.txt"
 /* The display size offered to the phone, "WxH" or "WxH@FPS" (cpl_res.h),
  * instead of 1280x480 (and of field50.on's). A size below 1280x480 without a
  * rate gets CPL_F50_FPS; a rate replaces maxfps.txt. */

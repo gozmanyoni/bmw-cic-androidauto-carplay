@@ -20,26 +20,30 @@ void cp_ehci_log_chip(const char *when);
  * two. Only reads. */
 void cp_ehci_log_queues(int quick);
 
-/* 1 = the controller has stopped running its bulk and control queues: over 60 ms it did not take up a transfer that is
- * ready in a queue with nothing before it (while it runs that is a matter of microseconds, also with a phone that
- * accepts nothing). 0 = no sign of that, -1 = not known. Only reads. */
-int cp_ehci_async_stuck(void);
+/* 1 = the controller has stopped running its bulk and control queues, 0 = no sign of that, -1 = not known. Only reads.
+ * early, after a few 100 ms of silence: only on the whole picture of the recorded hangs, the same five times within 60 ms:
+ * a bulk IN active that has got a part of its bytes, a bulk OUT ready in a queue with nothing before it but not taken
+ * up, no queue and not the list pointer moved, while the frames count on and the phone's port is enabled. A phone that
+ * is idle, asleep or slow does not look like that: a controller that runs takes up a ready transfer within microseconds.
+ * Else: over 60 ms such a ready transfer was not taken up, whatever the rest looks like. */
+int cp_ehci_async_stuck(int early);
 
-/* After cp_ehci_async_stuck() said 1: gets the controller going again while io-usb runs and the phone stays connected, by
- * its async schedule off and on, or a light reset with the SOFs gone for well under 3 ms. Logged, also into an open hang
- * record. 1 = it took up what waited, 0 = it did not, -1 = not tried (nothing was changed). */
-int cp_ehci_fast_unwedge(void);
+/* After cp_ehci_async_stuck() said 1: gets the controller going again while io-usb runs and the phone stays connected.
+ * Three steps, until one works: its async schedule off and on from the head of its list, halted and started, a light
+ * reset; the SOFs gone for well under 3 ms. moved (may be NULL) is asked before each and every 5 ms for up to 200 ms after
+ * it: 1 = data has moved since the call, 0 = not yet, -1 = the phone is gone or a transfer ended with an error (then
+ * nothing more is done). Logged with the port's register over that time, also into an open hang record.
+ * 1 = it took up what waited, or data moves, 0 = neither, -1 = not tried (nothing was changed). */
+int cp_ehci_fast_unwedge(int (*moved)(void *user), void *user);
 
-/* Turns off the ISP156x's buffering ahead of the PCI bus ("ring buffering" of IN data, "watermark" of OUT data) by its
- * register 0x6C, for the session: only the ISP1564's data sheet describes it, the ISP1562's calls it reserved. So only on
- * a 1131:1562 with the ISP1562's register layout, only if it reads 0 (or already 3: left by a session whose process was
- * killed, and taken over; with CPL_USBRING_OFF put back to 0), and if it then does not read back what was written it
- * is set to 0 again. Logged. Until cp_ehci_untune(), cp_ehci_fast_unwedge() writes it again if a reset cleared it; the
- * recoveries that reset the whole controller are only run before a session's start, so before this. */
+/* The controller's PCI cache line size and latency timer for this session: as the CIC sets them (stock: 00, 20) and test
+ * values (08, 80), in turns from session to session (noted in CPL_STATE_DIR/usbpci_last.txt), unless CPL_USBPCI_OFF or
+ * CPL_USBPCI_TXT say which. Only on a 1131:1562 with the ISP1562's register layout, only if it has the one or the other
+ * now; test values left by a session whose process was killed are put back first. Logged. */
 void cp_ehci_tune(void);
-/* At the session's end: back to 0, if cp_ehci_tune() changed it. */
+/* At the session's end: back to stock, if cp_ehci_tune() changed them. */
 void cp_ehci_untune(void);
-/* What cp_ehci_tune() last came to, a few words for the log. */
+/* The session's mode, a few words for the log; stays after cp_ehci_untune(). */
 const char *cp_ehci_tune_state(void);
 
 /* Something on an EHCI-owned port: 1, nothing: 0, not known: -1. */

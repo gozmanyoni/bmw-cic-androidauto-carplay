@@ -8,8 +8,8 @@
 
 #include "cp_log.h"
 
-#define CP_HANGREC_MAX (8u << 10)        /* bytes of one record; the rest is cut */
-#define CP_HANGREC_FILE_MAX (16u << 10)
+#define CP_HANGREC_MAX (12u << 10)        /* bytes of one record; the rest is cut */
+#define CP_HANGREC_FILE_MAX (24u << 10)
 
 /* Starts a record in memory; goes on with one that is open. */
 void cp_hangrec_open(void);

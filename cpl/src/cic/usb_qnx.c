@@ -54,6 +54,7 @@
 #ifdef CP_USBDI_H          /* a host test's stand-in for libusbdi */
 #include CP_USBDI_H
 #else
+#include <sys/mman.h>
 #include <sys/usbdi.h>
 #include "usb_hangrec.h"
 #include "usb_recover_qnx.h"
@@ -68,9 +69,11 @@
 #define CTL_TIMEOUT_MS 2000
 #define OUT_TIMEOUT_MS 5000
 /* A write still out after this long, with nothing coming in either: is it the controller (cp_ehci_async_stuck)? Looked
- * at again every second. In the cars' logs a write took 25 ms at most, while an idle phone may send nothing for
- * seconds: that alone says nothing. */
-#define OUT_LOOK_MS 2000
+ * at again every OUT_AGAIN_MS. In the cars' logs a write took 25 ms at most, while an idle phone may send nothing for
+ * seconds: that alone says nothing. Up to OUT_SURE_MS only the whole picture of a hang counts. */
+#define OUT_LOOK_MS 300
+#define OUT_AGAIN_MS 250
+#define OUT_SURE_MS 2000
 /* The largest bulk IN transfer, NCM and usbmux, unless CPL_USBSMALL_OFF: also the smallest NTB size a host may ask for.
  * One full-size frame makes an NTB of three full packets and a short one; the recorded hangs all came with a transfer of
  * four full packets or more. */
@@ -448,6 +451,8 @@ static pthread_mutex_t g_guard_lock = PTHREAD_MUTEX_INITIALIZER;
 static struct guard {
     volatile uint32_t *at;                  /* NULL: free */
     const char *name;
+    uint32_t phys;                          /* where the controller writes: the guard's physical address, 0: not known */
+    unsigned size;                          /* of the buffer before it */
 } g_guard[MAX_GUARDS];                      /* under g_guard_lock, as is their memory's end */
 static unsigned g_overruns;                 /* under g_guard_lock */
 
@@ -458,8 +463,22 @@ static void guard_fill(volatile uint32_t *at)
         at[i] = GUARD_WORD(i);
 }
 
-static void guard_add(uint8_t *at, const char *name)
+/* The physical address of libusbdi's memory at p, 0: not known. */
+static uint32_t phys_of(const uint8_t *p)
 {
+#if defined(__SH4__) && !defined(CP_USBDI_H)
+    off64_t phys = 0;
+    size_t contig = 0;
+    return mem_offset64((void *)p, NOFD, 1, &phys, &contig) == 0 ? (uint32_t)phys : 0;
+#else
+    return (uint32_t)(uintptr_t)p;
+#endif
+}
+
+/* at: the end of the buffer of size bytes. */
+static void guard_add(uint8_t *at, const char *name, size_t size)
+{
+    uint32_t phys = phys_of(at);
     int i;
     guard_fill((volatile uint32_t *)(void *)at);
     pthread_mutex_lock(&g_guard_lock);
@@ -468,6 +487,8 @@ static void guard_add(uint8_t *at, const char *name)
     if (i < MAX_GUARDS) {
         g_guard[i].at = (volatile uint32_t *)(void *)at;
         g_guard[i].name = name;
+        g_guard[i].phys = phys;
+        g_guard[i].size = (unsigned)size;
     }
     pthread_mutex_unlock(&g_guard_lock);
 }
@@ -486,15 +507,18 @@ static void guard_del(uint8_t *at)
  * phone's: not that) and filled again. Under g_guard_lock. */
 static unsigned guard_check(volatile uint32_t *at, const char *name)
 {
-    unsigned i, end = 0;
+    unsigned i, end = 0, first = 0;
     for (i = 0; i < GUARD_WORDS; i++)
-        if (at[i] != GUARD_WORD(i))
+        if (at[i] != GUARD_WORD(i)) {
+            if (!end)
+                first = i * 4;
             end = (i + 1) * 4;
+        }
     if (!end)
         return 0;
     if (g_overruns++ < 20)
-        cp_hangrec(CP_LOG_ERROR, TAG, "%s: OVERRUN, the controller wrote past the end of the buffer: %u of %u guard bytes",
-                   name, end, IN_GUARD);
+        cp_hangrec(CP_LOG_ERROR, TAG, "%s: OVERRUN, the controller wrote past the end of the buffer: %u of %u guard bytes, "
+                                      "changed from offset %u to %u", name, end, IN_GUARD, first, end - 1);
     guard_fill(at);
     return end;
 }
@@ -512,15 +536,21 @@ static void guard_look(uint8_t *at, const char *name)
 
 static void guard_evidence(void)
 {
-    unsigned i, n = 0, bad = 0;
+    char text[MAX_GUARDS * 34 + 1] = "";
+    unsigned i, n = 0, bad = 0, at = 0;
     pthread_mutex_lock(&g_guard_lock);
     for (i = 0; i < MAX_GUARDS; i++)
         if (g_guard[i].at) {
             n++;
             bad += guard_check(g_guard[i].at, g_guard[i].name) != 0;
+            if (at < sizeof(text))
+                at += (unsigned)snprintf(text + at, sizeof(text) - at, " %s %08x+%u", g_guard[i].name,
+                                         (unsigned)(g_guard[i].phys - (g_guard[i].phys ? g_guard[i].size : 0)),
+                                         g_guard[i].size);
         }
     cp_hangrec(CP_LOG_INFO, TAG, "guard bytes after the bulk IN buffers: %u of %u changed; overruns so far: %u", bad, n,
                g_overruns);
+    cp_hangrec(CP_LOG_INFO, TAG, "bulk IN buffers (physical address+bytes, guard bytes after each):%s", text);
     pthread_mutex_unlock(&g_guard_lock);
 }
 
@@ -530,8 +560,8 @@ static void hang_evidence(const char *when, int quick)
 {
     uint32_t now = (uint32_t)now_ms();
     int i;
-    cp_hangrec(CP_LOG_INFO, TAG, "last bulk IN %u ms ago, last bulk OUT %u ms ago", (unsigned)(now - g_last_in),
-               (unsigned)(now - g_last_out));
+    cp_hangrec(CP_LOG_INFO, TAG, "last bulk IN %u ms ago, last bulk OUT %u ms ago, PCI mode %s", (unsigned)(now - g_last_in),
+               (unsigned)(now - g_last_out), cp_ehci_tune_state());
     for (i = 0; i < 2; i++) {
         char text[IN_LOG * 22 + 1];
         in_log_text(&g_in_log[i], now, text, sizeof(text));
@@ -1275,7 +1305,7 @@ static int in_setup(struct xfer *x, size_t size, const char **mode)
         }
         x->ib[i].buf = (uint8_t *)(((uintptr_t)x->ib[i].mem + OC_LINE - 1) & ~(uintptr_t)(OC_LINE - 1));
         x->ib[i].view = x->ib[i].buf;
-        guard_add(x->ib[i].buf + size, x->name);
+        guard_add(x->ib[i].buf + size, x->name, size);
     }
     x->cached = 0;
 #if IN_ALIAS
@@ -1397,6 +1427,32 @@ static int in_quiet(int ms)
     return (uint32_t)now_ms() - g_last_in >= (uint32_t)ms;
 }
 
+/* For cp_ehci_fast_unwedge(): 1 = a transfer has completed since, -1 = the phone is gone or x's write ended with an
+ * error, 0 = neither. */
+struct unstick_look {
+    struct qdev *q;
+    struct xfer *x;
+    uint32_t in0, out0;
+};
+
+static int unstick_moved(void *user)
+{
+    struct unstick_look *l = user;
+    _uint32 st = 0, got = 0;
+    int done;
+    if (l->q->gone)
+        return -1;
+    if (g_last_in != l->in0 || g_last_out != l->out0)
+        return 1;
+    pthread_mutex_lock(&l->x->m);
+    done = l->x->done;
+    pthread_mutex_unlock(&l->x->m);
+    if (!done)
+        return 0;
+    usbd_urb_status(l->x->urb, &st, &got);
+    return (st & USBD_URB_STATUS_MASK) == USBD_STATUS_CMP ? 1 : -1;
+}
+
 /* q's controller was seen stopped while x's write was out; n: g_unstick_n before that look. 1 = data moves again (or
  * the write is done), 0 = no: the link is dead. Both writers may come at once: one gets the controller going
  * (cp_ehci_fast_unwedge), the other waits for the outcome. Its write stays submitted throughout, as do the readers'. */
@@ -1405,6 +1461,7 @@ static int unstick(struct qdev *q, struct xfer *x, unsigned n)
     uint32_t in0 = g_last_in, out0 = g_last_out;
     int64_t t0;
     int nth, rc, off, el = 0, ok = 0, ended = 0, again, in_ms = -1, out_ms = -1;
+    struct unstick_look look;
     pthread_mutex_lock(&g_mx);
     if (g_unstick_on || g_unstick_n != n) {
         while (g_unstick_on && !q->gone) {
@@ -1435,6 +1492,10 @@ static int unstick(struct qdev *q, struct xfer *x, unsigned n)
     cp_hangrec(CP_LOG_WARN, TAG, "USB hangs (%s): the controller has stopped running its queues. Attempt %d of %d in "
                                  "this session to get it going", x->name, nth, UNSTICK_MAX);
     hang_evidence("at the hang", 1);
+    look.q = q;
+    look.x = x;
+    look.in0 = in0;
+    look.out0 = out0;
     off = access(CPL_USBFAST_OFF, F_OK) == 0;
     t0 = now_ms();
     pthread_mutex_lock(&g_mx);
@@ -1442,9 +1503,9 @@ static int unstick(struct qdev *q, struct xfer *x, unsigned n)
     pthread_mutex_unlock(&g_mx);
     if (off) {
         cp_hangrec(CP_LOG_WARN, TAG, "left alone (" CPL_USBFAST_OFF "): on to the recovery by the port");
-    } else if ((rc = cp_ehci_fast_unwedge()) != 1) {
-        cp_hangrec(CP_LOG_ERROR, TAG, "the controller %s: on to the recovery by the port",
-                   rc == 0 ? "does not get going" : "was left alone");
+    } else if ((rc = cp_ehci_fast_unwedge(unstick_moved, &look)) != 1) {
+        cp_hangrec(CP_LOG_ERROR, TAG, "the controller %s%s", rc == 0 ? "does not get going" : "was left alone",
+                   q->gone ? ": the iPhone is gone" : ": on to the recovery by the port");
     } else {
         for (;;) {
             _uint32 st = 0, got = 0;
@@ -1491,25 +1552,28 @@ static int unstick(struct qdev *q, struct xfer *x, unsigned n)
  * help. */
 static int out_wait(struct qdev *q, struct xfer *x)
 {
+    int64_t t0 = now_ms();
     int ms;
     if (xfer_wait(x, OUT_LOOK_MS))
         return 1;
-    for (ms = OUT_LOOK_MS; ms < OUT_TIMEOUT_MS && !q->gone; ms += 1000) {
+    while ((ms = (int)(now_ms() - t0)) < OUT_TIMEOUT_MS && !q->gone) {
+        int sure = ms >= OUT_SURE_MS && in_quiet(OUT_SURE_MS - 500);
         unsigned n;
         pthread_mutex_lock(&g_mx);
         n = g_unstick_n;
         pthread_mutex_unlock(&g_mx);
-        if (in_quiet(OUT_LOOK_MS - 500) && cp_ehci_async_stuck() == 1) {
+        if (in_quiet(OUT_LOOK_MS) &&
+            (cp_ehci_async_stuck(1) == 1 || (sure && cp_ehci_async_stuck(0) == 1))) {
             if (!unstick(q, x, n)) {
                 x->stuck = 1;
                 break;
             }
-            ms = OUT_LOOK_MS - 1000;     /* the write's time starts again: UNSTICK_MAX times at most */
+            t0 = now_ms();               /* the write's time starts again: UNSTICK_MAX times at most */
         }
-        if (xfer_wait(x, 1000))
+        if (xfer_wait(x, OUT_AGAIN_MS))
             return 1;
     }
-    x->timed_out = ms;
+    x->timed_out = (int)(now_ms() - t0);
     return 0;
 }
 
@@ -1592,7 +1656,7 @@ static int phone_out(struct qdev *q, struct xfer *x, const uint8_t *data, size_t
     int rc;
     x->timed_out = x->stuck = 0;
     rc = bulk_out(q, x, data, len);
-    if (rc != 0 && x->timed_out && !q->gone && in_quiet(x->timed_out - 500))
+    if (rc != 0 && x->timed_out && !q->gone && in_quiet(x->stuck ? OUT_LOOK_MS : x->timed_out - 500))
         link_dead(q, x->name, x->timed_out, x->stuck);
     else if (rc != 0 && x->stuck && !g_dead)
         cp_hangrec_close();              /* unstick()'s; with g_dead the other writer's link_dead() ends it */
@@ -1626,7 +1690,7 @@ static int bulk_in(struct xfer *x, uint8_t *out, size_t cap, int timeout_ms)
             if (xfer_room(x, req + IN_GUARD) != 0)
                 return -1;
             x->guard = req;
-            guard_add(x->buf + req, x->name);
+            guard_add(x->buf + req, x->name, req);
         }
         if (xfer_submit(x, URB_DIR_IN | URB_SHORT_XFER_OK, req) != 0)
             return -1;
