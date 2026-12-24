@@ -110,6 +110,29 @@ int ncm_parse_transfer(const uint8_t *buf, size_t len, ncm_datagram_fn fn, void 
     return count;
 }
 
+size_t ncm_whole_blocks(const uint8_t *buf, size_t len, size_t *block)
+{
+    size_t off = 0;
+    *block = 0;
+    while (off < len) {
+        const uint8_t *b = buf + off;
+        size_t left = len - off, n;
+        if (left < NCM_NTH16_LEN)
+            return memcmp(b, "NCMH", left < 4 ? left : 4) == 0 ? off : len;
+        if (memcmp(b, "NCMH", 4) != 0 || le16(b + 4) != NCM_NTH16_LEN)
+            return len;
+        n = le16(b + 8);
+        if (n == 0)
+            return len;
+        if (n > left) {
+            *block = n;
+            return off;
+        }
+        off += n;
+    }
+    return len;
+}
+
 int ncm_build_ntb16(const struct ncm_params *p, uint16_t sequence, size_t len, uint8_t *out,
                     size_t cap, size_t *frame_offset)
 {

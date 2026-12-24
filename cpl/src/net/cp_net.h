@@ -33,9 +33,15 @@ const char *cp_net_mac(const struct cp_net *n);
  * Call before ncm->free. */
 void cp_net_stop(struct cp_net *n);
 
+/* For the session's summary line, of the last NCM link: *cap the NTB size asked for that the phone took, or 0 when it
+ * refused or did not keep to it, *largest the largest NTB it sent. */
+void cp_net_ntb_sizes(unsigned *cap, unsigned *largest);
+
 /* How TCP data is acknowledged: once lwIP has handled all frames of one bulk IN transfer (in the NCM reader, under
  * the core lock), one ACK for everything not yet acknowledged, instead of lwIP's fast timer; no ACK within the
- * transfer. No segment waits for the timer. Duplicate ACKs (a segment out of order), a FIN's ACK and window updates
+ * transfer. With small transfers (cp_usb_ncm.in_size: a full-size segment each) instead one for every
+ * CP_NET_ETH_ACK_EVERY segments, and for fewer once nothing has come for ACK_QUIET_MS or the first has waited that long,
+ * as on the wireless link. No segment waits for the timer. Duplicate ACKs (a segment out of order), a FIN's ACK and window updates
  * are not held.
  * lwipopts.h's LWIP_HOOK_TCP_INPACKET_PCB, for a segment with data on an ESTABLISHED pcb, before lwIP handles it:
  * clears TF_ACK_DELAY so that lwIP's tcp_ack() only marks the ACK, for frames the NCM reader hands in (its flush

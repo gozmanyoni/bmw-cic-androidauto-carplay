@@ -78,6 +78,7 @@
 #include "video.h"
 #include "rgb_mailbox.h"
 #include "usb_qnx.h"
+#include "usb_recover_qnx.h"
 #include "usb_rtl8821cu_qnx.h"
 #include "voice_qnx.h"
 #include "net/cp_mdns.h"
@@ -1793,6 +1794,54 @@ static void cpu_log(const struct cpu_mark *a, const struct cpu_mark *b)
     LOGI(TAG, "timing cpu %.1f s: SH4 %s, HmiMain process %s", span / 1e9, idle, proc);
 }
 
+/* The wired session's USB, while the picture is there: one line at its end and every USB_SUM_MIN minutes, to compare
+ * sessions with. */
+#define USB_SUM_MIN 5
+struct usb_sum {
+    long long ns, idle_ns, proc_ns, next_ns;
+    unsigned in, out;            /* transfers in that time */
+    struct cp_usb_qnx_counts at;
+};
+
+/* From mark a to b the session was streaming (on), or not: then only the counts are noted. */
+static void usb_sum_add(struct usb_sum *u, const struct cpu_mark *a, const struct cpu_mark *b, int on)
+{
+    struct cp_usb_qnx_counts c;
+    cp_usb_qnx_counts(&c);
+    if (on) {
+        u->ns += b->at_ns - a->at_ns;
+        u->idle_ns += b->idle_ns - a->idle_ns;
+        u->proc_ns += b->proc_ns - a->proc_ns;
+        u->in += c.in - u->at.in;
+        u->out += c.out - u->at.out;
+    }
+    u->at = c;
+}
+
+static void usb_sum_log(struct usb_sum *u, int end)
+{
+    struct cp_usb_qnx_counts c;
+    unsigned cap, largest;
+    double secs = (double)u->ns / 1e9;
+    char ntb[48];
+    if (!end && u->ns < u->next_ns)
+        return;
+    u->next_ns = u->ns + USB_SUM_MIN * 60000000000LL;
+    if (!end && !u->ns)
+        return;
+    cp_usb_qnx_counts(&c);
+    cp_net_ntb_sizes(&cap, &largest);
+    if (cap)
+        snprintf(ntb, sizeof(ntb), "%u agreed", cap);
+    else
+        snprintf(ntb, sizeof(ntb), "not agreed");
+    LOGI(TAG, "USB session %s: NTB size %s (largest received %u), usbmux reads %u, register 6C %s | %.1f min of streaming: "
+              "%.0f IN/s, %.0f OUT/s, SH4 busy %.1f%%, HmiMain process %.1f%% | %u USB hangs, %u of them got going again",
+         end ? "end" : "so far", ntb, largest, c.mux_read, cp_ehci_tune_state(), secs / 60, secs > 0 ? u->in / secs : 0.0,
+         secs > 0 ? u->out / secs : 0.0, secs > 0 ? 100.0 - 100.0 * (double)u->idle_ns / (double)u->ns : 0.0,
+         secs > 0 ? 100.0 * (double)u->proc_ns / (double)u->ns : 0.0, c.hangs, c.moved);
+}
+
 /* ---------------- worker ---------------- */
 int cicplay_stopping(void);
 static void on_usb_restart(int up);
@@ -2180,6 +2229,9 @@ static void *worker(void *arg)
     int night_was = -1;
     int voice_was = 0, conn_was = 0, prompt_was = 0, pconn_was = 0, il_was_active = 0;
     struct cpu_mark cpu_a;
+    struct usb_sum usb_sum;
+    memset(&usb_sum, 0, sizeof(usb_sum));
+    usb_sum.next_ns = USB_SUM_MIN * 60000000000LL;
     cpu_read(&cpu_a);
     while (!g_stop && !g_closed) {
         struct timespec now;
@@ -2322,17 +2374,25 @@ static void *worker(void *arg)
             cpu_read(&cpu_b);
             if (cpu_b.at_ns - cpu_a.at_ns >= CPU_WINDOW_MS * 1000000LL) {
                 cpu_log(&cpu_a, &cpu_b);
+                if (usb_open) {
+                    usb_sum_add(&usb_sum, &cpu_a, &cpu_b, 1);
+                    usb_sum_log(&usb_sum, 0);
+                }
                 cpu_a = cpu_b;
             }
             il_tick(il_now_us());          /* the knob-latency line (input_latency.h) */
             il_was_active = 1;
         } else {
             cpu_read(&cpu_a);
+            if (usb_open)
+                usb_sum_add(&usb_sum, &cpu_a, &cpu_a, 0);
             if (il_was_active)
                 il_end(il_now_us());
             il_was_active = 0;
         }
     }
+    if (usb_open)                          /* without the last, unfinished CPU_WINDOW_MS */
+        usb_sum_log(&usb_sum, 1);
 
 stop:
     if (input_running)

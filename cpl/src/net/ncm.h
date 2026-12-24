@@ -57,6 +57,11 @@ typedef void (*ncm_datagram_fn)(void *user, const uint8_t *frame, size_t len);
  * block is not an NTB16 (nothing is handed over then). */
 int ncm_parse_transfer(const uint8_t *buf, size_t len, ncm_datagram_fn fn, void *user);
 
+/* How many of the first len bytes are whole blocks, for a transfer that may go on in the next read. What follows them is
+ * the start of a block of *block bytes (0: its header is not all there). A block that does not say how long it is, and
+ * bytes that are no NTB16, count as whole: ncm_parse_transfer() judges them. */
+size_t ncm_whole_blocks(const uint8_t *buf, size_t len, size_t *block);
+
 /* Lays out an NTB16 carrying one datagram of len bytes, following the
  * function's out_alignment/out_divisor/out_remainder: writes NTH16 + NDP16
  * into out and returns the block length; the caller copies the frame to

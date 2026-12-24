@@ -40,4 +40,12 @@ int cp_usb_qnx_lost(void);
  * 1 = the new one is up. */
 void cp_usb_qnx_on_restart(void (*hook)(int up));
 
+/* Since the last cp_usb_qnx_open() had its phone. */
+struct cp_usb_qnx_counts {
+    unsigned in, out;            /* completed bulk transfers, NCM and usbmux together */
+    unsigned hangs, moved;       /* USB hangs, and after how many of them data moved again within the session */
+    unsigned mux_read;           /* the size of the usbmux reads */
+};
+void cp_usb_qnx_counts(struct cp_usb_qnx_counts *c);
+
 #endif

@@ -25,6 +25,8 @@ struct cp_usb {
     /* Bulk IN: one transfer of up to cap bytes. Returns the byte count, 0 on
      * timeout, -1 when the phone is gone. One reader thread only. */
     int (*read)(struct cp_usb *u, uint8_t *buf, size_t cap, int timeout_ms);
+    /* What the platform wants each read's cap to be (whole packets), 0: the caller's choice. */
+    size_t read_size;
     /* Releases the interface and the device. No thread may use it any more. */
     void (*free)(struct cp_usb *u);
     /* The phone's USB serial number (its UDID without the dash on newer
@@ -54,8 +56,10 @@ struct cp_usb_ncm {
      * to back) of up to cap bytes (rounded up to whole packets), read in
      * place: *data points at it in the platform's own buffer and stays valid
      * until the next call. Bytes, 0 on timeout, -1 when gone. One reader
-     * thread only, always the same cap. The platform may start the next
-     * transfer before it returns (the CIC: into a second buffer). */
+     * thread only. The platform may start the next transfer before it returns
+     * (the CIC: into a second buffer), so a cap larger than the last call's
+     * counts from the transfer after the next one: the one already started
+     * comes first, as large as it was. The cap never gets smaller. */
     int (*read)(struct cp_usb_ncm *n, size_t cap, const uint8_t **data, int timeout_ms);
     /* Starts the data flow: selects the data interface's alternate setting
      * with the bulk endpoints. The platform leaves the data interface in
@@ -72,6 +76,8 @@ struct cp_usb_ncm {
     /* How read() reads the received bytes, for the timing line (the CIC: "cached view" or "UNCACHED ..."); set by
      * the platform at the first read, NULL if it does not say. */
     const char *in_mode;
+    /* The largest bulk IN transfer (and NTB) the platform wants, 0: the caller's choice. */
+    size_t in_size;
     uint16_t max_segment;
 };
 

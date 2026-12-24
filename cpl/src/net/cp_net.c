@@ -40,10 +40,15 @@
 
 #define TAG "net"
 /* Our largest bulk IN transfer, and the NTB size we ask the phone for
- * (SET_NTB_INPUT_SIZE). 16 KB: Linux's cdc_ncm default (CDC_NCM_NTB_DEF_SIZE_RX)
+ * (SET_NTB_INPUT_SIZE) unless the platform wants less (cp_usb_ncm.in_size). 16 KB: Linux's cdc_ncm default (CDC_NCM_NTB_DEF_SIZE_RX)
  * and the largest bulk IN that works reliably on the CIC's io-usb (larger reads
  * such as 32 KB crash io-usb as soon as NCM frames arrive). */
 #define RX_CAP 16384
+#define RX_CAP_MIN 2048         /* the smallest NTB size a host may ask for (NCM 1.0, SetNtbInputSize) */
+#define NTB_MAX 65535           /* wBlockLength's largest */
+/* With transfers smaller than RX_CAP (cp_usb_ncm.in_size): held ACKs go when nothing has come for this long, or the
+ * first of them has waited it (wireless/cp_wireless.c's ACK_QUIET_MS, the same rule). */
+#define ACK_QUIET_MS 2
 /* One frame per NTB: headers + alignment padding + a 1514-byte frame. */
 #define TX_CAP 4096
 #define TX_SLOTS 128            /* frames waiting for the writer: ~150 ms at 1.2 ms a transfer */
@@ -84,6 +89,13 @@ struct cp_net {
     uint8_t mac[6];
     char mac_text[18];
     size_t rx_cap;
+    /* reader: an NTB that comes in more than one transfer (a phone that does not keep to rx_cap) */
+    size_t read_cap;                /* the size the transfer that comes next was started with */
+    uint8_t *part;                  /* its bytes so far, NULL: never needed yet */
+    size_t part_len;
+    unsigned long parts;            /* NTBs put together */
+    int thin;                       /* reader: ACKs by count and quiet, not one per transfer */
+    uint64_t held_us;               /* reader: when the first segment not yet acknowledged came, 0: none */
     struct pbuf *rxq[RX_BATCH];     /* reader: frames copied, not yet given to lwIP */
     unsigned nrxq;
     uint8_t tx[TX_CAP];
@@ -446,6 +458,7 @@ static err_t netif_setup(struct netif *netif)
  * CP_NET_ETH_ACK_EVERY in-order segments plus its quiet flush (ACK_QUIET_MS). */
 #define CP_NET_ETH_ACK_EVERY 8u
 static int reader_input;
+static unsigned reader_segs;            /* data segments since the reader's last flush_acks */
 static int eth_input;
 static unsigned eth_ack_seg;
 
@@ -463,7 +476,8 @@ void cp_net_ack_hook(struct tcp_pcb *pcb, const struct tcp_hdr *hdr, const struc
 {
     int defer_wake = 0;
     if (reader_input) {
-        tcp_clear_flags(pcb, TF_ACK_DELAY);             /* only marked: flush_acks sends it at the transfer's end */
+        tcp_clear_flags(pcb, TF_ACK_DELAY);             /* only marked: flush_acks sends it */
+        reader_segs++;
         defer_wake = 1;
     } else if (eth_input) {
         /* Wireless: acknowledge every CP_NET_ETH_ACK_EVERY in-order segments (~11.5 KB, 18% of TCP_WND),
@@ -506,11 +520,12 @@ u16_t cp_lwip_chksum(const void *dataptr, int len)
     return sum;
 }
 
-/* Core lock held, after one bulk IN transfer's frames: the ACK lwIP's rule left for its fast
+/* Core lock held, after one bulk IN transfer's frames (or several, n->thin): the ACK lwIP's rule left for its fast
  * timer (an odd last segment) goes now, as tcp_fasttmr would send it. */
 static void flush_acks(void)
 {
     struct tcp_pcb *pcb;
+    reader_segs = 0;
     for (pcb = tcp_active_pcbs; pcb; pcb = pcb->next) {
         if (pcb->flags & TF_ACK_DELAY) {
             tcp_ack_now(pcb);
@@ -520,13 +535,14 @@ static void flush_acks(void)
     }
 }
 
-/* Reader: the frames copied so far to lwIP, under one core lock; at a transfer's end (last) with its ACK flush. */
+/* Reader: the frames copied so far to lwIP, under one core lock; at a transfer's end (last) with its ACK flush, with
+ * n->thin only once CP_NET_ETH_ACK_EVERY segments have come (rx_quiet does the rest). */
 static void rx_deliver(struct cp_net *n, int last, unsigned in_xfer)
 {
     unsigned i, k = n->nrxq;
     uint64_t t0, t1, t2, prev;
-    int flush = last && in_xfer;
-    if (!k && !flush)
+    int flush = last && in_xfer && !n->thin, wake = last;
+    if (!k && !(last && in_xfer))
         return;
     t0 = cp_cycles_ns();
     LOCK_TCPIP_CORE();
@@ -556,11 +572,19 @@ static void rx_deliver(struct cp_net *n, int last, unsigned in_xfer)
         prev = now;
     }
     reader_input = 0;
+    if (n->thin && last) {
+        flush = reader_segs >= CP_NET_ETH_ACK_EVERY;
+        wake = flush || !reader_segs;
+        if (flush || !reader_segs)
+            n->held_us = 0;
+        else if (!n->held_us)
+            n->held_us = now_us();
+    }
     if (flush) {
         n->ack_origin = ACK_FLUSH;
         flush_acks();
     }
-    if (last)
+    if (wake)
         cp_lwip_mbox_flush_deferred();
     n->ack_origin = ACK_OTHER;
     t2 = cp_cycles_ns();
@@ -582,6 +606,18 @@ static void rx_deliver(struct cp_net *n, int last, unsigned in_xfer)
         n->rxt.held_max_us = (unsigned)(t2 / 1000);
         n->rxt.held_max_frames = k;
     }
+}
+
+/* Reader, n->thin: nothing has come for ACK_QUIET_MS, or the first held segment has waited that long. */
+static void rx_quiet(struct cp_net *n)
+{
+    n->held_us = 0;
+    LOCK_TCPIP_CORE();
+    n->ack_origin = ACK_FLUSH;
+    flush_acks();
+    cp_lwip_mbox_flush_deferred();
+    n->ack_origin = ACK_OTHER;
+    UNLOCK_TCPIP_CORE();
 }
 
 static void on_frame(void *user, const uint8_t *frame, size_t len)
@@ -681,8 +717,17 @@ static void rx_timing(struct cp_net *n, uint64_t now)
     n->rxt.skipped0 = skipped;
 }
 
-/* Reader: one received transfer, in place in the platform's buffer. */
-static void rx_transfer(struct cp_net *n, const uint8_t *data, size_t got)
+/* Written by the reader, or before it starts; read by cp_net_ntb_sizes. */
+static volatile unsigned ntb_cap, ntb_largest;
+
+void cp_net_ntb_sizes(unsigned *cap, unsigned *largest)
+{
+    *cap = ntb_cap;
+    *largest = ntb_largest;
+}
+
+/* Reader: whole NTBs, in place in the platform's buffer or put together in n->part. */
+static void rx_transfer(struct cp_net *n, const uint8_t *data, size_t got, int full)
 {
     unsigned long before = n->rx_frames + n->rx_dropped;
     uint64_t copy0 = n->rxt.copy_ns;
@@ -705,12 +750,67 @@ static void rx_transfer(struct cp_net *n, const uint8_t *data, size_t got)
         n->rxt.tcp_xfers++;
     n->rxt.bytes += got;
     n->rxt.frames += in_xfer;
-    if (got >= n->rx_cap)
+    if (full)
         n->rxt.full++;
     if (in_xfer > n->rxt.max_frames)
         n->rxt.max_frames = in_xfer;
     if ((unsigned)got > n->rxt.max_bytes)
         n->rxt.max_bytes = (unsigned)got;
+    if ((unsigned)got > ntb_largest)
+        ntb_largest = (unsigned)got;
+}
+
+/* Reader: the phone sends larger NTBs than it was asked for. They are all put together, but one transfer each is
+ * better: from now on reads of RX_CAP. */
+static void rx_too_big(struct cp_net *n, size_t block)
+{
+    if (n->rx_cap >= RX_CAP)
+        return;
+    LOGW(TAG, "the iPhone does not keep to the NTB size of %lu (one of %lu bytes%s): reads of %d from now on",
+         (unsigned long)n->rx_cap, (unsigned long)(block ? block : n->part_len), block ? "" : " so far", RX_CAP);
+    n->rx_cap = RX_CAP;
+    n->thin = 0;
+    ntb_cap = 0;
+    if (n->held_us)
+        rx_quiet(n);
+}
+
+/* Reader: one received transfer. A transfer that filled its buffer may go on in the next: an NTB that is not whole then
+ * waits in n->part for the rest. A shorter one is always the end. */
+static void rx_received(struct cp_net *n, const uint8_t *data, size_t got)
+{
+    int full = got >= n->read_cap;
+    size_t whole, block = 0;
+    n->read_cap = n->rx_cap;
+    if (!n->part_len) {
+        whole = full ? ncm_whole_blocks(data, got, &block) : got;
+        if (whole == got) {
+            rx_transfer(n, data, got, full);
+            return;
+        }
+        if (!n->part && !(n->part = malloc(NTB_MAX + RX_CAP))) {
+            rx_transfer(n, data, got, full);         /* its frames that are all there */
+            rx_too_big(n, block);
+            return;
+        }
+        if (whole)
+            rx_transfer(n, data, whole, full);
+        n->part_len = got - whole;
+        memcpy(n->part, data + whole, n->part_len);
+        n->parts++;
+    } else {
+        /* part_len < NTB_MAX (less than the block's length), got <= RX_CAP */
+        memcpy(n->part + n->part_len, data, got);
+        n->part_len += got;
+        whole = full ? ncm_whole_blocks(n->part, n->part_len, &block) : n->part_len;
+        if (whole) {
+            rx_transfer(n, n->part, whole, full);
+            n->part_len -= whole;
+            memmove(n->part, n->part + whole, n->part_len);
+        }
+    }
+    if (block > n->rx_cap || n->part_len > n->rx_cap)
+        rx_too_big(n, block);
 }
 
 /* tcpip thread, core lock held: the TX side and lwIP's own thread. */
@@ -722,12 +822,12 @@ static void tx_timing(void *arg)
     if (n->slots)
         pthread_mutex_lock(&n->txm);
     if (n->txt.start_us)
-        LOGI(TAG, "timing net tx %.1f s: %u bulk OUT, %llu KB, %.2f avg / %.2f max ms each (%s) | lwIP thread cpu %llu ms (%.1f%%, timers: frames are handled by the reader), prio %d, ACK 1 per USB transfer | pure ACKs %u within transfers, %u at a transfer's end, %u from other threads (window updates, timers)",
+        LOGI(TAG, "timing net tx %.1f s: %u bulk OUT, %llu KB, %.2f avg / %.2f max ms each (%s) | lwIP thread cpu %llu ms (%.1f%%, timers: frames are handled by the reader), prio %d, ACK %s | pure ACKs %u within transfers, %u at a transfer's end, %u from other threads (window updates, timers)",
              secs, n->txt.n, n->txt.bytes / 1024, n->txt.n ? (double)n->txt.sum_us / n->txt.n / 1000.0 : 0.0,
              n->txt.max_us / 1000.0, n->slots ? "writer thread" : "core lock held",
              (unsigned long long)(cpu - n->txt.cpu0_us) / 1000,
              secs > 0 ? (double)(cpu - n->txt.cpu0_us) / 1e4 / secs : 0.0, thread_prio(),
-             n->acks[ACK_INLINE], n->acks[ACK_FLUSH], n->acks[ACK_OTHER]);
+             n->thin ? "1 per 8 segments or when quiet" : "1 per USB transfer", n->acks[ACK_INLINE], n->acks[ACK_FLUSH], n->acks[ACK_OTHER]);
     memset(n->acks, 0, sizeof(n->acks));
     if (n->slots) {
         uint64_t wcpu = n->wcpu_us - n->wcpu0;
@@ -886,7 +986,7 @@ static void *reader_main(void *arg)
     while (!n->stop) {
         const uint8_t *data = NULL;
         uint64_t r0 = now_us();
-        int got = n->ncm->read(n->ncm, n->rx_cap, &data, READ_TIMEOUT_MS);
+        int got = n->ncm->read(n->ncm, n->rx_cap, &data, n->held_us ? ACK_QUIET_MS : READ_TIMEOUT_MS);
         uint64_t now = now_us();
         if (got > 0)
             read_waited(n, (unsigned)(now - r0));
@@ -899,13 +999,18 @@ static void *reader_main(void *arg)
             rx_timing(n, now);
         if (got < 0) {
             LOGW(TAG, "the iPhone's NCM link is gone");
+            if (n->held_us)
+                rx_quiet(n);             /* whoever waits for data gets what came */
             LOCK_TCPIP_CORE();
             netif_set_link_down(&n->netif);
             UNLOCK_TCPIP_CORE();
             break;
         }
         if (got > 0)
-            rx_transfer(n, data, (size_t)got);
+            rx_received(n, data, (size_t)got);
+        /* now: before this transfer's frames, so at least that long */
+        if (n->held_us && (got == 0 || (now > n->held_us && now - n->held_us >= ACK_QUIET_MS * 1000u)))
+            rx_quiet(n);
     }
     return NULL;
 }
@@ -927,6 +1032,22 @@ static void writer_stop(struct cp_net *n)
 }
 
 /* ---------------- setup ---------------- */
+
+/* SET_NTB_INPUT_SIZE. 0, or -1: refused. */
+static int set_input_size(struct cp_net *n, size_t bytes)
+{
+    uint8_t size[4];
+    size[0] = (uint8_t)bytes;
+    size[1] = (uint8_t)(bytes >> 8);
+    size[2] = (uint8_t)(bytes >> 16);
+    size[3] = (uint8_t)(bytes >> 24);
+    if (n->ncm->control(n->ncm, 0x21, NCM_REQ_SET_NTB_INPUT_SIZE, 0, size, 4, CONTROL_TIMEOUT_MS) < 0) {
+        LOGW(TAG, "SET_NTB_INPUT_SIZE %lu refused", (unsigned long)bytes);
+        return -1;
+    }
+    LOGI(TAG, "NTB input size %lu set (bulk IN reads of that size)", (unsigned long)bytes);
+    return 0;
+}
 
 static int read_params(struct cp_net *n)
 {
@@ -958,20 +1079,22 @@ static int read_params(struct cp_net *n)
      * host set. NCM 1.0 asks for this in alternate setting 0: a platform with
      * a start() is still there; one without has selected 1 already, so a
      * refusal is only logged. */
-    n->rx_cap = p->in_max && p->in_max < RX_CAP ? p->in_max : RX_CAP;
-    if (n->rx_cap < 2048)
-        n->rx_cap = 2048;
     {
-        uint8_t size[4];
-        size[0] = (uint8_t)n->rx_cap;
-        size[1] = (uint8_t)(n->rx_cap >> 8);
-        size[2] = (uint8_t)(n->rx_cap >> 16);
-        size[3] = (uint8_t)(n->rx_cap >> 24);
-        if (n->ncm->control(n->ncm, 0x21, NCM_REQ_SET_NTB_INPUT_SIZE, 0, size, 4,
-                            CONTROL_TIMEOUT_MS) < 0)
-            LOGW(TAG, "SET_NTB_INPUT_SIZE %lu refused", (unsigned long)n->rx_cap);
-        else
-            LOGI(TAG, "NTB input size %lu set (bulk IN reads of that size)", (unsigned long)n->rx_cap);
+        size_t most = p->in_max && p->in_max < RX_CAP ? p->in_max : RX_CAP;
+        if (most < RX_CAP_MIN)
+            most = RX_CAP_MIN;
+        n->rx_cap = n->ncm->in_size && n->ncm->in_size < most ? n->ncm->in_size : most;
+        if (n->rx_cap < RX_CAP_MIN)
+            n->rx_cap = RX_CAP_MIN;
+        ntb_largest = 0;
+        ntb_cap = set_input_size(n, n->rx_cap) == 0 ? (unsigned)n->rx_cap : 0;
+        if (!ntb_cap && n->rx_cap < most) {
+            LOGW(TAG, "the iPhone takes no NTB size of %lu: back to %lu", (unsigned long)n->rx_cap, (unsigned long)most);
+            n->rx_cap = most;
+            ntb_cap = set_input_size(n, n->rx_cap) == 0 ? (unsigned)n->rx_cap : 0;
+        }
+        n->read_cap = n->rx_cap;
+        n->thin = n->ncm->in_size && n->rx_cap < RX_CAP;
     }
     /* Then the data flow, in cdc_ncm's order: the data interface's
      * alternate setting 1, then the packet filter; without both steps in this
@@ -1087,7 +1210,8 @@ void cp_net_stop(struct cp_net *n)
     netif_remove(&n->netif);  /* aborts the TCP connections on its address */
     UNLOCK_TCPIP_CORE();
     writer_stop(n);           /* sends what netif_remove queued (RSTs), then no one uses ncm any more */
-    LOGI(TAG, "NCM interface down: %lu frames in (%lu dropped), %lu out (%lu failed)", n->rx_frames,
-         n->rx_dropped, n->tx_frames, n->tx_failed);
+    LOGI(TAG, "NCM interface down: %lu frames in (%lu dropped), %lu out (%lu failed); largest NTB %u, %lu in more than "
+              "one read", n->rx_frames, n->rx_dropped, n->tx_frames, n->tx_failed, ntb_largest, n->parts);
+    free(n->part);
     free(n);
 }

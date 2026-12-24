@@ -71,6 +71,10 @@
  * at again every second. In the cars' logs a write took 25 ms at most, while an idle phone may send nothing for
  * seconds: that alone says nothing. */
 #define OUT_LOOK_MS 2000
+/* The largest bulk IN transfer, NCM and usbmux, unless CPL_USBSMALL_OFF: also the smallest NTB size a host may ask for.
+ * One full-size frame makes an NTB of three full packets and a short one; the recorded hangs all came with a transfer of
+ * four full packets or more. */
+#define CP_USB_SMALL_IN 2048
 #define ABORT_WAIT_MS 1000
 /* The controller has stopped and was got going again (unstick): how long after it data has to move, how much longer the
  * other direction's first transfer is waited for (only for the log), the least time between two of them, and how many a
@@ -173,6 +177,10 @@ static int64_t g_unstick_at;                /* under g_mx: when the last attempt
  * by somebody's hand. Until the next open. */
 static volatile int g_hung_gone;
 static void (*g_restart_hook)(int up);
+/* For the session's summary (cp_usb_qnx_counts), from its open on. */
+static volatile unsigned g_outs[2];         /* completed bulk OUT: NCM, usbmux (each by one writer at a time) */
+static unsigned g_hangs, g_moved;           /* under g_mx: hangs, and those that ended with data moving again */
+static size_t g_in_size;                    /* CP_USB_SMALL_IN, or 0 */
 
 static pthread_mutex_t g_cb_lock = PTHREAD_MUTEX_INITIALIZER;   /* held while arrived runs */
 static void (*g_arrived)(void *user);
@@ -514,6 +522,8 @@ static void link_dead(struct qdev *q, const char *what, int ms, int stuck)
     g_dead = 1;
     g_dead_inst = q->inst;
     q->gone = 1;
+    if (first && (!q->unsticks || g_unstick_ok))
+        g_hangs++;                       /* else the one unstick() has counted and could not help */
     pthread_mutex_unlock(&g_mx);
     if (first) {
         cp_hangrec_open();
@@ -934,6 +944,7 @@ struct xfer {
     int timed_out;       /* OUT: the last write had no completion for this many ms (0: it had one) */
     int stuck;           /* OUT: and the controller had stopped (cp_ehci_async_stuck) */
     struct in_log *log;  /* IN: where its transfers are noted, or NULL */
+    volatile unsigned *outs; /* OUT: its count of completed writes, or NULL */
     int cached;          /* ib[].view are cached mappings (ocbi before each read) */
     const char *name;
 };
@@ -1296,13 +1307,17 @@ static int in_submit(struct xfer *x)
 }
 
 /* One transfer of up to cap bytes (rounded up to whole packets), read in place: *data until the next call. The
- * count, 0 on timeout (the URB stays submitted), -1 on error. Always the same cap. */
+ * count, 0 on timeout (the URB stays submitted), -1 on error. With a larger cap than before new buffers, once the
+ * transfer that is out has come. */
 static int bulk_in_view(struct xfer *x, size_t cap, const uint8_t **data, const char **mode, int timeout_ms)
 {
+    size_t size = (cap + x->mps - 1) / x->mps * x->mps;
     int got, i;
     if (!cap)
         return 0;
-    if (!x->ib[0].buf && in_setup(x, (cap + x->mps - 1) / x->mps * x->mps, mode) != 0)
+    if (x->ib[0].buf && size > x->size && !x->pending)
+        in_free(x);
+    if (!x->ib[0].buf && in_setup(x, size, mode) != 0)
         return -1;
     if (!x->pending && in_submit(x) != 0)
         return -1;
@@ -1316,7 +1331,8 @@ static int bulk_in_view(struct xfer *x, size_t cap, const uint8_t **data, const 
     x->cur ^= 1;
     x->buf = x->ib[x->cur].buf;
     /* A refused submit is logged; the next call submits again. */
-    (void)in_submit(x);
+    if (size <= x->size)
+        (void)in_submit(x);
     if (x->cached)
         cache_invalidate(x->ib[i].view, x->size);   /* all the URB could write; 512 ocbi, ~1 us */
     *data = x->ib[i].view;
@@ -1380,6 +1396,7 @@ static int unstick(struct qdev *q, struct xfer *x, unsigned n)
         return 0;
     }
     q->unsticks = nth;
+    g_hangs++;
     g_unstick_on = 1;
     pthread_mutex_unlock(&g_mx);
 
@@ -1431,6 +1448,7 @@ static int unstick(struct qdev *q, struct xfer *x, unsigned n)
     pthread_mutex_lock(&g_mx);
     q->unstick_end = now_ms();
     g_unstick_ok = ok;
+    g_moved += ok != 0;
     g_unstick_n++;
     g_unstick_on = 0;
     pthread_mutex_unlock(&g_mx);
@@ -1510,6 +1528,8 @@ static int bulk_out(struct qdev *q, struct xfer *x, const uint8_t *data, size_t 
             return -1;
         }
         g_last_out = (uint32_t)now_ms();
+        if (x->outs)
+            ++*x->outs;
     }
     unstick_told();
     return 0;
@@ -1865,6 +1885,7 @@ static void u_free(struct cp_usb *b)
     struct qusb *u = (struct qusb *)b;
     xfer_close(u->in);
     xfer_close(u->out);
+    cp_ehci_untune();
     if (u->mq)
         q_put(u->mq);
     q_put(u->q);
@@ -2119,6 +2140,7 @@ static int n_start(struct cp_usb_ncm *b)
     }
     n->in->log = &g_in_log[0];
     n->in->log->n = 0;
+    n->out->outs = &g_outs[0];
     notify_wait(n);   /* wait until the phone reports the link connected with a speed before bulk OUT */
     return 0;
 }
@@ -2153,7 +2175,13 @@ static struct cp_usb *finish_open(struct qdev *q, const struct cfg_info *f,
     if (!u)
         goto fail;
     u->q = q;
+    g_in_size = access(CPL_USBSMALL_OFF, F_OK) == 0 ? 0 : CP_USB_SMALL_IN;
+    LOGI(TAG, "bulk IN transfers of up to %d bytes%s", g_in_size ? CP_USB_SMALL_IN : 16384,
+         g_in_size ? "" : " (" CPL_USBSMALL_OFF ")");
+    g_outs[0] = g_outs[1] = 0;
+    g_in_log[0].n = 0;                   /* else the last session's, if NCM does not start */
     pthread_mutex_lock(&g_mx);
+    g_hangs = g_moved = 0;
     g_open = q;
     q->reconfig_until = now_ms() + 60000;   /* until the selections below are done */
     pthread_mutex_unlock(&g_mx);
@@ -2166,6 +2194,8 @@ static struct cp_usb *finish_open(struct qdev *q, const struct cfg_info *f,
         goto fail;
     u->in->log = &g_in_log[1];
     u->in->log->n = 0;
+    u->out->outs = &g_outs[1];
+    u->base.read_size = g_in_size;
     u->base.write = u_write;
     u->base.read = u_read;
     u->base.free = u_free;
@@ -2200,6 +2230,7 @@ static struct cp_usb *finish_open(struct qdev *q, const struct cfg_info *f,
         if (strlen(mac) < 12 || parse_mac(mac, n->base.phone_mac) != 0)
             LOGW(TAG, "NCM: no usable iMACAddress (index %d, %u characters)", f->mac_index, cp_log_len(mac));
         n->base.max_segment = f->max_segment ? f->max_segment : 1514;
+        n->base.in_size = g_in_size;
         n->base.control = n_control;
         n->base.start = n_start;
         n->base.write = n_write;
@@ -2385,6 +2416,7 @@ struct cp_usb *cp_usb_qnx_open(int64_t deadline_ms, int (*cancelled)(void), stru
                             g_unrecovered = 0;
                             cp_ehci_log("at the start");    /* what a good one looks like */
                             cp_ehci_log_chip("at the start");
+                            cp_ehci_tune();                 /* no bulk transfer is out yet */
                             (void)cp_iousb_restartable();   /* logs whether a hang could end in a restart */
                         }
                         conn_put();
@@ -2508,6 +2540,17 @@ void cp_usb_qnx_on_restart(void (*hook)(int up))
     g_restart_hook = hook;
 }
 
+void cp_usb_qnx_counts(struct cp_usb_qnx_counts *c)
+{
+    c->in = g_in_log[0].n + g_in_log[1].n;
+    c->out = g_outs[0] + g_outs[1];
+    pthread_mutex_lock(&g_mx);
+    c->hangs = g_hangs;
+    c->moved = g_moved;
+    pthread_mutex_unlock(&g_mx);
+    c->mux_read = g_in_size ? (unsigned)g_in_size : 16384;
+}
+
 int cp_usb_qnx_apple_present(void)
 {
     int i, n = 0;
@@ -2569,6 +2612,11 @@ int cp_usb_qnx_lost(void)
 void cp_usb_qnx_on_restart(void (*hook)(int up))
 {
     (void)hook;
+}
+
+void cp_usb_qnx_counts(struct cp_usb_qnx_counts *c)
+{
+    memset(c, 0, sizeof(*c));
 }
 
 #endif

@@ -701,6 +701,82 @@ void cp_ehci_log_queues(int quick)
 #define FAST_NS() cp_cycles_ns()
 #define FAST_PRIO 63                     /* nothing of io-usb's or the CIC's is above it */
 #endif
+/* ---------------- register 0x6C ---------------- */
+
+/* The ISP1564's System Tuning register (data sheet rev. 02, tables 116-119): bit 1 RBD, ring buffering disable, and bit 0
+ * WMD, watermark disable, for "systems with congested PCI bus" and data overruns and underruns. Reset value 0 unless a
+ * pin is tied high, the other bits to be written as 0. The ISP1562's data sheet (rev. 03, table 77 ff.) has "reserved"
+ * there. */
+#define TUNE_REG (0x6c / 4)              /* from BAR0 */
+#define TUNE_OFF 3u
+static int g_tuned;                      /* under g_look: it reads TUNE_OFF by our write */
+static const char *volatile g_tune_state = "not looked at";
+
+void cp_ehci_tune(void)
+{
+    volatile uint32_t *r;
+    unsigned op = 0;
+    uint32_t was, is;
+    int pci;
+    if (access(CPL_USBRING_OFF, F_OK) == 0) {
+        g_tune_state = "left alone (switched off)";
+        LOGI(TAG, "EHCI: register 6C left alone (" CPL_USBRING_OFF ")");
+        return;
+    }
+    if (!(r = ehci_open(&pci, &op))) {   /* logged there. Only a 1131:1562's */
+        g_tune_state = "not looked at (no registers)";
+        return;
+    }
+    /* The ISP1561's EHCI has the same PCI identity, but four ports and other offsets. */
+    if (op != 0x20 / 4 || (EHCI_RD(r, 1) & 0xf) != 2) {
+        g_tune_state = "left alone (not an ISP1562)";
+        LOGW(TAG, "EHCI: register 6C left alone, CAPLENGTH %02x HCSPARAMS %08x are not an ISP1562's", op * 4,
+             (unsigned)EHCI_RD(r, 1));
+    } else if ((was = EHCI_RD(r, TUNE_REG)) != 0) {
+        g_tune_state = was == TUNE_OFF ? "3 already, left alone" : "not 0 at the start, left alone";
+        LOGW(TAG, "EHCI: register 6C left alone, it reads %08x", (unsigned)was);
+    } else {
+        EHCI_WR(r, TUNE_REG, TUNE_OFF);
+        is = EHCI_RD(r, TUNE_REG);
+        g_tuned = is == TUNE_OFF;
+        if (g_tuned) {
+            g_tune_state = "3 (ring buffering and watermark off)";
+            LOGI(TAG, "EHCI: register 6C 0 -> 3, reads back 3: ring buffering and watermark off, if it is the ISP1564's");
+        } else {
+            EHCI_WR(r, TUNE_REG, 0);
+            g_tune_state = "absent";
+            LOGW(TAG, "EHCI: register 6C absent (3 written, %08x read; %08x after writing 0 again)", (unsigned)is,
+                 (unsigned)EHCI_RD(r, TUNE_REG));
+        }
+    }
+    ehci_close(r, pci);
+}
+
+void cp_ehci_untune(void)
+{
+    volatile uint32_t *r;
+    unsigned op = 0;
+    uint32_t is;
+    int pci;
+    if (!g_tuned)                        /* set and cleared by the session's own thread only */
+        return;
+    if (!(r = ehci_open(&pci, &op)))
+        return;                          /* still set: the next session's start finds it so and leaves it */
+    if ((is = EHCI_RD(r, TUNE_REG)) == TUNE_OFF)
+        EHCI_WR(r, TUNE_REG, 0);
+    LOGI(TAG, "EHCI: register 6C %08x -> %08x at the session's end%s", (unsigned)is, (unsigned)EHCI_RD(r, TUNE_REG),
+         is == TUNE_OFF ? "" : ": it was changed during the session");
+    g_tuned = 0;
+    ehci_close(r, pci);
+}
+
+const char *cp_ehci_tune_state(void)
+{
+    return g_tune_state;
+}
+
+/* ---------------- a stopped controller, within the session ---------------- */
+
 #define FAST_ASS_US 2000
 #define FAST_ON_US 1000
 #define FAST_HALT_US 2000                /* 16 microframes, by the EHCI specification */
@@ -722,6 +798,7 @@ struct fast {
     /* what came of it */
     const char *refused;                 /* nothing was written, why; pending: worth another try */
     int pending, did;                    /* did: FAST_ bits */
+    int tuned;                           /* register 6C written again */
     uint32_t cmd, sts, intr, frindex, port0[2], port1[2], cmd1, sts1, sts_reset, periodic, config, config1;
     int ass_off_us, ass_on_us, halt_us, reset_us, run_us;    /* -1: not in its time */
     unsigned gap_us, held_us;            /* from RUN off to running again: SOFs were gone no longer; the whole section */
@@ -778,6 +855,10 @@ static void fast_start(struct fast *f)
     EHCI_WR(r, op + PERIODICLISTBASE, f->periodic);
     EHCI_WR(r, op + ASYNCLISTADDR, f->head);
     EHCI_WR(r, op + FRINDEX, f->frindex);
+    if (g_tuned && EHCI_RD(r, TUNE_REG) == 0) {      /* g_look is held by who started this thread */
+        EHCI_WR(r, TUNE_REG, TUNE_OFF);
+        f->tuned = 1;
+    }
     EHCI_WR(r, op + USBINTR, f->intr);
     EHCI_WR(r, op + USBCMD, base | CMD_RS);
     f->run_us = fast_poll(f, USBSTS, STS_HALTED, 0, FAST_RUN_US);
@@ -957,7 +1038,7 @@ static int fast_moves(uint32_t qh, uint32_t td)
 
 static void fast_log(const struct fast *f, int moves)
 {
-    char how[260] = "";
+    char how[300] = "";
     if (f->refused) {
         cp_hangrec(CP_LOG_WARN, TAG, "EHCI: left alone, %s (USBCMD %08x USBSTS %08x USBINTR %08x, priority %d)%s", f->refused,
                    (unsigned)f->cmd, (unsigned)f->sts, (unsigned)f->intr, f->prio, moves >= 0 ? ": it runs again" : "");
@@ -965,10 +1046,10 @@ static void fast_log(const struct fast *f, int moves)
     }
     if (f->did & FAST_LIGHT)
         snprintf(how, sizeof(how), "%slight reset, no SOFs for %u us at most (halted after %d, reset %d, running %d us), "
-                 "USBSTS %08x then, CONFIGFLAG %x/%x, FRINDEX %04x, async list from %08x",
+                 "USBSTS %08x then, CONFIGFLAG %x/%x, FRINDEX %04x, async list from %08x%s",
                  f->did & FAST_ASE ? "async schedule did not go off in its time; " : "", f->gap_us, f->halt_us,
                  f->reset_us, f->run_us, (unsigned)f->sts_reset, (unsigned)f->config, (unsigned)f->config1,
-                 (unsigned)f->frindex, (unsigned)f->head);
+                 (unsigned)f->frindex, (unsigned)f->head, f->tuned ? ", register 6C written again" : "");
     else
         snprintf(how, sizeof(how), "async schedule off (ASS after %d us) and on (%d us)", f->ass_off_us, f->ass_on_us);
     cp_hangrec(CP_LOG_WARN, TAG, "EHCI: %s; %u us in all at priority %d; ports %08x %08x -> %08x %08x, USBCMD %08x -> %08x, "
@@ -1367,6 +1448,19 @@ void cp_ehci_log_queues(int quick)
 int cp_ehci_fast_unwedge(void)
 {
     return -1;
+}
+
+void cp_ehci_tune(void)
+{
+}
+
+void cp_ehci_untune(void)
+{
+}
+
+const char *cp_ehci_tune_state(void)
+{
+    return "not on this platform";
 }
 
 int cp_ehci_connected(void)

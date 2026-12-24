@@ -30,6 +30,17 @@ int cp_ehci_async_stuck(void);
  * record. 1 = it took up what waited, 0 = it did not, -1 = not tried (nothing was changed). */
 int cp_ehci_fast_unwedge(void);
 
+/* Turns off the ISP156x's buffering ahead of the PCI bus ("ring buffering" of IN data, "watermark" of OUT data) by its
+ * register 0x6C, for the session: only the ISP1564's data sheet describes it, the ISP1562's calls it reserved. So only on
+ * a 1131:1562 with the ISP1562's register layout, only if it reads 0, and if it then does not read back what was written it
+ * is set to 0 again. Logged. Until cp_ehci_untune(), cp_ehci_fast_unwedge() writes it again if a reset cleared it; the
+ * recoveries that reset the whole controller are only run before a session's start, so before this. */
+void cp_ehci_tune(void);
+/* At the session's end: back to 0, if cp_ehci_tune() changed it. */
+void cp_ehci_untune(void);
+/* What cp_ehci_tune() last came to, a few words for the log. */
+const char *cp_ehci_tune_state(void);
+
 /* Something on an EHCI-owned port: 1, nothing: 0, not known: -1. */
 int cp_ehci_connected(void);
 

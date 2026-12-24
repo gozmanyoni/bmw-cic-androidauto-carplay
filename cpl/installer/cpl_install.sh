@@ -28,7 +28,9 @@ CPL_SET_ONLY="logs.on name.txt drive.txt buttons.txt offdelay.txt"
 # l1scale.on, res.txt: experiments, the stretch and the size offered to the phone (cpl_paths.h CPL_L1SCALE_ON,
 # CPL_RES_TXT), likewise: without them the full-size picture as ever.
 # usbfast.off: a stopped USB controller is not got going within the session (cpl_paths.h CPL_USBFAST_OFF), likewise.
-CPL_SWITCHES="nosvs.on popups.on field50.on tvofree.on charge.txt l1scale.on res.txt usbfast.off"
+# usbsmall.off: USB IN transfers of 16384 bytes as before, not 2048 (cpl_paths.h CPL_USBSMALL_OFF), likewise.
+# usbring.off: the USB controller's register 6C is left alone (cpl_paths.h CPL_USBRING_OFF), likewise.
+CPL_SWITCHES="nosvs.on popups.on field50.on tvofree.on charge.txt l1scale.on res.txt usbfast.off usbsmall.off usbring.off"
 [ -f "$USB/CPLSET/switches.list" ] && CPL_SWITCHES="$CPL_SWITCHES $(cat "$USB/CPLSET/switches.list")"
 
 cpl_switches() {

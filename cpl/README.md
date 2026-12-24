@@ -117,6 +117,8 @@ both can be installed side by side.
 | `tvofree.on` | experiment only, see [Decoding without tvo's pace](#decoding-without-tvos-pace-cplsettvofreeon) |
 | `res.txt` | experiment only: picture size asked from the iPhone, see [Full screen from a smaller picture](#full-screen-from-a-smaller-picture-cplsetl1scaleon-restxt) |
 | `usbfast.off` | present: a stopped USB controller is not got going within the session (see [Logs](#logs)); the session ends and USB is recovered by the next Connect |
+| `usbsmall.off` | present: USB transfers from the iPhone of up to 16384 bytes, as before, instead of 2048 (see [Logs](#logs)) |
+| `usbring.off` | present: the USB controller's register `6C` is left alone (same section) |
 | `l1scale.on` | experiment only, with `2` in it: stretches a smaller picture to the full screen, same section |
 
 A setting removed from the stick is removed from the car at the next install (except `name.txt`, `drive.txt` and
@@ -131,6 +133,15 @@ stick. Attach them, with `CPLINSTALL.TXT`, to bug reports.
 If a wired iPhone does not show up, look at the `usb-recover` lines `EHCI wait:`, `EHCI timeout:` and `EHCI cancel:` in
 `cicplay.log`, and judge port 0: `OCA1` / `OVER-CURRENT` or `PP0` there means that the port tripped or lost power. Port 1
 normally reads `00000000`.
+
+Two things are meant to keep the CIC's USB controller from stopping during a wired session. Whether they do is not known
+yet, so both can be switched off to compare. The iPhone is asked for network blocks of 2048 bytes at most, and CarPlay
+reads USB in pieces of that size: every recorded hang came with a transfer of four full USB packets or more. If the iPhone
+refuses or ignores that, CarPlay goes back to 16384 and says so (`usbsmall.off`). And the controller's data buffering is
+turned off with its register `6C`, which only the data sheet of a sister chip (ISP1564) describes: it is written only if it
+reads 0, put back to 0 at once if it does not keep the value, and at the session's end (`usbring.off`). The line
+`USB session end:` (and `so far:` every 5 minutes) has what came of both, the transfers per second, the CPU load, the
+minutes of streaming and the number of hangs.
 
 If the CIC's USB controller stops during a session (`USB hangs` in `cicplay.log`), CarPlay first tries to get it going
 without ending the session: it switches the controller's list of transfers off and on, and if that is not enough resets

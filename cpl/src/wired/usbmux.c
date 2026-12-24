@@ -18,7 +18,8 @@ enum { TH_SYN = 0x02, TH_RST = 0x04, TH_ACK = 0x10 };
 #define HDR_V2 16
 #define TCP_HDR 20
 #define MAGIC 0xfeedfaceu
-/* usbmuxd's sizes: 48 KiB per transfer out, reads in 16 KiB pieces. */
+/* usbmuxd's sizes: 48 KiB per transfer out, reads in 16 KiB pieces, or in smaller ones the platform asks for
+ * (cp_usb.read_size). A packet may come in any number of reads. */
 #define MUX_MTU (3 * 16384)
 #define READ_SIZE 16384
 #define RX_BUF (MUX_MTU + READ_SIZE)
@@ -266,7 +267,7 @@ static void *reader(void *arg)
 {
     struct usbmux *m = arg;
     uint8_t *buf = malloc(RX_BUF);
-    size_t have = 0;
+    size_t have = 0, piece = m->usb->read_size && m->usb->read_size < READ_SIZE ? m->usb->read_size : READ_SIZE;
     /* Diagnostic ring of recent reads and last good header, logged if stream framing is lost. */
     int reads[4] = {0, 0, 0, 0}, ri = 0;
     uint32_t last_len = 0, last_proto = 0;
@@ -280,7 +281,7 @@ static void *reader(void *arg)
             LOGE(TAG, "packet larger than %d bytes from the phone", RX_BUF);
             break;
         }
-        int n = m->usb->read(m->usb, buf + have, READ_SIZE, 200);
+        int n = m->usb->read(m->usb, buf + have, piece, 200);
         if (n < 0) {
             if (!m->stopping)
                 LOGW(TAG, "the phone is gone");
