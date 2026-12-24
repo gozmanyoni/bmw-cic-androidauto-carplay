@@ -25,6 +25,8 @@ int bt_phones_remove(const char *state_dir, const char *mac); /* the phone must 
  * minutes at most. Applies to the running stack, else to the next one if it starts within a minute. -1 while a phone is
  * connected. */
 int bt_phones_ask(const char *mac);
+/* As bt_phones_ask, but for ms no other known phone is called or let in, however often this one does not answer. */
+int bt_phones_only(const char *mac, int ms);
 
 /* Pairing with a code (numeric comparison): the phone and the screen show the same 6 digits, the user confirms both.
  * on: a screen can show the code and ask Yes/No; until then a phone pairs without a code (Just Works). With it on, a

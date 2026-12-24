@@ -160,6 +160,7 @@ struct bt_stack {
     int64_t add_until;   /* when "add a phone" gives up and the known ones may come again; 0: not before the stop */
     uint8_t once[6];     /* picked by hand: before everyone until a phone is here */
     int has_once;
+    int64_t once_until;  /* bt_phones_only: until then no other known phone is called or may come */
     int held;            /* CarPlay runs with held_addr: no other phone may call in */
     uint8_t held_addr[6];
 
@@ -198,6 +199,7 @@ static pthread_mutex_t g_live_lock = PTHREAD_MUTEX_INITIALIZER;
 static struct bt_stack *g_live;
 static char g_once[18];
 static int g_add;
+static int g_only_ms;
 static int64_t g_asked_at = -ASKED_FOR_MS;
 static int g_asks;       /* bt_phones_pairing_ui: a screen shows the pairing code */
 static int g_cfm_request;
@@ -404,6 +406,12 @@ static int call_order_locked(const struct bt_stack *bt, int *idx)
     return n;
 }
 
+/* bt_phones_only: the phone picked by hand is wanted alone (and is still a known one). */
+static int only_once_locked(struct bt_stack *bt)
+{
+    return bt->has_once && mono_ms() < bt->once_until && bond_find_locked(bt, bt->once) != NULL;
+}
+
 /* Whether this phone may call in now. Two links at once are more than this stack can keep apart, and a second phone's
  * iAP2 would end the first one's CarPlay. */
 static int may_come_locked(struct bt_stack *bt, const uint8_t addr[6])
@@ -418,7 +426,7 @@ static int may_come_locked(struct bt_stack *bt, const uint8_t addr[6])
         return 1; /* a new phone: it pairs */
     if (bt->add || (b->no_iap2 && bt->nbonds > 1))
         return 0;
-    if (bt->gate && call_order_locked(bt, idx) > 0)
+    if ((bt->gate || only_once_locked(bt)) && call_order_locked(bt, idx) > 0)
         return memcmp(addr, bt->bonds[idx[0]].addr, 6) == 0;
     return 1;
 }
@@ -693,6 +701,10 @@ static void page_next(struct bt_stack *bt)
 {
     int n = bt->nbonds > 0 ? bt->nbonds : 1;
     int fails = ++bt->page_fails;
+    pthread_mutex_lock(&bt->lock);
+    if (only_once_locked(bt))
+        n = 1; /* the same one again */
+    pthread_mutex_unlock(&bt->lock);
     bt->page_at = mono_ms() + (fails == 0 || fails % n != 0 ? PAGE_NEXT_MS
                                : fails / n <= PAGE_OFTEN    ? PAGE_AGAIN_MS
                                                             : PAGE_SELDOM_MS);
@@ -760,7 +772,8 @@ static void handle_hci_event(struct bt_stack *bt, const uint8_t *evt, size_t len
         pthread_mutex_lock(&bt->lock);
         int known = bond_find_locked(bt, p_msb) != NULL;
         int other = (bt->connected && memcmp(p_msb, bt->peer_addr, 6) != 0) ||
-                    (bt->held && memcmp(p_msb, bt->held_addr, 6) != 0) || (bt->add && known);
+                    (bt->held && memcmp(p_msb, bt->held_addr, 6) != 0) || (bt->add && known) ||
+                    (known && only_once_locked(bt) && memcmp(p_msb, bt->once, 6) != 0);
         pthread_mutex_unlock(&bt->lock);
         if (theirs)
             bt->accepting = 0;
@@ -777,6 +790,8 @@ static void handle_hci_event(struct bt_stack *bt, const uint8_t *evt, size_t len
         if (other) { /* our call was still out when another phone came or was chosen */
             LOGI(TAG, "BT link not wanted now: closed");
             hci_disconnect(bt, handle);
+            if (ours && !bt->connected && !bt->add && !bt->held && !bt->page_at)
+                page_next(bt); /* bt_phones_only came while another was called */
             return;
         }
         bt->gate = 0;
@@ -1292,6 +1307,7 @@ struct bt_stack *bt_stack_start(struct bt_hci_usb *usb, const struct bt_stack_cf
         bt->add = g_add;
         bt->add_until = g_add ? g_asked_at + ADD_FOR_MS : 0;
         bt->has_once = !g_add && parse_mac(g_once, bt->once) == 0;
+        bt->once_until = g_asked_at + g_only_ms;
     }
     g_add = 0;
     g_once[0] = '\0';
@@ -1392,10 +1408,12 @@ int bt_stack_page_bonded(struct bt_stack *bt, int force)
         return -1;
     pthread_mutex_lock(&bt->lock);
     bt->page_force = force;
-    int count = call_order_locked(bt, idx);
+    int count = call_order_locked(bt, idx), only = only_once_locked(bt);
     for (int n = 0; n < count && !found; n++) { /* each phone in turn, when the one before did not answer */
         int pos = (n + bt->page_fails) % count;
         const struct bt_bond *b = &bt->bonds[idx[pos]];
+        if (only && memcmp(b->addr, bt->once, 6) != 0)
+            continue;
         if ((!force && b->manual_disconnect) || b->no_iap2 || b->not_confirmed)
             continue;
         memcpy(target, b->addr, 6);
@@ -1559,7 +1577,7 @@ int bt_stack_shut_out(struct bt_stack *bt, const char *session_peer, uint8_t out
         any = mono_ms() - bt->connected_at > SHUT_OUT_MS;
     } else if (bt->add)
         ; /* none of the known ones */
-    else if (bt->gate && call_order_locked(bt, idx) > 0)
+    else if ((bt->gate || only_once_locked(bt)) && call_order_locked(bt, idx) > 0)
         memcpy(only, bt->bonds[idx[0]].addr, 6);
     else
         any = 1;
@@ -1657,7 +1675,7 @@ int bt_phones_remove(const char *state_dir, const char *mac)
     return rc;
 }
 
-int bt_phones_ask(const char *mac)
+static int ask(const char *mac, int only_ms)
 {
     uint8_t addr[6];
     int rc = 0;
@@ -1676,6 +1694,7 @@ int bt_phones_ask(const char *mac)
             bt->add = !mac;
             bt->add_until = mac ? 0 : mono_ms() + ADD_FOR_MS;
             bt->has_once = mac != NULL;
+            bt->once_until = mono_ms() + only_ms;
             if (mac) {
                 struct bt_bond *b = bond_find_locked(bt, addr);
                 if (b)
@@ -1692,11 +1711,15 @@ int bt_phones_ask(const char *mac)
     } else {
         snprintf(g_once, sizeof(g_once), "%s", mac ? mac : "");
         g_add = !mac;
+        g_only_ms = only_ms;
         g_asked_at = mono_ms();
     }
     pthread_mutex_unlock(&g_live_lock);
     return rc;
 }
+
+int bt_phones_ask(const char *mac) { return ask(mac, 0); }
+int bt_phones_only(const char *mac, int ms) { return mac ? ask(mac, ms) : -1; }
 
 void bt_phones_pairing_ui(int on)
 {
