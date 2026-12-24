@@ -11,4 +11,18 @@ static inline int cpl_usb_agains_now(int agains, long shown_ms)
     return shown_ms >= (long)CPL_USB_AGAIN_OK_MS ? 0 : agains;
 }
 
+/* When to make that Connect: 1 now, 0 not yet, -1 no more. hung: cicplay_usb_hung()'s value, since_ms: since the session's
+ * end, plugged_ms: how long something has been on the port without a break (-1: nothing is), closing: the session's
+ * display is not closed yet. With 1 the phone hangs where it is and the Connect gets it going, after the usual
+ * cooldown. With 2 it was removed, and comes back about a second later: no need for the cooldown once the display is
+ * closed, but not before something is on the port, as it may have been unplugged by hand. */
+static inline int cpl_usb_again_go(int hung, long since_ms, long plugged_ms, int closing)
+{
+    if (since_ms > (long)CPL_USB_AGAIN_GIVE_UP_MS)
+        return -1;
+    if (hung != 2)
+        return since_ms >= (long)CPL_AUTO_COOLDOWN_MS;
+    return plugged_ms >= (long)CPL_USB_AGAIN_SETTLE_MS && (!closing || since_ms >= (long)CPL_AUTO_COOLDOWN_MS);
+}
+
 #endif

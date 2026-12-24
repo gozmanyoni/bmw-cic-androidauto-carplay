@@ -1977,7 +1977,8 @@ static void *worker(void *arg)
         LOGI(TAG, "drive side offered as %s%s", v ? "RHD" : "LHD", f ? " (" CPL_DRIVE_TXT ")" : "");
     }
     /* A hung USB (the cable's session ended that way) is put right by the wired open, never by the wireless one. */
-    wireless = !cp_usb_qnx_dead() && !cp_usb_qnx_apple_present() && cp_rtl_qnx_probe(400);
+    wireless = !cp_usb_qnx_dead() && !(cp_usb_qnx_hung() && cp_usb_qnx_plugged()) &&
+               !cp_usb_qnx_apple_present() && cp_rtl_qnx_probe(400);
     pthread_mutex_lock(&g_lock);
     g_wireless_mode = wireless;
     g_bt_peer[0] = '\0';
@@ -2672,8 +2673,11 @@ int cicplay_arrivals(void) { return (int)g_arrivals; }
 int cicplay_apple_present(void) { return cp_usb_qnx_apple_present() || cp_rtl_qnx_present(); }
 /* 1 if an Apple phone is attached by cable now (the dongle not counted): a Connect now goes wired. */
 int cicplay_wired_present(void) { return cp_usb_qnx_apple_present(); }
-/* 1 if USB hung in the last session: the next Connect gets USB going first. CPPlugin then connects again by itself. */
-int cicplay_usb_hung(void) { return cp_usb_qnx_dead(); }
+/* Not 0 if USB hung in the last session: CPPlugin then connects again by itself. 1: the next Connect gets USB going
+ * first. 2: the phone was reported removed at the hang and comes back by itself if it is still plugged in. */
+int cicplay_usb_hung(void) { return cp_usb_qnx_hung(); }
+/* 1 if something is on a USB port, whether io-usb has reported it or not (also if not known). */
+int cicplay_usb_plugged(void) { return cp_usb_qnx_plugged(); }
 /* logs.on was made or removed (settings page): cicplay.log begins or ends now, not at the next Connect. Returns at
  * once (HMI thread). */
 void cicplay_logs_changed(void)
