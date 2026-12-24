@@ -39,6 +39,7 @@
 #include "dsp_hooks.h"
 #include "input_latency.h"
 #include "l1_layer.h"
+#include "l1_quad.h"
 #include "rgb_mailbox.h"
 
 #undef TAG                               /* the host tests include several of these files */
@@ -83,7 +84,7 @@ static struct {
     int front;                       /* buf[] index of the surface L1 was last given (flip thread while it runs); -1 none */
     int slot_buf[RGB_NBUF];          /* buf_bus[k] of the host block = buf[slot_buf[k]] */
     uint32_t cfg_seq, session, last_ack, stride;
-    struct l1_layout layout;         /* l1scale.on 2: as last configured */
+    struct l1_layout layout;         /* l1scale.on: as last configured */
     int flip_prio;                   /* the flip thread's priority (its start line; in every flips line) */
     unsigned session_gen;
     long long t_start, t_stop, q_since;
@@ -183,7 +184,14 @@ struct flip_ctx {
     int stats;                       /* the timings only feed the per-50-flips line: none of them with logging off */
     long long last_l1_ms;            /* last l1_timer() run (throttled to <= 100 Hz) */
     long long last_activity_us;      /* last flip or "same" report (for adaptive idle poll) */
+    /* l1scale.on 4 (l1_quad.h) */
+    unsigned quad;                   /* the lines of the DSP's pictures; 0: they go to L1 as they are */
+    int q_todo;                      /* Q_*: the picture below is not on the screen yet */
+    int q_src, q_dst;
+    uint32_t q_ycc;
+    unsigned q_plain;                /* pictures in a row that the DSP did not widen */
 };
+enum { Q_NONE, Q_DRAW, Q_FLIP };
 
 #ifndef __QNXNTO__
 /* Host tests: called at the points of a poll where the DSP's writes can fall between the host's steps. */
@@ -377,6 +385,8 @@ static void flip_begin(struct flip_ctx *c)
     memset(&c->s, 0, sizeof c->s);
     c->fails = 0;
     c->applied = 0;
+    c->q_todo = Q_NONE;
+    c->q_plain = 0;
     c->stats = CP_LOG_ON(CP_LOG_INFO);
     c->s.t0 = c->s.last_poll = now_us();
     c->last_activity_us = c->s.t0;
@@ -386,6 +396,60 @@ static void flip_begin(struct flip_ctx *c)
     c->s.last_err = mb[CPR_D_LAST_ERR];
     c->s.same_seen = mb[CPR_D_SAME];
     c->s.bl_state = -1;
+}
+
+/* l1scale.on 4: the picture in source q_src, as far as it goes now: stretched by the engine (a few ms, bounded), then the
+ * result flipped to. 0 on the screen; 1 not (yet): q_todo says what is left to do; -1 the route failed. */
+static int quad_step(struct flip_ctx *c)
+{
+    int rc;
+    if (c->q_todo == Q_DRAW) {
+        rc = l1_quad_draw(c->q_src, c->quad, &c->q_dst);
+        if (rc == 2)
+            c->q_todo = Q_NONE;          /* given up: cicplay_rgb_poll configures the ordinary way */
+        if (rc != 0)
+            return 1;
+        c->q_todo = Q_FLIP;
+    }
+    l1_quad_front(c->q_dst);
+    c->front = -1;                       /* none of R.buf[] from here on; until then L1 may still show one */
+    rc = l1_flip(L1_NSURF + c->q_dst, c->q_ycc);
+    if (rc == L1_FLIP_TAKE_FAILED) {
+        thread_fail("l1.take.after_stall");
+        return -1;
+    }
+    if (rc == L1_FLIP_LATE) {            /* the surface before may still be scanned out: nothing is drawn until this one is applied */
+        if (c->s.late++ < 10)
+            LOGW(TAG, "rgb.flip.not_applied: stretched picture written to L1, not applied (no vsync): flipped again");
+        return 1;
+    }
+    if (rc != 0) {
+        c->s.upd_fail++;
+        if (++c->fails >= g_t.update_fail_max) {
+            thread_fail("l1.gf.update");
+            return -1;
+        }
+        return 1;
+    }
+    c->fails = 0;
+    c->q_todo = Q_NONE;
+    return 0;
+}
+
+/* The one left over from an earlier poll. 0: go on with this poll, 1: not now, -1: the route failed. */
+static int quad_rest(struct flip_ctx *c)
+{
+    uint32_t ssn, sent;
+    int rc = quad_step(c);
+    if (rc)
+        return rc;
+    l1_quad_shown(-1.0);
+    c->s.flips++;
+    R.flipped_any = 1;
+    c->last_activity_us = now_us();
+    sent = cpr_sent(&ssn);
+    live_mark(c->mb, c->last_activity_us / 1000, sent);
+    return 0;
 }
 
 /* One poll (three buffers, CPR_VERSION 2). 0: go on;
@@ -408,6 +472,7 @@ static int flip_poll(struct flip_ctx *c)
     struct flip_stats *s = &c->s;
     uint32_t seq, seq2, k, err, dec, skp, ycc, ver, sent, ssn, d;
     long long seen = 0, t1 = 0, t2;
+    double q_lat = -1.0;
     int idx, rc, known, tries;
     int32_t bl;
     if (c->stats) {
@@ -444,8 +509,12 @@ static int flip_poll(struct flip_ctx *c)
             l1_timer();
         }
     }
+    if (c->q_todo == Q_FLIP && (rc = quad_rest(c)) != 0)
+        return rc < 0 ? -1 : 0;
     if (seq == c->last_ack) {
         unsigned long prev_sames = s->sames;
+        if (c->q_todo == Q_DRAW && quad_rest(c) < 0)
+            return -1;
         same_poll(s, mb, seq, c->cfg, c->session);
         if (s->sames != prev_sames)
             c->last_activity_us = c->stats ? seen : now_us();
@@ -509,6 +578,32 @@ static int flip_poll(struct flip_ctx *c)
     t1 = now_us();
     /* The picture's surface on the layer (re-asserted while taken, else only noted), then the ack. */
     idx = c->slot_buf[k];
+    if (c->quad) {
+        /* The ack goes out before the engine starts, so that DSP, PCI and engine work at the same time: with ack N the
+         * DSP may write pictures N + 1 and N + 2, never N's own surface, and the engine is done with N - 1's. */
+        mb[CPR_H_ACK_SEQ] = seq;
+        c->last_ack = seq;
+        RGB_TP(RGB_TP_ACKED);
+        c->q_todo = Q_NONE;
+        if (!(ycc & CPR_YCC_VALID) || !(ycc & CPR_YCC_STRETCH)) {
+            struct l1_layout l;
+            l1_layout(&l, 0);
+            if (l.quad != c->quad)
+                c->q_plain = 0;          /* the stream has another size now: cicplay_rgb_poll configures for it */
+            else if (++c->q_plain == 3)
+                l1_quad_give_up("the DSP does not widen the pictures");
+            return 0;
+        }
+        c->q_plain = 0;
+        c->q_src = idx;
+        c->q_ycc = ycc;
+        c->q_todo = Q_DRAW;
+        rc = quad_step(c);
+        if (rc)
+            return rc < 0 ? -1 : 0;
+        t2 = now_us();
+        goto flipped;
+    }
     rc = l1_flip(idx, ycc);
     t2 = now_us();
     if (rc == L1_FLIP_TAKE_FAILED) {
@@ -548,11 +643,12 @@ static int flip_poll(struct flip_ctx *c)
     mb[CPR_H_ACK_SEQ] = seq;
     c->last_ack = seq;
     RGB_TP(RGB_TP_ACKED);
-    if (c->applied && c->front == idx) {
+flipped:
+    if (!c->quad && c->applied && c->front == idx) {
         s->torn++;                       /* this picture's surface was flipped to before its done_seq came (above) */
         return 0;
     }
-    c->front = idx;
+    c->front = c->quad ? -1 : idx;
     c->applied = 1;
     s->flips++;
     if (d > 1) {
@@ -579,6 +675,7 @@ static int flip_poll(struct flip_ctx *c)
             s->lat_sum += lat;
             s->lat_n++;
             max_d(&s->lat_max, lat);
+            q_lat = lat;
             il_flip((uint64_t)t2, at);     /* the knob latency's flip (input_latency.h) */
         } else if (known) {
             s->lat_unknown++;
@@ -591,6 +688,8 @@ static int flip_poll(struct flip_ctx *c)
                  (unsigned)mb[CPR_D_PCI_US], (unsigned)dec, (unsigned)skp, (unsigned)sent,
                  t2 / 1000 - R.t_start, R.first_kfs);
     }
+    if (c->quad)
+        l1_quad_shown(q_lat);
     R.flipped_any = 1;
     c->last_activity_us = t2;
     live_mark(mb, t2 / 1000, sent);
@@ -693,6 +792,7 @@ static void *flip_main(void *arg)
         c.last_ack = R.last_ack;
         c.cfg = R.cfg_seq;
         c.session = R.session;
+        c.quad = R.layout.quad;
         for (i = 0; i < RGB_NBUF; i++)
             c.slot_buf[i] = R.slot_buf[i];
         pthread_mutex_unlock(&R.lock);
@@ -791,6 +891,7 @@ static const char *fmt_name(uint32_t fmt)
         "YCbCr 4:2:2 order 2 (Cr Y1 Cb Y0), BT.601 limited", "YCbCr 4:2:2 order 3 (Y1 Cr Y0 Cb), BT.601 limited",
         "YCbCr 4:2:2 order 0, Cb/Cr swapped, BT.601 limited", "YCbCr 4:2:2 order 1, Cb/Cr swapped, BT.601 limited",
         "YCbCr 4:2:2 order 2, Cb/Cr swapped, BT.601 limited", "YCbCr 4:2:2 order 3, Cb/Cr swapped, BT.601 limited"};
+    fmt &= ~CPR_FMT_STRETCH;
     if ((fmt & ~(CPR_FMT_ORDER(3) | CPR_FMT_SWAPC | CPR_FMT_LIM)) != CPR_FMT_YCC422)
         return "unknown";
     return ycc[((fmt >> 8) & 3u) | ((fmt & CPR_FMT_SWAPC) ? 4u : 0u) | ((fmt & CPR_FMT_LIM) ? 8u : 0u)];
@@ -866,6 +967,16 @@ static void configure(void)
     if (R.layout.single >= 0 && R.layout.single < RGB_NBUF)
         for (i = 0; i < RGB_NBUF; i++)   /* the DSP counts them as three; what one lacks covers what the one surface lacks */
             c.buf_bus[i] = R.buf[R.layout.single].bus;
+    if (R.layout.quad) {
+        c.fmt |= CPR_FMT_STRETCH;
+        c.height = R.layout.quad;
+        c.stride = L1Q_STRIDE;
+        for (i = 0; i < RGB_NBUF; i++)
+            c.buf_bus[i] = l1_quad_src_bus(slot[i]);
+        LOGI(TAG, "quad: the DSP writes %ux%u into the engine's source surfaces from here on (the surface ids in the next "
+                  "line are not these)", (unsigned)c.width, (unsigned)c.height);
+    }
+    l1_quad_live(R.layout.quad != 0);
     c.ack_seq = ack;
     pthread_mutex_lock(&R.lock);
     for (i = 0; i < RGB_NBUF; i++)
@@ -911,8 +1022,10 @@ static void quiesce_begin(int phase)
 {
     volatile uint32_t *mb = cpr_mailbox();
     thread_pause();
-    if (phase != P_RECONF)
+    if (phase != P_RECONF) {
         l1_handback(phase == P_STOP ? "route stop" : "route failed");
+        l1_quad_live(0);
+    }
     cpr_host_disable();
     R.phase = phase;
     R.q_since = now_ms();
@@ -1051,6 +1164,15 @@ int cicplay_rgb_poll(void)
         {
             struct l1_layout l;
             l1_layout(&l, 0);
+            if (l.quad != R.layout.quad) {
+                if (l.quad)
+                    LOGI(TAG, "quad: the picture is to be stretched from %u lines: configuring again once the DSP is idle",
+                         l.quad);
+                else
+                    LOGI(TAG, "quad: the picture goes to L1 as it is again: configuring again once the DSP is idle");
+                quiesce_begin(P_RECONF);
+                return R.flipped_any ? CPL_RGBST_SHOWING : CPL_RGBST_WAIT;
+            }
             if ((l.stride && l.stride != R.layout.stride) || l.single != R.layout.single) {
                 LOGI(TAG, "capmode: the DSP is to write rows of %u bytes, %s: configuring again once it is idle",
                      (unsigned)(l.stride ? l.stride : R.layout.stride),

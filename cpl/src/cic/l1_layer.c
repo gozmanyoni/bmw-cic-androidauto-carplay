@@ -31,7 +31,7 @@
  *  - The stretch (CPLSET/l1scale.on, l1_scale.h): a CarPlay picture smaller than the panel is enlarged by Carmine's
  *    up-scaler as L1 reads it. L1EM and the window go with each register update; three registers of capture unit 0 are
  *    saved at the first write and put back at every hand-back before the capture is bound again. Its other way, through
- *    L1's capture mode, is l1_capmode.h. */
+ *    L1's capture mode, is l1_capmode.h (retired). l1scale.on 4 has nothing to do with either: l1_quad.h. */
 #include <dlfcn.h>
 #include <errno.h>
 #include <pthread.h>
@@ -49,6 +49,7 @@
 #include "cp_log.h"
 #include "cpl_paths.h"
 #include "l1_layer.h"
+#include "l1_quad.h"
 #include "l1_scale.h"
 #include "rgb_mailbox.h"
 
@@ -112,7 +113,7 @@ static struct {
     gf_handle dev, disp, layer, vcap;
     int objs;                        /* dev, display, layer, vcap made */
     const char *objs_fail;
-    struct l1_surface s[L1_NSURF];
+    struct l1_surface s[L1_NSURF + L1Q_NDST];   /* the last ones are l1_quad.c's: only the handle, set by l1_flip */
     int nsurf, zone;
     /* hook */
     int hook;                        /* 1 installed, -1 failed for good, 0 not tried */
@@ -160,7 +161,7 @@ static struct {
     /* register flips: L1's VRAM address per surface, verified at take */
     int regflip, regflip_logged, ruf_logged;
     int learn_left, learn_logged, applied_logged;   /* addresses computed, checked after a driver update */
-    uint32_t da[L1_NSURF];
+    uint32_t da[L1_NSURF + L1Q_NDST];
     /* L1's window: the width of the picture in the front surface, centred. l1_flip sets it with the surface it
      * flips to, so l1c_locked and regs_put_locked write both in the same register update (one vsync). 0 / 0 is the
      * full screen (0 / 479 << 16 | 1280, the driver's own values for our 1279x479 viewports). */
@@ -184,6 +185,8 @@ static struct {
         uint32_t prev[3];            /* what they held before the last write of ours: saved[], or our last size's */
         int log, logged, em_miss;
     } sc;
+    int quad;                        /* l1scale.on 4 at the set-up */
+    unsigned quad_h;                 /* what the DSP was last configured for (l1_layout) */
     int ruf_late;                    /* the last RUF wait ended without the hardware applying the registers */
     unsigned long rflips, rflip_gf, reg_fixes, ruf_timeouts, stats_rflips, late_flips;
     double ruf_max_ms;
@@ -506,8 +509,13 @@ static int scale_switch(void)
     fclose(f);
     m = l1_scale_mode(text, n);
     if (m < 0)
-        LOGW(TAG, "stretch: " CPL_L1SCALE_ON " is %s: OFF. Write 2 in it (capture mode) or 1 (the old test, known not to "
-                  "enlarge)", n ? "neither 0, 1 nor 2" : "empty");
+        LOGW(TAG, "stretch: " CPL_L1SCALE_ON " is %s: OFF. Write 4 in it (Carmine's 2D engine) or 1 (the old test, known "
+                  "not to enlarge)", n ? "neither 0, 1 nor 4" : "empty");
+    if (m == 2) {
+        LOGW(TAG, "stretch: " CPL_L1SCALE_ON " is 2, the capture mode, which did not enlarge the picture in the car: "
+                  "retired, OFF, nothing written to the capture unit. Write 4 in it for Carmine's 2D engine");
+        m = 0;
+    }
     return m < 0 ? 0 : m;
 }
 
@@ -518,6 +526,14 @@ static void scale_setup_locked(void)
     int sw = scale_switch();
     L1S.sc.on = L1S.sc.want = L1S.sc.em_miss = 0;
     cap_setup_locked(0);
+    L1S.quad = sw == 4;
+    L1S.quad_h = 0;
+    if (L1S.quad) {
+        LOGI(TAG, "stretch: " CPL_L1SCALE_ON ": 4: a %u px wide CarPlay picture is to be widened by the DSP and stretched to "
+                  "%d lines by Carmine's 2D engine, if its self-test passes (quad: lines)", L1Q_PIC_W, L1_H);
+        l1_quad_start();
+        return;
+    }
     if (sw) {
         if (!L1S.sc.cap)
             L1S.sc.cap = cap_map(1);
@@ -526,13 +542,9 @@ static void scale_setup_locked(void)
                       "shown small");
             return;
         }
-        if (sw == 2) {
-            cap_setup_locked(1);
-            return;
-        }
         L1S.sc.on = 1;
         LOGI(TAG, "stretch: EXPERIMENT (" CPL_L1SCALE_ON ": 1): a CarPlay picture smaller than %dx%d is enlarged to the "
-                  "full screen by Carmine's up-scaler, L1 in normal mode (known not to enlarge: 2 is the other way)",
+                  "full screen by Carmine's up-scaler, L1 in normal mode (known not to enlarge)",
              L1_W, L1_H);
         cap_dump(L1S.sc.cap, "at the set-up");
     } else if (access(CPL_FIELD50_ON, F_OK) == 0) {
@@ -1913,7 +1925,17 @@ void l1_layout(struct l1_layout *l, int commit)
     struct l1_scale s;
     l->stride = 0;
     l->single = -1;
+    l->quad = 0;
     pthread_mutex_lock(&g_l1m);
+    if (L1S.quad && l1_quad_ready()) {
+        unsigned w = (wh >> 16) & ~1u, h = wh & 0xfffeu;
+        if (!wh)
+            l->quad = L1S.quad_h;        /* a new stream before its SPS: as it is */
+        else if (!L1S.mirror && w == L1Q_PIC_W && h >= L1Q_H_MIN && h <= L1Q_H_MAX)
+            l->quad = h;
+    }
+    if (commit)
+        L1S.quad_h = l->quad;
     if (CM.sel) {
         if (wh) {
             l->stride = L1S.mirror || l1_scale_calc((wh >> 16) & ~1u, wh & 0xfffeu, L1_W, L1_H, &s) != 0
@@ -1976,9 +1998,11 @@ static void window_for_picture_locked(uint32_t ycc)
 int l1_flip(int idx, uint32_t ycc)
 {
     int rc = 0;
-    if (idx < 0 || idx >= L1_NSURF)
+    if (idx < 0 || idx >= L1_NSURF + L1Q_NDST)
         return 22;                       /* not a surface of ours: nothing touched (rgb_route.c never passes one) */
     pthread_mutex_lock(&g_l1m);
+    if (idx >= L1_NSURF)
+        L1S.s[idx].h = l1_quad_dst(idx - L1_NSURF, &L1S.da[idx]);
     L1S.front = idx;
     if (CM.sel)
         cap_layout_locked();

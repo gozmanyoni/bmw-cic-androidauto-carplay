@@ -1,0 +1,83 @@
+/* Full screen from a 720-wide CarPlay picture by Carmine's 2D engine (CPLSET/l1scale.on 4; cpl/README.md "Full screen
+ * from a smaller picture"). The capture unit has no part in it.
+ *
+ *   DSP      widens each row 720 -> 1280 (com/c64avc/shim/c64x/hup.h, CPR_FMT_STRETCH) and writes the picture into one of
+ *            three source surfaces in VRAM: 1280 x h, 4096 bytes a row
+ *   engine   gf_draw_blitscaled stretches h lines to 480, from there into one of two 1280x480 surfaces
+ *   L1       shows that surface, by registers, as it shows the DSP's own surfaces otherwise (l1_flip)
+ *
+ * devg-carmine has a hardware path for that call only from ARGB8888 textures whose row length in pixels is a power of
+ * two. So four bytes Cb Y0 Cr Y1 go as one ARGB8888 pixel: right as long as the stretch is vertical only and the engine
+ * passes or interpolates each byte by itself. That was read in the driver, never seen running, so at each set-up of the
+ * route a self-test on surfaces that are not on the screen decides (one "quad: RESULT" line in the log). Until it has
+ * passed, or after any later doubt, the picture is shown small as without the switch.
+ *
+ * Threads: a worker of its own makes every libgf call, on its own device handle: gf_draw_begin waits for a lock that all
+ * processes drawing with libgf share. Nobody else waits for it without a limit. */
+#ifndef CIC_L1_QUAD_H
+#define CIC_L1_QUAD_H
+
+#include <stdint.h>
+
+#include "lmgr_gf_api.h"
+
+#define L1Q_NSRC 3
+#define L1Q_NDST 2
+#define L1Q_STRIDE 4096u            /* of the source surfaces */
+#define L1Q_PIC_W 720u              /* the only picture width taken; the heights: */
+#define L1Q_H_MIN 240u
+#define L1Q_H_MAX 288u
+
+/* The car's calls (dlsym'd; the host test fills them). Arguments as libgf's bodies read them. */
+struct l1q_api {
+    gf_dev_attach_fn dev_attach;
+    gf_dev_select_zone_fn zone;
+    gf_surface_get_info_fn info;
+    gf_surface_free_fn free;
+    int (*create)(gf_handle *surf, gf_handle dev, int w, int h, unsigned format, void *palette, unsigned flags);
+    int (*ctx_create)(gf_handle *ctx);
+    int (*ctx_surface)(gf_handle ctx, gf_handle surf);
+    void (*ctx_filter)(gf_handle ctx, int filter);
+    void (*ctx_fgcolor)(gf_handle ctx, unsigned argb);
+    int (*begin)(gf_handle ctx);
+    int (*blitscaled)(gf_handle ctx, gf_handle src, gf_handle dst, int sx1, int sy1, int sx2, int sy2, int dx1, int dy1,
+                      int dx2, int dy2);
+    int (*rect)(gf_handle ctx, int x1, int y1, int x2, int y2);
+    int (*flush)(gf_handle ctx);
+    void (*end)(gf_handle ctx);
+};
+extern struct l1q_api g_l1qapi;
+
+/* HMI thread, at each set-up of the route with the switch at 4, the DSP idle: starts the self-test on the worker and
+ * returns at once. */
+void l1_quad_start(void);
+/* 1: the self-test of this set-up passed and nothing has gone wrong since. */
+int l1_quad_ready(void);
+/* The PCI bus address of source surface i. */
+uint32_t l1_quad_src_bus(int i);
+/* Destination i: its handle and its place in VRAM (L1DA). */
+gf_handle l1_quad_dst(int i, uint32_t *da);
+/* HMI thread: the DSP writes the source surfaces from now on (1), or no longer (0). */
+void l1_quad_live(int on);
+
+/* Flip thread: source src, h lines, stretched into the destination that is not on the screen (*dst). Bounded. 0: drawn.
+ * Else nothing is to be shown: 1 this one did not get done, 2 given up (l1_quad_ready 0 from now on). */
+int l1_quad_draw(int src, unsigned h, int *dst);
+/* Flip thread, right before L1 is given that destination: the next drawing goes to the other one. None may be ordered
+ * until l1_flip says that it is applied. */
+void l1_quad_front(int dst);
+/* Flip thread: it is on the screen, lat_ms after the picture came from the phone (< 0: not known). For the log. */
+void l1_quad_shown(double lat_ms);
+/* Any thread: no more of it until the route is set up again. */
+void l1_quad_give_up(const char *why);
+
+#ifndef __QNXNTO__
+struct l1q_list { uint32_t *base; int *count, *room; };
+/* Host tests: the driver's command list of a context, and a surface's memory. */
+extern int (*l1q_test_list)(gf_handle ctx, struct l1q_list *l);
+extern volatile uint32_t *(*l1q_test_map)(uint64_t paddr, uint32_t len);
+extern const char *l1q_test_file;
+int l1q_test_busy(void);
+#endif
+
+#endif

@@ -51,8 +51,9 @@ Decoding is the binding limit at both sizes; PCI becomes the limit once decoding
 2. **Ask the iPhone for a smaller picture** (low risk, softer image): ~1.7x less work on both decode and PCI.
    Open question: can the screen route scale it? Carmine's up-scaler works on L1 when the picture is read from video
    memory (MB86297A manual 8.4.3; only reduction happens before the capture writes to it), but its factors are in the
-   capture unit's registers and the manual only describes it with L1 in capture mode. In normal mode it did nothing in
-   a car. L1 in capture mode with the capture off is the next test: `CPLSET/l1scale.on` with `2` in it and `res.txt`
+   capture unit's registers and the manual only describes it with L1 in capture mode. Neither normal
+   mode nor capture mode with the capture off enlarged anything in a car. The next test does without it: the DSP widens
+   each row to 1280, Carmine's 2D engine stretches the lines, `CPLSET/l1scale.on` with `4` in it and `res.txt`
    (`cpl/README.md`, "Full screen from a smaller picture"). Without it a narrow picture is centred.
 3. **Faster PCI** (medium risk, only worth it once decode is faster): master-write straight from L2, raise the
    PCI transfer priority (TRCTL PRI/PALLOC, shared with BMW's IPC, so audio or video EDMA can starve), check the
