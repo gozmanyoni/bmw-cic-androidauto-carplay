@@ -86,28 +86,28 @@ static int take_legacy(int i, char *text)
     const char *v, *next;
     char value[8];
     unsigned n = 0, a = 0;
-    if (cpl_set_find(g_text, key, &v, &n, &next))
+    if (cpls_find(g_text, key, &v, &n, &next))
         return 0;
     if (kLegacy[i].key == CPL_SET_KEYS)             /* the first line */
         text[strcspn(text, "\n")] = 0;
     n = (unsigned)strlen(text);
-    while (a < n && (cpl_set_blank(text[a]) || text[a] == '\n'))
+    while (a < n && (cpls_blank(text[a]) || text[a] == '\n'))
         a++;
-    while (n > a && (cpl_set_blank(text[n - 1]) || text[n - 1] == '\n'))
+    while (n > a && (cpls_blank(text[n - 1]) || text[n - 1] == '\n'))
         text[--n] = 0;
     text += a;
     n -= a;
     if (kLegacy[i].key == CPL_SET_KEYS) {
-        if (!cpl_set_name_ok(text, n))
+        if (!cpls_name_ok(text, n))
             return 0;
     } else {
-        int num = kLegacy[i].key == CPL_SET_POPUPS ? 1 : cpl_set_check(kLegacy[i].key, text, n);
+        int num = kLegacy[i].key == CPL_SET_POPUPS ? 1 : cpls_check(kLegacy[i].key, text, n);
         if (num < 0)
             return 0;                               /* what it held never counted: the default */
         snprintf(value, sizeof(value), "%d", num);
         text = value;
     }
-    if (cpl_set_put(g_text, key, text, g_new, sizeof(g_new)) != 0)
+    if (cpls_put(g_text, key, text, g_new, sizeof(g_new)) != 0)
         return 0;
     memcpy(g_text, g_new, sizeof(g_text));
     return 1;
@@ -152,7 +152,7 @@ int cpl_settings_get(int key)
     int v;
     pthread_mutex_lock(&g_mx);
     (void)load();
-    v = cpl_set_value(g_text, key);
+    v = cpls_value(g_text, key);
     pthread_mutex_unlock(&g_mx);
     return v;
 }
@@ -161,7 +161,7 @@ void cpl_settings_name(char out[CPL_SET_NAME_MAX])
 {
     pthread_mutex_lock(&g_mx);
     (void)load();
-    cpl_set_name(g_text, out);
+    cpls_name(g_text, out);
     pthread_mutex_unlock(&g_mx);
 }
 
@@ -169,7 +169,7 @@ int cpl_settings_set(int key, int value)
 {
     int rc;
     pthread_mutex_lock(&g_mx);
-    rc = load() == 0 && cpl_set_put_int(g_text, key, value, g_new, sizeof(g_new)) == 0 ? write_text(g_new) : -1;
+    rc = load() == 0 && cpls_put_int(g_text, key, value, g_new, sizeof(g_new)) == 0 ? write_text(g_new) : -1;
     pthread_mutex_unlock(&g_mx);
     return rc;
 }
@@ -178,8 +178,8 @@ int cpl_settings_set_name(const char *name)
 {
     int rc;
     pthread_mutex_lock(&g_mx);
-    rc = cpl_set_name_ok(name, (unsigned)strlen(name)) && load() == 0 &&
-         cpl_set_put(g_text, CPL_SET_NAME_KEY, name, g_new, sizeof(g_new)) == 0 ? write_text(g_new) : -1;
+    rc = cpls_name_ok(name, (unsigned)strlen(name)) && load() == 0 &&
+         cpls_put(g_text, CPL_SET_NAME_KEY, name, g_new, sizeof(g_new)) == 0 ? write_text(g_new) : -1;
     pthread_mutex_unlock(&g_mx);
     return rc;
 }

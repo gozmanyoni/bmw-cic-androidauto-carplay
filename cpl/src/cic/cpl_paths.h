@@ -19,12 +19,6 @@
 #define CPL_LIB CPL_DIR "/libcicplay.so"
 #define CPL_XML CPL_DIR "/CPPlugin.xml" /* HMI menu description (HDD, loaded on deferred plugin start) */
 #define CPL_MFI_DIR CPL_DIR "/mfi" /* certificate.p7b + identity.pk8 */
-/* iAP2 PowerSourceUpdate: current (mA) offered to the iPhone over USB (standard
- * USB 2.0 data-port maximum). CPL_CHARGE_TXT (a number 0..CPL_CHARGE_MAX_MA)
- * replaces it, read at each wired Connect. */
-#define CPL_CHARGE_MA 500
-#define CPL_CHARGE_MAX_MA 500
-#define CPL_CHARGE_TXT CPL_DIR "/charge.txt"
 #define CPL_ICONS_DIR                                                          \
   CPL_DIR "/icons" /* OEM exit icon PNGs + optional label.txt (installer) */
 #define CPL_OEM_LABEL "BMW" /* default oemIconLabel without icons/label.txt */
@@ -261,10 +255,6 @@
 #define CPL_PTT_STOCK CPL_DIR "/ptt_stock.bin"
 
 /* Accessory identity sent in iAP2 IdentificationInformation. */
-#define CPL_NAME "BMW CIC" /* without CPL_NAME_TXT */
-#define CPL_NAME_TXT                                                           \
-  CPL_DIR "/name.txt" /* first line = the name the phone shows, e.g. "My BMW"  \
-                         (1..31 ASCII characters) */
 #define CPL_MODEL "CIC HIGH"
 #define CPL_MANUFACTURER "bmw-cic-carplay"
 
@@ -281,15 +271,10 @@
 #define CPL_WIDE_WIDTH 1280
 #define CPL_WIDE_MM_W 209
 #define CPL_WIDE_MM_H 78
-/* maxFPS offered to the phone. 10 leaves headroom for the DM642 decoder so the
- * DSP does not saturate on complex frames. CPL_FPS_TXT (a number 5..60)
- * replaces it. */
-#define CPL_FPS 10
-#define CPL_FPS_TXT CPL_DIR "/maxfps.txt"
 /* Measurement mode (cpl/README.md "Display cadence measurement"): while this
  * file exists each Connect offers the phone a small CPL_F50_WIDTH x
  * CPL_F50_HEIGHT display (view area and safe area the same, physical size
- * unchanged) at maxFPS CPL_F50_FPS whatever maxfps.txt says, logs the screen
+ * unchanged) at maxFPS CPL_F50_FPS whatever the setting says, logs the screen
  * SETUP and the offered display list at INFO, and L1's set-up logs Carmine's
  * display timing registers once. Without it nothing changes. The picture is
  * shown at the top of L1's window, centred; the rows below it are not cleared.
@@ -337,18 +322,13 @@
 #define CPL_USBPCI_TXT CPL_DIR "/usbpci.txt"
 /* The display size offered to the phone, "WxH" or "WxH@FPS" (cpl_res.h),
  * instead of 1280x480 (and of field50.on's). A size below 1280x480 without a
- * rate gets CPL_F50_FPS; a rate replaces maxfps.txt. */
+ * rate gets CPL_F50_FPS; a rate replaces the setting. */
 #define CPL_RES_TXT CPL_DIR "/res.txt"
 /* outputLatencyMicros declared in /info for the media streams (100 "media",
  * 102). 0 as DiPlay and Apple's receiver SDK stub declare, although the DRA300
  * path adds its 200 ms FIFO, up to 147 ms with the DSP (pull) and the DSP's own
  * buffer (not measured). What iOS does with a non-zero value is not known. */
 #define CPL_MEDIA_LATENCY_US 0
-
-/* Switch: with popups.on (CPLSET on the stick) the HMI menu layer (cid 256) stays, while CarPlay is shown, in the
- * show list, above L1, instead of alpha 0 and the list {CPL_L1_CID_NONE}, so HmiMain's popups show over CarPlay; page
- * 410 is put in TUI full screen meanwhile (cpl_hmi.cpp, fs_request). Read when CarPlay is shown. */
-#define CPL_POPUPS_ON CPL_DIR "/popups.on"
 
 /* Native 1280x480 route, the only CarPlay video route: the phone is offered
  * 1280x480 (one 1280x480 view area, CPL_WIDE_MM_W x CPL_WIDE_MM_H), and the DSP writes YCbCr 4:2:2 into surfaces of our own on
@@ -398,17 +378,6 @@
  * deflection; 0, 0 = let go. It stays until the next IN_TILT (the wheel and
  * buttons carry it). 0, 0 is taken even when the queue is full. */
 #define CICPLAY_IN_TILT 2
-/* Which side the driver sits on, told to the phone in /info's rightHandDrive at
- * session start (iOS puts CarPlay's dock on the driver's side). One digit: 0
- * LHD, 1 RHD; missing or anything else = 0. Set from the stick
- * (CPLSET/drive.txt), read by libcicplay at each Connect. */
-#define CPL_DRIVE_TXT CPL_DIR "/drive.txt"
-/* Seconds between the car switched off (Clamp R off) and CarPlay's disconnect, 0 to 30 in steps of 5; the phone is paused
- * meanwhile and plays again if the car comes back on. No file: 5. Set by the install menu's Config (Disconnect delay)
- * and from the stick (CPLSET/offdelay.txt), read at each Connect. */
-#define CPL_OFF_DELAY_TXT CPL_DIR "/offdelay.txt"
-#define CPL_OFF_DELAY_DEFAULT_S 5
-#define CPL_OFF_DELAY_MAX_S 30
 /* Configurable button-hook mappings (key=action per line, cpl_buttons.h). Set
  * from the stick (CPLSET/buttons.txt), read by cpl_hmi at each Connect. */
 #define CPL_BUTTONS_TXT CPL_DIR "/buttons.txt"

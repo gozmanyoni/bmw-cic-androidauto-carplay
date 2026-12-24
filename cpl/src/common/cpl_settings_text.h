@@ -18,30 +18,30 @@ enum {
 #define CPL_SET_NAME_MAX 32     /* with its 0 */
 #define CPL_SET_TEXT_MAX 4096   /* a longer file is not ours: read, never written */
 
-struct cpl_set_def { const char *key; int def, min, max, step; };   /* between two steps: rounded down */
-static const struct cpl_set_def kCplSetDefs[CPL_SET_KEYS] = {
+struct cpls_def { const char *key; int def, min, max, step; };   /* between two steps: rounded down */
+static const struct cpls_def kCplSetDefs[CPL_SET_KEYS] = {
     {"fps", 25, 5, 60, 5},       {"drive", 0, 0, 1, 1},      {"gps", 1, 0, 1, 1},
     {"charge_ma", 500, 0, 500, 1}, {"offdelay_s", 5, 0, 30, 5}, {"popups", 0, 0, 1, 1},
 };
 
-static inline int cpl_set_blank(char c) { return c == ' ' || c == '\t' || c == '\r'; }
-static inline unsigned cpl_set_len(const char *s) { unsigned n = 0; while (s[n]) n++; return n; }
+static inline int cpls_blank(char c) { return c == ' ' || c == '\t' || c == '\r'; }
+static inline unsigned cpls_len(const char *s) { unsigned n = 0; while (s[n]) n++; return n; }
 
 /* The first "key=" line at or after text: its start, *v and *n its value without the blanks around it, *next the line
  * after it; 0 if there is none. */
-static inline const char *cpl_set_find(const char *text, const char *key, const char **v, unsigned *n, const char **next)
+static inline const char *cpls_find(const char *text, const char *key, const char **v, unsigned *n, const char **next)
 {
     const char *line = text;
     while (*line) {
         const char *p = line, *k = key, *e = line;
         while (*e && *e != '\n') e++;
-        while (cpl_set_blank(*p)) p++;
+        while (cpls_blank(*p)) p++;
         while (*k && *p == *k) { p++; k++; }
-        while (cpl_set_blank(*p)) p++;
+        while (cpls_blank(*p)) p++;
         if (!*k && *p == '=') {
             const char *a = p + 1, *b = e;
-            while (a < b && cpl_set_blank(*a)) a++;
-            while (b > a && cpl_set_blank(b[-1])) b--;
+            while (a < b && cpls_blank(*a)) a++;
+            while (b > a && cpls_blank(b[-1])) b--;
             *v = a; *n = (unsigned)(b - a); *next = *e ? e + 1 : e;
             return line;
         }
@@ -51,9 +51,9 @@ static inline const char *cpl_set_find(const char *text, const char *key, const 
 }
 
 /* The number in n characters (digits only) as the key can have it, else -1. */
-static inline int cpl_set_check(int key, const char *s, unsigned n)
+static inline int cpls_check(int key, const char *s, unsigned n)
 {
-    const struct cpl_set_def *d = &kCplSetDefs[key];
+    const struct cpls_def *d = &kCplSetDefs[key];
     int v = 0, r;
     unsigned i;
     if (!n || n > 6) return -1;
@@ -66,15 +66,15 @@ static inline int cpl_set_check(int key, const char *s, unsigned n)
     return v - r;
 }
 
-static inline int cpl_set_value(const char *text, int key)
+static inline int cpls_value(const char *text, int key)
 {
     const char *v, *next;
     unsigned n;
-    int r = cpl_set_find(text, kCplSetDefs[key].key, &v, &n, &next) ? cpl_set_check(key, v, n) : -1;
+    int r = cpls_find(text, kCplSetDefs[key].key, &v, &n, &next) ? cpls_check(key, v, n) : -1;
     return r < 0 ? kCplSetDefs[key].def : r;
 }
 
-static inline int cpl_set_name_ok(const char *s, unsigned n)
+static inline int cpls_name_ok(const char *s, unsigned n)
 {
     unsigned i;
     if (!n || n >= CPL_SET_NAME_MAX || s[0] == ' ' || s[n - 1] == ' ') return 0;
@@ -83,13 +83,13 @@ static inline int cpl_set_name_ok(const char *s, unsigned n)
     return 1;
 }
 
-static inline void cpl_set_name(const char *text, char out[CPL_SET_NAME_MAX])
+static inline void cpls_name(const char *text, char out[CPL_SET_NAME_MAX])
 {
     const char *v, *next;
     unsigned n, i;
-    if (!cpl_set_find(text, CPL_SET_NAME_KEY, &v, &n, &next) || !cpl_set_name_ok(v, n)) {
+    if (!cpls_find(text, CPL_SET_NAME_KEY, &v, &n, &next) || !cpls_name_ok(v, n)) {
         v = CPL_SET_NAME_DEFAULT;
-        n = cpl_set_len(v);
+        n = cpls_len(v);
     }
     for (i = 0; i < n; i++) out[i] = v[i];
     out[n] = 0;
@@ -97,15 +97,15 @@ static inline void cpl_set_name(const char *text, char out[CPL_SET_NAME_MAX])
 
 /* text with "key=value" in the place of its first line of that key (further ones go), or at its end; everything else as it
  * was. 0, or -1 if out (cap bytes) is too small. out is not text. */
-static inline int cpl_set_put(const char *text, const char *key, const char *value, char *out, unsigned cap)
+static inline int cpls_put(const char *text, const char *key, const char *value, char *out, unsigned cap)
 {
     unsigned o = 0, i;
     int put = 0;
     const char *at = text;
 #define CPL_SET_C(c) do { if (o + 1 >= cap) return -1; out[o++] = (c); } while (0)
     for (;;) {
-        const char *v, *next = 0, *line = cpl_set_find(at, key, &v, &i, &next);
-        const char *end = line ? line : at + cpl_set_len(at);
+        const char *v, *next = 0, *line = cpls_find(at, key, &v, &i, &next);
+        const char *end = line ? line : at + cpls_len(at);
         while (at < end) { CPL_SET_C(*at); at++; }
         if (line || !put) {
             if (!line && o && out[o - 1] != '\n') CPL_SET_C('\n');
@@ -125,7 +125,7 @@ static inline int cpl_set_put(const char *text, const char *key, const char *val
     return 0;
 }
 
-static inline int cpl_set_put_int(const char *text, int key, int value, char *out, unsigned cap)
+static inline int cpls_put_int(const char *text, int key, int value, char *out, unsigned cap)
 {
     char b[12];
     unsigned n = sizeof(b) - 1;
@@ -137,7 +137,7 @@ static inline int cpl_set_put_int(const char *text, int key, int value, char *ou
         b[--n] = (char)('0' + r);
         value = q;
     } while (value);
-    return cpl_set_put(text, kCplSetDefs[key].key, b + n, out, cap);
+    return cpls_put(text, kCplSetDefs[key].key, b + n, out, cap);
 }
 
 #endif

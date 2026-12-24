@@ -58,7 +58,6 @@
 #include "airplay/ap_mirror.h"
 #include "cp_log.h"
 #include "cp_mfi.h"
-#include "cpl_charge.h"
 #include "cpl_messages.h"
 #include "cpl_paths.h"
 #include "cpl_res.h"
@@ -67,7 +66,7 @@
 #include "file_writer.h"
 #include "input_latency.h"
 #include "l1_layer.h"
-#include "cpl_name.h"
+#include "cpl_settings.h"
 #include "cpl_oem_icon.h"
 #include "iap2/iap2.h"
 #include "cpl_meta_iap2.h"
@@ -129,6 +128,7 @@ static struct iap2_client *g_iap2 = NULL;
  * stopped, so a Bluetooth reconnect can never attach to a client being freed. Order: g_iap2_use, then g_lock. */
 static pthread_mutex_t g_iap2_use = PTHREAD_MUTEX_INITIALIZER;
 static int g_wireless_mode = 0;
+static volatile int g_transport = 0;   /* cicplay_transport() */
 static struct cp_wireless *g_wireless = NULL;
 static struct cp_stream *g_pending_bt_stream = NULL;
 static char g_bt_peer[24] = "";
@@ -226,11 +226,11 @@ static volatile int g_rgb_offered = 0;
  * before the receivers start): on, and the width and maxFPS the normal offer had, which screen mirroring keeps. */
 static struct { int on, width_px, max_fps; } g_other_size;
 
-/* The name the phone shows, read again at each Connect (the stick may have changed it). */
+/* The name the phone shows, read again at each Connect. */
 static const char *car_name(void)
 {
-    static char name[CPL_NAME_MAX];
-    cpl_name_read(CPL_NAME_TXT, CPL_NAME, name, sizeof(name));
+    static char name[CPL_SET_NAME_MAX];
+    cpl_settings_name(name);
     return name;
 }
 
@@ -1853,7 +1853,7 @@ static void *worker(void *arg)
     struct cp_rtl_qnx *rtl_qnx = NULL;
     struct cp_wireless *wireless_ctx = NULL;
     struct iap2_client *iap2 = NULL;
-    int usb_open = 0, input_running = 0, wireless = 0;
+    int usb_open = 0, input_running = 0, wireless = 0, gps;
     pthread_t input_tid;
     sigset_t set;
     (void)arg;
@@ -1918,7 +1918,6 @@ static void *worker(void *arg)
     ac.storage_dir = CPL_STATE_DIR;
     ac.width_px = CPL_WIDTH;
     ac.height_px = CPL_HEIGHT;
-    ac.max_fps = CPL_FPS;
     {
         char word[16];
         FILE *f = fopen(CPL_DARK_TXT, "r");
@@ -1930,16 +1929,8 @@ static void *worker(void *arg)
             g_night = -1;          /* what an earlier session was told is not for this one */
         LOGI(TAG, "dark mode: %s", ac.automatic_look ? "on" : "never");
     }
-    {
-        FILE *f = fopen(CPL_FPS_TXT, "r");
-        int v = 0;
-        if (f) {
-            if (fscanf(f, "%d", &v) == 1 && v >= 5 && v <= 60)
-                ac.max_fps = v;
-            fclose(f);
-        }
-        LOGI(TAG, "maxFPS offered: %d%s", ac.max_fps, f ? " (" CPL_FPS_TXT ")" : "");
-    }
+    ac.max_fps = cpl_settings_get(CPL_SET_FPS);
+    LOGI(TAG, "maxFPS offered: %d", ac.max_fps);
     ac.media_output_latency_us = CPL_MEDIA_LATENCY_US;
     LOGI(TAG, "media outputLatencyMicros offered: %d", ac.media_output_latency_us);
     ac.view_areas[0].x = 0;
@@ -2003,7 +1994,7 @@ static void *worker(void *arg)
                  res.h, ac.width_mm, ac.height_mm, ac.max_fps);
         if (f50)
             LOGI(TAG, "field50: MEASUREMENT MODE (" CPL_FIELD50_ON "): display offered %dx%d, view area = safe area "
-                      "%dx%d at 0,0, %dx%d mm, maxFPS %d (maxfps.txt ignored); the picture is shown small, at the top "
+                      "%dx%d at 0,0, %dx%d mm, maxFPS %d (the setting is ignored); the picture is shown small, at the top "
                       "of L1, centred, unless l1scale.on stretches it",
                  ac.width_px, ac.height_px, ac.view_areas[0].width, ac.view_areas[0].height, ac.width_mm, ac.height_mm,
                  ac.max_fps);
@@ -2012,24 +2003,16 @@ static void *worker(void *arg)
      * (declaring touch alongside knob causes directional pushes to pan maps instead of moving focus). */
     ac.knob_primary = true;
     LOGI(TAG, "display offered knob-only (features knobs, no touchscreen)");
-    {
-        FILE *f = fopen(CPL_DRIVE_TXT, "r");
-        int v = 0;
-        if (f) {
-            if (fscanf(f, "%d", &v) != 1 || v < 0 || v > 1) {
-                LOGW(TAG, CPL_DRIVE_TXT " ignored: want 0 (LHD) or 1 (RHD)");
-                v = 0;
-            }
-            fclose(f);
-        }
-        ac.right_hand_drive = v == 1;
-        LOGI(TAG, "drive side offered as %s%s", v ? "RHD" : "LHD", f ? " (" CPL_DRIVE_TXT ")" : "");
-    }
+    ac.right_hand_drive = cpl_settings_get(CPL_SET_DRIVE) == 1;
+    LOGI(TAG, "drive side offered as %s", ac.right_hand_drive ? "RHD" : "LHD");
+    gps = cpl_settings_get(CPL_SET_GPS);
+    LOGI(TAG, "car position offered: %s", gps ? "yes" : "no (Settings)");
     /* A hung USB (the cable's session ended that way) is put right by the wired open, never by the wireless one. */
     wireless = !cp_usb_qnx_dead() && !(cp_usb_qnx_hung() && cp_usb_qnx_plugged()) &&
                !cp_usb_qnx_apple_present() && cp_rtl_qnx_probe(400);
     pthread_mutex_lock(&g_lock);
     g_wireless_mode = wireless;
+    g_transport = wireless ? 2 : 1;
     g_bt_peer[0] = '\0';
     g_sta_here = g_sta_fresh = g_bt_waits_sta = 0;
     g_said_bt[0] = '\0';
@@ -2164,22 +2147,8 @@ static void *worker(void *arg)
         cp_wireless_page_phone(wireless_ctx, 1);
         status(CPL_MSG_WL_WAITING);
     } else {
-        int charge_ma = CPL_CHARGE_MA;
-        {   /* before the phone is there: logged even if none comes */
-            char text[32];
-            FILE *f = fopen(CPL_CHARGE_TXT, "r");
-            int v = f ? cpl_charge_ma(text, (int)fread(text, 1, sizeof(text), f), (int)sizeof(text), CPL_CHARGE_MAX_MA)
-                      : -1;
-            if (f)
-                fclose(f);
-            if (v >= 0)
-                charge_ma = v;
-            if (f && v < 0)
-                LOGW(TAG, "charging current: %d mA (default: " CPL_CHARGE_TXT " is not a number 0..%d)", charge_ma,
-                     CPL_CHARGE_MAX_MA);
-            else
-                LOGI(TAG, "charging current: %d mA (%s)", charge_ma, f ? CPL_CHARGE_TXT : "default");
-        }
+        int charge_ma = cpl_settings_get(CPL_SET_CHARGE);
+        LOGI(TAG, "charging current: %d mA", charge_ma);   /* before the phone is there: logged even if none comes */
         status(cp_usb_qnx_dead() ? CPL_MSG_USB_RESTARTING : CPL_MSG_CONNECT_USB);
         cp_usb_qnx_on_restart(on_usb_restart);
         int urc = usb_iphone_open(NULL, CPL_STATE_DIR, 30000, &usb);
@@ -2210,7 +2179,7 @@ static void *worker(void *arg)
         wc.device_id = airplay_device_id(airplay);
         wc.public_key_hex = airplay_public_key_hex(airplay);
         wc.source_version = airplay_source_version(airplay);
-        wc.location = 1;
+        wc.location = gps;
         iap2 = iap2_wired_start(usb.carkit, &wc, mfi, &icb, &s);
         if (!iap2) {
             LOGE(TAG, "iAP2 (wired) did not start");
@@ -2292,7 +2261,7 @@ static void *worker(void *arg)
                 wic.device_id = airplay_device_id(airplay);
                 wic.public_key_hex = airplay_public_key_hex(airplay);
                 wic.source_version = airplay_source_version(airplay);
-                wic.location = 1;
+                wic.location = gps;
                 iap2 = iap2_wireless_start(bt_stream, &wic, mfi, &icb, &s);
                 if (!iap2) {
                     LOGE(TAG, "iap2_wireless_start failed");
@@ -2495,6 +2464,7 @@ int cicplay_start(void)
     g_stop = 0;
     g_closed = 0;
     g_screen_visible = 1;
+    g_transport = 0;
     g_result[0] = 0;
     snprintf(g_status, sizeof(g_status), "starting...");
     pthread_attr_init(&a);
@@ -2733,6 +2703,8 @@ int cicplay_arrivals(void) { return (int)g_arrivals; }
 int cicplay_apple_present(void) { return cp_usb_qnx_apple_present() || cp_rtl_qnx_present(); }
 /* 1 if an Apple phone is attached by cable now (the dongle not counted): a Connect now goes wired. */
 int cicplay_wired_present(void) { return cp_usb_qnx_apple_present(); }
+/* The session's way to the phone: 0 none, or not chosen yet; 1 cable; 2 wireless. */
+int cicplay_transport(void) { return g_transport; }
 /* Not 0 if USB hung in the last session: CPPlugin then connects again by itself. 1: the next Connect gets USB going
  * first. 2: the phone was reported removed at the hang and comes back by itself if it is still plugged in. */
 int cicplay_usb_hung(void) { return cp_usb_qnx_hung(); }
