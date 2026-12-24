@@ -143,8 +143,8 @@ unsigned int cp_lwip_rand(void)
 /* ---------------- SYS_ARCH_PROTECT ---------------- */
 
 static pthread_mutex_t protect_lock = PTHREAD_MUTEX_INITIALIZER;
-static pthread_t protect_owner;
-static int protect_depth;
+static volatile pthread_t protect_owner;    /* both read without the lock, below */
+static volatile int protect_depth;
 
 sys_prot_t sys_arch_protect(void)
 {

@@ -85,6 +85,11 @@
 #define UNSTICK_MAX 6
 /* A removal of the phone up to this long after it counts as the hang's (g_hung_gone). */
 #define UNSTICK_REMOVED_MS 10000
+/* A phone reported removed while a write had been out for this long and nothing had come in either: USB had hung before.
+ * When a phone is unplugged the transfers end with an error at once: in the cars' logs the removal followed 5 to 61 ms
+ * after that, and the last traffic was no more than about 0.2 s before it. */
+#define STALL_MS 1000
+#define STALL_ERR_MS 500                    /* the write's error may come that long before the removal is reported */
 /* Removals of our own device are not taken as unplugging for this long after
  * a configuration change (io-usb may report the old interfaces as removed). */
 #define RECONFIG_GRACE_MS 2000
@@ -179,6 +184,8 @@ static volatile int g_hung_gone;
 static void (*g_restart_hook)(int up);
 /* For the session's summary (cp_usb_qnx_counts), from its open on. */
 static volatile unsigned g_outs[2];         /* completed bulk OUT: NCM, usbmux (each by one writer at a time) */
+static int64_t g_out_since[2];              /* under g_mx: since when a write is out, as g_outs; 0: none */
+static int64_t g_stalled_at;                /* under g_mx: when a write that had been out for STALL_MS ended with an error */
 static unsigned g_hangs, g_moved;           /* under g_mx: hangs, and those that ended with data moving again */
 static size_t g_in_size;                    /* CP_USB_SMALL_IN, or 0 */
 
@@ -234,9 +241,24 @@ static void on_insert(struct usbd_connection *c, usbd_device_instance_t *in)
     pthread_mutex_unlock(&g_cb_lock);
 }
 
+/* Under g_mx: how long USB has stood still with a write out, 0 if it has not for STALL_MS. */
+static int stalled_ms(int64_t now)
+{
+    int64_t since = 0;
+    int i, in_ms = (int)((uint32_t)now - g_last_in);
+    for (i = 0; i < 2; i++)
+        if (g_out_since[i] && (!since || g_out_since[i] < since))
+            since = g_out_since[i];
+    if (in_ms < STALL_MS)
+        return 0;
+    if (since && now - since >= STALL_MS)
+        return in_ms < (int)(now - since) ? in_ms : (int)(now - since);
+    return g_stalled_at && now - g_stalled_at < STALL_ERR_MS ? in_ms : 0;
+}
+
 static void on_remove(struct usbd_connection *c, usbd_device_instance_t *in)
 {
-    int i, ours = 0, after = -1, running;
+    int i, ours = 0, after = -1, running, stalled = 0;
     (void)c;
     pthread_mutex_lock(&g_mx);
     for (i = 0; i < g_ninst; i++)
@@ -256,6 +278,10 @@ static void on_remove(struct usbd_connection *c, usbd_device_instance_t *in)
     }
     if (ours == 1 && (g_dead || running || (after >= 0 && after < UNSTICK_REMOVED_MS)))
         g_hung_gone = 1;
+    else if (ours == 1 && !g_hung_gone && (stalled = stalled_ms(now_ms())) != 0) {
+        g_hung_gone = 1;                 /* before unstick() looked */
+        g_hangs++;
+    }
     if (g_dead && g_dead_inst.path == in->path && g_dead_inst.devno == in->devno)
         g_dead = 0;              /* io-usb still sees the port: no restart needed */
     if (in->path == g_dead_inst.path)
@@ -265,7 +291,12 @@ static void on_remove(struct usbd_connection *c, usbd_device_instance_t *in)
          (unsigned)in->devno, (unsigned)in->generation, (unsigned)in->config, (unsigned)in->iface,
          ours == 1 ? ": the open iPhone is gone"
                    : ours == 2 ? " (during our configuration change: not taken as unplugged)" : "");
-    if (after >= 0) {
+    if (stalled) {
+        cp_hangrec_open();
+        cp_hangrec(CP_LOG_WARN, TAG, "the iPhone was reported removed after nothing had moved on USB for %d ms with a write "
+                                     "out: taken as a USB hang, not as unplugged", stalled);
+        cp_hangrec_close();
+    } else if (after >= 0) {
         cp_hangrec_open();
         cp_hangrec(CP_LOG_WARN, TAG, "the iPhone was reported removed %d ms after the attempt to get the controller "
                                      "going", after);
@@ -1499,6 +1530,20 @@ static void unstick_told(void)
     }
 }
 
+/* For stalled_ms(): a write goes out (1), is done or was not taken (0), ended with an error (-1). */
+static void out_note(struct xfer *x, int what)
+{
+    int64_t now = now_ms(), *since;
+    if (!x->outs)
+        return;
+    since = &g_out_since[x->outs - g_outs];
+    pthread_mutex_lock(&g_mx);
+    if (what < 0 && *since && now - *since >= STALL_MS)
+        g_stalled_at = now;
+    *since = what > 0 ? now : 0;
+    pthread_mutex_unlock(&g_mx);
+}
+
 /* All len bytes in one transfer, then a zero-length packet if len fills whole
  * packets. 0 or -1. */
 static int bulk_out(struct qdev *q, struct xfer *x, const uint8_t *data, size_t len)
@@ -1513,15 +1558,20 @@ static int bulk_out(struct qdev *q, struct xfer *x, const uint8_t *data, size_t 
         size_t n = pass ? 0 : len;
         if (pass && (len == 0 || len % x->mps != 0))
             break;
-        if (xfer_submit(x, URB_DIR_OUT, n) != 0)
+        out_note(x, 1);
+        if (xfer_submit(x, URB_DIR_OUT, n) != 0) {
+            out_note(x, 0);
             return -1;
+        }
         if (!out_wait(q, x)) {
             LOGW(TAG, "%s: no completion in %d ms (%s)", x->name, x->timed_out,
                  x->stuck ? "controller stopped" : "phone not reading");
             xfer_cancel(x);
+            out_note(x, -1);
             return -1;
         }
         got = xfer_result(x);
+        out_note(x, got < 0 ? -1 : 0);
         if (got < 0 || (size_t)got != n) {
             if (got >= 0)
                 LOGW(TAG, "%s: %d of %lu bytes", x->name, got, (unsigned long)n);
@@ -2182,6 +2232,7 @@ static struct cp_usb *finish_open(struct qdev *q, const struct cfg_info *f,
     g_in_log[0].n = 0;                   /* else the last session's, if NCM does not start */
     pthread_mutex_lock(&g_mx);
     g_hangs = g_moved = 0;
+    g_out_since[0] = g_out_since[1] = g_stalled_at = 0;
     g_open = q;
     q->reconfig_until = now_ms() + 60000;   /* until the selections below are done */
     pthread_mutex_unlock(&g_mx);

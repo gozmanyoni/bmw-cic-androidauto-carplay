@@ -3016,8 +3016,9 @@ static void* cp_poll_thread(void*) {
     g_ao_last_end = mono_ms();
     g_ao_need_unplug = 1;
     int hung = g_cp_usb_hung ? g_cp_usb_hung() : 0;
+    /* also after a session that ended well: only hangs in quick succession count */
+    g_usb_agains = cpl_usb_agains_now(g_usb_agains, pic_ms ? mono_ms() - pic_ms : -1);
     if (hung) {
-        g_usb_agains = cpl_usb_agains_now(g_usb_agains, pic_ms ? mono_ms() - pic_ms : -1);
         clog_val("USB hung in this session; reconnects in a row so far", g_usb_agains);
         if (g_session_shown && !g_bye && g_usb_agains < CPL_USB_AGAIN_MAX) { g_usb_again_ms = g_ao_last_end; g_usb_again = hung; }
     }

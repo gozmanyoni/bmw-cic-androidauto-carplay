@@ -32,7 +32,8 @@ int cp_ehci_fast_unwedge(void);
 
 /* Turns off the ISP156x's buffering ahead of the PCI bus ("ring buffering" of IN data, "watermark" of OUT data) by its
  * register 0x6C, for the session: only the ISP1564's data sheet describes it, the ISP1562's calls it reserved. So only on
- * a 1131:1562 with the ISP1562's register layout, only if it reads 0, and if it then does not read back what was written it
+ * a 1131:1562 with the ISP1562's register layout, only if it reads 0 (or already 3: left by a session whose process was
+ * killed, and taken over; with CPL_USBRING_OFF put back to 0), and if it then does not read back what was written it
  * is set to 0 again. Logged. Until cp_ehci_untune(), cp_ehci_fast_unwedge() writes it again if a reset cleared it; the
  * recoveries that reset the whole controller are only run before a session's start, so before this. */
 void cp_ehci_tune(void);

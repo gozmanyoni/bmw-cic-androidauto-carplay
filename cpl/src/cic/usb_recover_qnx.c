@@ -717,12 +717,7 @@ void cp_ehci_tune(void)
     volatile uint32_t *r;
     unsigned op = 0;
     uint32_t was, is;
-    int pci;
-    if (access(CPL_USBRING_OFF, F_OK) == 0) {
-        g_tune_state = "left alone (switched off)";
-        LOGI(TAG, "EHCI: register 6C left alone (" CPL_USBRING_OFF ")");
-        return;
-    }
+    int pci, off = access(CPL_USBRING_OFF, F_OK) == 0;
     if (!(r = ehci_open(&pci, &op))) {   /* logged there. Only a 1131:1562's */
         g_tune_state = "not looked at (no registers)";
         return;
@@ -732,9 +727,18 @@ void cp_ehci_tune(void)
         g_tune_state = "left alone (not an ISP1562)";
         LOGW(TAG, "EHCI: register 6C left alone, CAPLENGTH %02x HCSPARAMS %08x are not an ISP1562's", op * 4,
              (unsigned)EHCI_RD(r, 1));
-    } else if ((was = EHCI_RD(r, TUNE_REG)) != 0) {
-        g_tune_state = was == TUNE_OFF ? "3 already, left alone" : "not 0 at the start, left alone";
-        LOGW(TAG, "EHCI: register 6C left alone, it reads %08x", (unsigned)was);
+    } else if ((was = EHCI_RD(r, TUNE_REG)) == TUNE_OFF) {
+        /* Ours, from a session whose HmiMain was killed: there has been no reset of the controller since. */
+        g_tuned = !off;
+        if (off)
+            EHCI_WR(r, TUNE_REG, 0);
+        g_tune_state = off ? "put back to 0 (switched off)" : "3 (ring buffering and watermark off), found so";
+        LOGW(TAG, "EHCI: register 6C reads 3 at the start, left by an earlier session: %s (%08x now)",
+             off ? "put back to 0 (" CPL_USBRING_OFF ")" : "kept, back to 0 at this one's end",
+             (unsigned)EHCI_RD(r, TUNE_REG));
+    } else if (off || was) {
+        g_tune_state = off ? "left alone (switched off)" : "not 0 at the start, left alone";
+        LOGI(TAG, "EHCI: register 6C left alone%s, it reads %08x", off ? " (" CPL_USBRING_OFF ")" : "", (unsigned)was);
     } else {
         EHCI_WR(r, TUNE_REG, TUNE_OFF);
         is = EHCI_RD(r, TUNE_REG);
@@ -761,7 +765,7 @@ void cp_ehci_untune(void)
     if (!g_tuned)                        /* set and cleared by the session's own thread only */
         return;
     if (!(r = ehci_open(&pci, &op)))
-        return;                          /* still set: the next session's start finds it so and leaves it */
+        return;                          /* still set: the next session's start finds it so and takes it over */
     if ((is = EHCI_RD(r, TUNE_REG)) == TUNE_OFF)
         EHCI_WR(r, TUNE_REG, 0);
     LOGI(TAG, "EHCI: register 6C %08x -> %08x at the session's end%s", (unsigned)is, (unsigned)EHCI_RD(r, TUNE_REG),

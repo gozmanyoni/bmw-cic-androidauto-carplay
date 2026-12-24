@@ -139,7 +139,7 @@ yet, so both can be switched off to compare. The iPhone is asked for network blo
 reads USB in pieces of that size: every recorded hang came with a transfer of four full USB packets or more. If the iPhone
 refuses or ignores that, CarPlay goes back to 16384 and says so (`usbsmall.off`). And the controller's data buffering is
 turned off with its register `6C`, which only the data sheet of a sister chip (ISP1564) describes: it is written only if it
-reads 0, put back to 0 at once if it does not keep the value, and at the session's end (`usbring.off`). The line
+reads 0 (or still 3 from a session that was cut off), put back to 0 at once if it does not keep the value, and at the session's end (`usbring.off`). The line
 `USB session end:` (and `so far:` every 5 minutes) has what came of both, the transfers per second, the CPU load, the
 minutes of streaming and the number of hangs.
 
@@ -164,8 +164,9 @@ iPhone gone about 6 s after the port was switched, and had not reported it back 
 later.
 
 CarPlay connects again by itself at most 3 times in a row after such hangs, also when the hang ended with the iPhone
-reported removed: then as soon as it is back and the old picture is closed, but not if it was unplugged. The count starts again once a session has had
-its picture for 5 minutes.
+reported removed (also before CarPlay had seen the hang, if nothing had moved on USB for a second by then): then as soon
+as it is back and the old picture is closed, but not if it was unplugged. The count starts again once a session has had
+its picture for 5 minutes, however it ended.
 
 Each USB hang is also recorded in `logs/usbhang.log` (and `usbhang.old`, 16 KB each at most), whether logging is on or
 not, and collected with the logs: the state of the controller and its queues, its PCI configuration, sizes and times of the
