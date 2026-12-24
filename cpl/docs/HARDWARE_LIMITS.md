@@ -24,6 +24,7 @@ iPhone H.264 ──► SH7785 (SH-4A, 594 MHz, QNX)  PCI host + arbiter
 | Graphics chip is the Carmine MB86297 (PCI 10cf:202b) | `cpl/src/cic/rgb_mailbox.c:27-28` |
 | Carmine is a PCI target only, with a 32-byte bidirectional FIFO and linear bursts | MB86297A hardware manual, PCI interface chapter |
 | L1 is the only layer that shows YCbCr or capture | MB86297A manual, L1 control register (L1CS) |
+| Carmine's 2D engine turns a 32-bit fill colour 0xAARRGGBB into 0xRRGGBBAA in memory while MDR0.CO (bit 24) is 0, which is how BMW's driver leaves it (0x80010300); with CO = 1, as the driver sets it for a stretched blit, words are copied as they are | MB86297A manual, MDR0 and FC registers; MDR0 in the car's register dump; not read back from the car yet |
 | Carmine RGB capture: at most 840 valid pixels per line; BT.656 capture follows 525/625-line timing | MB86297A manual, RGBHEN note and §8.6 |
 | DSP core is 500 MHz (timer runs at CPU/8; the code counts 62.5 per µs) | SPRS200N Table 2-1; `com/c64avc/shim/shim_image.h:57-58` |
 | The –500 DM642 runs PCI at 33 MHz only and EMIF at 100 MHz (800 MB/s peak) | SPRS200N p.6, p.31 |
