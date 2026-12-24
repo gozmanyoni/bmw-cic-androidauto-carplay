@@ -680,27 +680,31 @@ static int stuck_early(volatile uint32_t *r, unsigned op)
     return 1;
 }
 
+/* Running, and one queue does not get its ready transfer, 4 looks 20 ms apart: which. A queue that waits for the phone
+ * only has its transfer already, so a quiet link does not look like that. */
+static int stuck_loose(volatile uint32_t *r, unsigned op, uint32_t *qh, uint32_t *td)
+{
+    uint32_t qh0 = 0, td0 = 0;
+    int i, stuck = (r[op + USBCMD] & (CMD_RS | CMD_ASE)) == (CMD_RS | CMD_ASE);
+    for (i = 0; i < 4 && stuck; i++) {
+        if (i)
+            sleep_ms(20);
+        stuck = waiting_queue(r, op, qh, td) && (i == 0 || (*qh == qh0 && *td == td0));
+        qh0 = *qh;
+        td0 = *td;
+    }
+    return stuck;
+}
+
 int cp_ehci_async_stuck(int early)
 {
     volatile uint32_t *r;
     unsigned op = 0;
-    uint32_t qh = 0, td = 0, qh0 = 0, td0 = 0;
-    int pci, i, stuck;
+    uint32_t qh = 0, td = 0;
+    int pci, stuck;
     if (!(r = ehci_open(&pci, &op)))
         return -1;
-    if (early) {
-        stuck = stuck_early(r, op);
-        ehci_close(r, pci);
-        return stuck;
-    }
-    stuck = (r[op + USBCMD] & 0x21) == 0x21;                 /* running, async list on */
-    for (i = 0; i < 4 && stuck; i++) {
-        if (i)
-            sleep_ms(20);
-        stuck = waiting_queue(r, op, &qh, &td) && (i == 0 || (qh == qh0 && td == td0));
-        qh0 = qh;
-        td0 = td;
-    }
+    stuck = early ? stuck_early(r, op) : stuck_loose(r, op, &qh, &td);
     ehci_close(r, pci);
     return stuck;
 }
@@ -1420,8 +1424,9 @@ int cp_ehci_fast_unwedge(int (*moved)(void *user), void *user)
             rc = 0;
         if (w.moved || f.refused || (f.did & FAST_LIGHT))
             break;
-        if (rc == 1) {                   /* it took that one up, but no data came: has it stopped again? */
-            if (!stuck_early(f.r, f.op) || !waiting_queue(f.r, f.op, &qh, &td))
+        if (rc == 1) {                   /* it took that one up, but no data came: has it stopped again? Whatever stuck_early()
+                                          * finds this does, too, and also a stop before a bulk IN has got anything */
+            if (!stuck_loose(f.r, f.op, &qh, &td))
                 break;
             cp_hangrec(CP_LOG_WARN, TAG, "EHCI: it has stopped again");
             rc = 0;

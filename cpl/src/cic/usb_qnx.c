@@ -73,6 +73,7 @@
  * seconds: that alone says nothing. Up to OUT_SURE_MS only the whole picture of a hang counts. */
 #define OUT_LOOK_MS 300
 #define OUT_AGAIN_MS 250
+#define OUT_STOOD_MS 1000                /* a round takes 0.4 s at most: over that this process stood still */
 #define OUT_SURE_MS 2000
 /* The largest bulk IN transfer, NCM and usbmux, unless CPL_USBSMALL_OFF: also the smallest NTB size a host may ask for.
  * One full-size frame makes an NTB of three full packets and a short one; the recorded hangs all came with a transfer of
@@ -1553,12 +1554,19 @@ static int unstick(struct qdev *q, struct xfer *x, unsigned n)
 static int out_wait(struct qdev *q, struct xfer *x)
 {
     int64_t t0 = now_ms();
-    int ms;
+    int before = 0;
     if (xfer_wait(x, OUT_LOOK_MS))
         return 1;
-    while ((ms = (int)(now_ms() - t0)) < OUT_TIMEOUT_MS && !q->gone) {
-        int sure = ms >= OUT_SURE_MS && in_quiet(OUT_SURE_MS - 500);
+    while (!q->gone) {
+        int ms = (int)(now_ms() - t0), stood = ms - before >= OUT_STOOD_MS, sure;
         unsigned n;
+        if (ms >= OUT_TIMEOUT_MS && !stood)
+            break;
+        before = ms;
+        /* This process stood still: the write may be done and not told yet, and what came in, too. */
+        if (stood && xfer_wait(x, OUT_AGAIN_MS))
+            return 1;
+        sure = ms >= OUT_SURE_MS && in_quiet(OUT_SURE_MS - 500);
         pthread_mutex_lock(&g_mx);
         n = g_unstick_n;
         pthread_mutex_unlock(&g_mx);
@@ -1569,6 +1577,7 @@ static int out_wait(struct qdev *q, struct xfer *x)
                 break;
             }
             t0 = now_ms();               /* the write's time starts again: UNSTICK_MAX times at most */
+            before = 0;
         }
         if (xfer_wait(x, OUT_AGAIN_MS))
             return 1;
