@@ -287,7 +287,7 @@ effect, and does not stretch screen mirroring.
 
 | Text | Meaning |
 |---|---|
-| `4` | the stretch by the sound and video processor (width) and the graphics chip's 2D engine (height), below. Not yet tried in a car. |
+| `4` | the stretch by the sound and video processor (width) and the graphics chip's 2D engine (height), below. Tried once in a car: it switched itself off for want of memory, before drawing anything; that is changed, not tried again yet. |
 | `1` | the first try with the chip's up-scaler. Tried in a car: the picture was not enlarged. Only to compare. |
 | `2` | retired: the up-scaler in the camera's mode. Tried in a car: centred, not enlarged. Now the same as `0`, with a line in the log. |
 | `0`, empty or anything else | off (the last two with a warning in `cicplay.log`) |
@@ -305,8 +305,12 @@ fills the screen. The registers of the reversing camera's capture are not touche
 - `quad: RESULT: OK`: the stretch is used. `lines interpolated` is the good quality, `lines repeated` is coarser.
 - `quad: RESULT: OFF, ...`: with the reason; the picture stays small. The lines before it tell for each way of drawing
   how many bytes were wrong (`Y1` alone: the chip changes the fourth byte) and how long it took.
-- `quad: ... pictures/s stretched | engine ... lock wait ..., held ... arrival-to-flip ...`: every 5 seconds while it is
-  used. `held` is how long the CIC's own menus could not draw because of it, per picture.
+- `quad: memory plan 1 .. 4`: where its surfaces go. It needs 8.7 MB of video memory, or 6.7 MB if that does not fit, kept
+  until the CIC's screen restarts. The menus' part of that memory (zone 2) is the last to be asked, and 4 MB must be left
+  over in one piece, else it stays off. With `slog.txt`, `*** zone N: free:` lists all parts at that moment.
+- `quad: ... pictures/s stretched | engine ... lock wait ..., held ... arrival-to-flip ... | SH4: ... | DSP: ...`: every 5
+  seconds while it is used. `held` is how long the CIC's own menus could not draw because of it, per picture; `SH4` the
+  processor time of the thread that orders the drawings; `DSP` the time for converting a picture, widening included.
 - `quad: GIVEN UP: ...`: too slow, not finished in time or wrong bytes later on: small again until CarPlay is opened again.
 
 **If something goes wrong.** Should the graphics chip hang on such a drawing, the CIC's screen can freeze until the CIC
