@@ -49,6 +49,7 @@
 #include "cp_log.h"
 #include "cpl_paths.h"
 #include "l1_layer.h"
+#include "cpl_res.h"
 #include "l1_quad.h"
 #include "l1_scale.h"
 #include "rgb_mailbox.h"
@@ -519,6 +520,24 @@ static int scale_switch(void)
     return m < 0 ? 0 : m;
 }
 
+/* The height of the pictures to come if they are L1Q_PIC_W wide, as the stream or the size offered to the phone says; 0: not
+ * known. */
+static unsigned quad_expect(void)
+{
+    uint32_t wh = L1S.sps_wh;
+    struct cpl_res r;
+    char text[32];
+    FILE *f;
+    int ok;
+    if (wh)
+        return (wh >> 16 & ~1u) == L1Q_PIC_W ? wh & 0xfffeu : 0;
+    if (!(f = fopen(CPL_RES_TXT, "r")))
+        return 0;
+    ok = cpl_res_parse(text, (int)fread(text, 1, sizeof text, f), (int)sizeof text, &r) == 0;
+    fclose(f);
+    return ok && r.w == (int)L1Q_PIC_W ? (unsigned)r.h : 0;
+}
+
 /* Set-up: the switch, and the capture's registers in the log (with field50.on alone: only that). Never fails the
  * set-up. */
 static void scale_setup_locked(void)
@@ -531,7 +550,9 @@ static void scale_setup_locked(void)
     if (L1S.quad) {
         LOGI(TAG, "stretch: " CPL_L1SCALE_ON ": 4: a %u px wide CarPlay picture is to be widened by the DSP and stretched to "
                   "%d lines by Carmine's 2D engine, if its self-test passes (quad: lines)", L1Q_PIC_W, L1_H);
-        l1_quad_start();
+        sw = (int)quad_expect();
+        if (l1_quad_start((unsigned)sw))
+            L1S.quad_h = (unsigned)sw;   /* from the first picture on, also before its SPS (l1_layout) */
         return;
     }
     l1_quad_unmark();
@@ -1933,12 +1954,16 @@ void l1_layout(struct l1_layout *l, int commit)
     l->single = -1;
     l->quad = 0;
     pthread_mutex_lock(&g_l1m);
-    if (L1S.quad && l1_quad_ready()) {
+    if (L1S.quad) {
         unsigned w = (wh >> 16) & ~1u, h = wh & 0xfffeu;
-        if (!wh)
-            l->quad = L1S.quad_h;        /* a new stream before its SPS: as it is */
-        else if (!L1S.mirror && w == L1Q_PIC_W && l1_quad_takes(h))
-            l->quad = h;
+        if (!wh) {
+            l->quad = l1_quad_ready() ? L1S.quad_h : 0;    /* a new stream before its SPS: as it is */
+        } else if (!L1S.mirror && w == L1Q_PIC_W) {
+            if (l1_quad_takes(h))
+                l->quad = h;
+            else if (!L1S.quad_h)        /* the DSP does not write where the test does */
+                l1_quad_want(h);
+        }
     }
     if (commit)
         L1S.quad_h = l->quad;

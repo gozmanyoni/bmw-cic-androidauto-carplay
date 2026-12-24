@@ -4,13 +4,14 @@
  *   DSP      widens each row 720 -> 1280 (com/c64avc/shim/c64x/hup.h, CPR_FMT_STRETCH) and writes the picture into one of
  *            three source surfaces in VRAM: 1280 x h, 4096 bytes a row
  *   engine   makes 480 lines of h, from there into one of two 1280x480 surfaces: rectangles copied with every other line
- *            left out, or gf_draw_blitscaled (l1_quad.c)
+ *            left out (l1_quad.c)
  *   L1       shows that surface, by registers, as it shows the DSP's own surfaces otherwise (l1_flip)
  *
  * Four bytes Cb Y0 Cr Y1 go as one ARGB8888 pixel: right as long as the stretch is vertical only and the engine passes or
- * mixes each byte by itself. At each set-up of the route a self-test on surfaces that are not on the screen decides which
- * way of drawing is right and fast enough, if any (one "quad: RESULT" line in the log for each of two picture heights).
- * Until it has passed, or after any later doubt, the picture is shown small as without the switch.
+ * mixes each byte by itself. A self-test on surfaces that are not on the screen decides which way of drawing is right and
+ * fast enough for the picture's height, if any (a "quad: RESULT" line in the log). What it found counts for as long as
+ * HmiMain runs, unless the stretch was given up since, or the height is another. Until it has passed, or after any later
+ * doubt, the picture is shown small as without the switch.
  *
  * Threads: a worker of its own makes every libgf call, on its own device handle: gf_draw_begin waits for a lock that all
  * processes drawing with libgf share. Nobody else waits for it without a limit. The other way round: while the worker holds
@@ -43,8 +44,6 @@ struct l1q_api {
     void (*ctx_filter)(gf_handle ctx, int filter);
     void (*ctx_fgcolor)(gf_handle ctx, unsigned argb);
     int (*begin)(gf_handle ctx);
-    int (*blitscaled)(gf_handle ctx, gf_handle src, gf_handle dst, int sx1, int sy1, int sx2, int sy2, int dx1, int dy1,
-                      int dx2, int dy2);
     int (*blit2)(gf_handle ctx, gf_handle src, gf_handle dst, int sx1, int sy1, int sx2, int sy2, int dx, int dy);
     int (*rect)(gf_handle ctx, int x1, int y1, int x2, int y2);
     int (*flush)(gf_handle ctx);
@@ -52,12 +51,15 @@ struct l1q_api {
 };
 extern struct l1q_api g_l1qapi;
 
-/* HMI thread, at each set-up of the route with the switch at 4, the DSP idle: starts the self-test on the worker and
- * returns at once. */
-void l1_quad_start(void);
-/* 1: the self-test of this set-up passed and nothing has gone wrong since. */
+/* HMI thread, at each set-up of the route with the switch at 4, the DSP idle. h: the height expected of the pictures, 0 not
+ * known. 1: ready at once, by an earlier test. 0: a self-test runs on the worker, or waits for l1_quad_want(). */
+int l1_quad_start(unsigned h);
+/* The pictures are h lines high, and the DSP does not write into the source surfaces: a self-test if the last one was for
+ * others and nothing has been given up. Returns at once. */
+void l1_quad_want(unsigned h);
+/* 1: the self-test passed and nothing has gone wrong since. */
 int l1_quad_ready(void);
-/* And it has a way for pictures of h lines. */
+/* And it was for pictures of h lines. */
 int l1_quad_takes(unsigned h);
 /* The PCI bus address of source surface i. */
 uint32_t l1_quad_src_bus(int i);
@@ -72,7 +74,7 @@ void l1_quad_unmark(void);
 void l1_quad_emergency(int sig);
 
 /* Flip thread: source src, h lines, stretched into the destination that is not on the screen (*dst). Bounded. 0: drawn.
- * Else nothing is to be shown: 1 this one did not get done, 2 given up (l1_quad_ready 0 from now on). */
+ * Else nothing is to be shown: 1 this one did not get done, 2 given up (l1_quad_ready 0, for good or for some seconds). */
 int l1_quad_draw(int src, unsigned h, int *dst);
 /* Flip thread, right before L1 is given that destination: the next drawing goes to the other one. None may be ordered
  * until l1_flip says that it is applied. */
