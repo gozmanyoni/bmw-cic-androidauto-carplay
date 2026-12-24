@@ -307,7 +307,7 @@
 #define CPL_TVOFREE_ON CPL_DIR "/tvofree.on"
 /* Experiment (cpl/README.md "Full screen from a smaller picture"): while this
  * file exists with 4 in it, a 720 wide CarPlay picture is widened by the DSP
- * and stretched to 480 lines by Carmine's 2D engine, if that passes its
+ * and made 480 lines high by Carmine's 2D engine, if that passes its
  * self-test (l1_quad.h). 1: the first test of the up-scaler (l1_scale.h), known
  * not to enlarge. 2: retired (the up-scaler in L1's capture mode, l1_capmode.h):
  * logged, off. Empty, 0 or anything else: off. Read when L1 is set up. Without

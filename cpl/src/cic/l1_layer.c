@@ -1937,7 +1937,7 @@ void l1_layout(struct l1_layout *l, int commit)
         unsigned w = (wh >> 16) & ~1u, h = wh & 0xfffeu;
         if (!wh)
             l->quad = L1S.quad_h;        /* a new stream before its SPS: as it is */
-        else if (!L1S.mirror && w == L1Q_PIC_W && h >= L1Q_H_MIN && h <= L1Q_H_MAX)
+        else if (!L1S.mirror && w == L1Q_PIC_W && l1_quad_takes(h))
             l->quad = h;
     }
     if (commit)

@@ -3,14 +3,14 @@
  *
  *   DSP      widens each row 720 -> 1280 (com/c64avc/shim/c64x/hup.h, CPR_FMT_STRETCH) and writes the picture into one of
  *            three source surfaces in VRAM: 1280 x h, 4096 bytes a row
- *   engine   gf_draw_blitscaled stretches h lines to 480, from there into one of two 1280x480 surfaces
+ *   engine   makes 480 lines of h, from there into one of two 1280x480 surfaces: rectangles copied with every other line
+ *            left out, or gf_draw_blitscaled (l1_quad.c)
  *   L1       shows that surface, by registers, as it shows the DSP's own surfaces otherwise (l1_flip)
  *
- * devg-carmine has a hardware path for that call only from ARGB8888 textures whose row length in pixels is a power of
- * two. So four bytes Cb Y0 Cr Y1 go as one ARGB8888 pixel: right as long as the stretch is vertical only and the engine
- * passes or interpolates each byte by itself. That was read in the driver, never seen running, so at each set-up of the
- * route a self-test on surfaces that are not on the screen decides (one "quad: RESULT" line in the log). Until it has
- * passed, or after any later doubt, the picture is shown small as without the switch.
+ * Four bytes Cb Y0 Cr Y1 go as one ARGB8888 pixel: right as long as the stretch is vertical only and the engine passes or
+ * mixes each byte by itself. At each set-up of the route a self-test on surfaces that are not on the screen decides which
+ * way of drawing is right and fast enough, if any (one "quad: RESULT" line in the log for each of two picture heights).
+ * Until it has passed, or after any later doubt, the picture is shown small as without the switch.
  *
  * Threads: a worker of its own makes every libgf call, on its own device handle: gf_draw_begin waits for a lock that all
  * processes drawing with libgf share. Nobody else waits for it without a limit. The other way round: while the worker holds
@@ -45,6 +45,7 @@ struct l1q_api {
     int (*begin)(gf_handle ctx);
     int (*blitscaled)(gf_handle ctx, gf_handle src, gf_handle dst, int sx1, int sy1, int sx2, int sy2, int dx1, int dy1,
                       int dx2, int dy2);
+    int (*blit2)(gf_handle ctx, gf_handle src, gf_handle dst, int sx1, int sy1, int sx2, int sy2, int dx, int dy);
     int (*rect)(gf_handle ctx, int x1, int y1, int x2, int y2);
     int (*flush)(gf_handle ctx);
     void (*end)(gf_handle ctx);
@@ -56,6 +57,8 @@ extern struct l1q_api g_l1qapi;
 void l1_quad_start(void);
 /* 1: the self-test of this set-up passed and nothing has gone wrong since. */
 int l1_quad_ready(void);
+/* And it has a way for pictures of h lines. */
+int l1_quad_takes(unsigned h);
 /* The PCI bus address of source surface i. */
 uint32_t l1_quad_src_bus(int i);
 /* Destination i: its handle and its place in VRAM (L1DA). */
