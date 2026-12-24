@@ -65,7 +65,7 @@ static int g_auto_ready = 1, g_iba_marshal_ok = 1, g_cp_polling, g_bye, g_usb_ag
 static int g_set_failed, g_set_pending, g_set_shown = 1, busy_control, cable, transport, delay_loads, only_calls;
 static long g_ao_last_end; static char only_mac[18];
 static const char* running() { return "CarPlay running"; }
-static const char* ended() { return "Disconnected"; }
+static const char* why_ended = "Disconnected"; static const char* ended() { return why_ended; }
 static fn_str g_cp_status = running, g_cp_result = ended;
 static int via() { return transport; } static int wired() { return cable; } static int session_busy() { return g_cp_polling; }
 static int input(int k, int, int) { assert(k == CICPLAY_IN_BYEBYE); return 0; }
@@ -140,6 +140,17 @@ int main(int, char** v) {
     assert(hmi_switch_phone(phones[0].mac) == CPL_SWITCH_STARTED); end_session(); second();
     for (int i = 0; i < 62; ++i) second();
     assert(g_sw.st == CPL_SW_IDLE && g_bye && note("Not reached: iPhone 1A")); end_session(); second(); assert(!g_cp_polling && !posted);
+
+    /* the new session ends by itself: its reason and nothing before it, no word of a phone not reached */
+    const char* why[] = {"Invalid Certificate", "No DSP route", ""};
+    for (int k = 0; k < 3; ++k) {
+        assert(hmi_switch_phone(phones[0].mac) == CPL_SWITCH_STARTED); second(); assert(g_sw.st == CPL_SW_CALLING);
+        end_session(); why_ended = why[k]; second();
+        assert(g_sw.st == CPL_SW_IDLE && !g_cp_polling && !strstr(g_text[MODEL_STATUS], "reached") && !strstr(g_text[MODEL_STATUS], "Switching"));
+        assert(k < 2 ? !strcmp(g_text[MODEL_STATUS], why[k]) : note("CarPlay failed to start"));
+        second(); assert(!posted && !g_cp_polling);
+    }
+    why_ended = "Disconnected";
 
     /* a cabled iPhone: nothing is ended */
     do_connect(g_app, 0); transport = 2; cable = 1; only_calls = 0;

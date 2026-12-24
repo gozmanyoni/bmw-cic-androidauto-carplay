@@ -10,7 +10,8 @@ enum {
     CPL_SW_POST,          /* everything is closed: Connect now, on the HMI thread (then cpl_switch_connected) */
     CPL_SW_DONE,          /* the phone is here */
     /* given up; the session that runs (if one does) is to end, except after CABLE, where it is the cabled iPhone's */
-    CPL_SW_FAIL_CLOSING, CPL_SW_FAIL_HMI, CPL_SW_FAIL_CABLE, CPL_SW_FAIL_DONGLE, CPL_SW_FAIL_REACH
+    CPL_SW_FAIL_CLOSING, CPL_SW_FAIL_HMI, CPL_SW_FAIL_CABLE, CPL_SW_FAIL_DONGLE, CPL_SW_FAIL_REACH,
+    CPL_SW_FAIL_START     /* the new session ended by itself before the phone was here: it says why (cicplay_result) */
 };
 enum { CPL_SW_VIA_NONE, CPL_SW_VIA_CABLE, CPL_SW_VIA_WIFI };   /* cicplay_transport() */
 #define CPL_SW_CLOSE_MS 40000L     /* the display's close may take its own 15 s timeouts */
@@ -45,7 +46,8 @@ static int cpl_switch_tick(CplSwitch* s, const CplSwitchIn* in) {
     case CPL_SW_CALLING:
         if (in->here) act = CPL_SW_DONE;
         else if (in->session && in->via == CPL_SW_VIA_CABLE) act = in->cable ? CPL_SW_FAIL_CABLE : CPL_SW_FAIL_DONGLE;
-        else if (!in->session || age > (unsigned long)CPL_SW_CALL_MS) act = CPL_SW_FAIL_REACH;
+        else if (!in->session) act = CPL_SW_FAIL_START;
+        else if (age > (unsigned long)CPL_SW_CALL_MS) act = CPL_SW_FAIL_REACH;
         break;
     }
     if (act != CPL_SW_NONE) s->st = CPL_SW_IDLE;

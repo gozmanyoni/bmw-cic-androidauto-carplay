@@ -81,10 +81,14 @@ static int hmi_switch_phone(const char* mac) {
     return CPL_SWITCH_STARTED;
 }
 static void sw_failed(int act) {
-    clog_val("switch: given up (3 still closing, 4 no HMI job, 5 cable, 6 no dongle, 7 not reached)", act);
+    clog_val("switch: given up (3 still closing, 4 no HMI job, 5 cable, 6 no dongle, 7 not reached, 8 session ended)", act);
     if (act == CPL_SW_FAIL_CABLE) sw_say(CPL_MSG_SWITCH_CABLE, "");
     else if (act == CPL_SW_FAIL_DONGLE) sw_say(CPL_MSG_SWITCH_NO_DONGLE, "");
     else if (act == CPL_SW_FAIL_REACH) sw_say(CPL_MSG_SWITCH_NOT_REACHED, g_sw_name);
+    else if (act == CPL_SW_FAIL_START) {   /* the session's own reason alone: the line has room for about 40 characters */
+        fn_str why = g_cp_result;
+        sw_say(why && why()[0] ? "" : CPL_MSG_RESULT_AIRPLAY, "");
+    }
     else sw_say(CPL_MSG_PLAYER_STILL_CLOSING, "");
     /* the session called nobody else meanwhile (bt_phones_only): it ends, nothing is connected */
     if (act != CPL_SW_FAIL_CABLE && g_cp_polling) sw_end_session();

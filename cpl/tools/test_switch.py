@@ -36,7 +36,9 @@ int main() {
     assert(tick(&s, in(1001 + CPL_SW_POST_MS, 1, 0, 0, 0, 0)) == CPL_SW_FAIL_HMI);
     s = calling(); assert(tick(&s, in(3000, 0, 1, 1, 1, 0)) == CPL_SW_FAIL_CABLE);
     s = calling(); assert(tick(&s, in(3000, 0, 0, 1, 1, 0)) == CPL_SW_FAIL_DONGLE);
-    s = calling(); assert(tick(&s, in(3000, 0, 0, 0, 0, 0)) == CPL_SW_FAIL_REACH);
+    /* the session refused to start, or ended before the phone came: not "the phone did not answer", also when late */
+    s = calling(); assert(tick(&s, in(3000, 0, 0, 0, 0, 0)) == CPL_SW_FAIL_START && s.st == CPL_SW_IDLE);
+    s = calling(); assert(tick(&s, in(2001 + CPL_SW_CALL_MS, 1, 0, 0, 0, 0)) == CPL_SW_FAIL_START);
     s = calling(); assert(tick(&s, in(2001 + CPL_SW_CALL_MS, 0, 0, 1, 2, 0)) == CPL_SW_FAIL_REACH && s.st == CPL_SW_IDLE);
     /* the same phone on the cable again: not before the port has settled, and nobody is called */
     cpl_switch_begin(&s, 0, 0);
