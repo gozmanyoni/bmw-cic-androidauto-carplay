@@ -443,7 +443,7 @@ static int quad_rest(struct flip_ctx *c)
     int rc = quad_step(c);
     if (rc)
         return rc;
-    l1_quad_shown(-1.0);
+    l1_quad_shown(-1.0, c->mb[CPR_D_CONV_US]);
     c->s.flips++;
     R.flipped_any = 1;
     c->last_activity_us = now_us();
@@ -689,7 +689,7 @@ flipped:
                  t2 / 1000 - R.t_start, R.first_kfs);
     }
     if (c->quad)
-        l1_quad_shown(q_lat);
+        l1_quad_shown(q_lat, mb[CPR_D_CONV_US]);
     R.flipped_any = 1;
     c->last_activity_us = t2;
     live_mark(mb, t2 / 1000, sent);

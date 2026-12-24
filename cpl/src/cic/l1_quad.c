@@ -14,13 +14,19 @@
  *    also the reset value) before the quad.
  *  - The list is only touched when it holds exactly what 0xbe40 writes; that is also the proof of the hardware path.
  *  - Every drawing is clipped to the context's own surface (gf_context_update 0x69fe), whatever surface it goes to:
- *    gf_draw_blitscaled only narrows that clip. So the marker's surface is as large as a destination.
+ *    gf_draw_blitscaled only narrows that clip. So the context's surface is a source, larger than a destination.
  *  - The driver sends a list with libgf's lock held, and first waits, without a limit, until the engine's queue has more
  *    than 37 free words (carmine_next_drawlist 0x15006). If the engine hung, that would keep the lock, and all of the HMI's
  *    drawing, for ever. Only a holder of the lock fills the queue, so q_send() looks at it with the lock held, and does not
  *    draw unless there is room for all it can send.
  * The end of a drawing is seen in memory: a small rectangle in a colour that counts up is drawn after it, in the same
- * list, on that marker surface. */
+ * list, into rows of the first source that no picture uses.
+ *
+ * The memory. The driver cuts VRAM into zones (config "memzones"), and libgf gives system memory, with rc 0 and sid -1,
+ * when the zone asked for is full; gf_dev_get_meminfo's figure is the sum of all zones, and makes the driver write each
+ * zone's free pieces to slog. Seen in all logs of one car before CarPlay's first surface: zone 1 20.2 MB free (19.5 in one
+ * piece) and never lower, zone 2 2.0 to 12.1 MB (the HMI's own, and CarPlay's three L1 surfaces of 3.7 MB), zone 6
+ * 17.0 MB and never used. So nothing is taken from zone 2 while another will do: k_plan. */
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -51,6 +57,9 @@
 #define Q_TEX_W 640                  /* 1280 pixels of YCbCr 4:2:2 */
 #define Q_MARK_W 64
 #define Q_MARK_H 16
+#define Q_SLICE_H 1024               /* one surface for all sources, this many lines each: */
+#define Q_SLICE L1Q_H_MAX
+#define Q_SPARE_H 1024               /* 1024 x this, 4 MB, must still be had in the zone in one piece afterwards */
 #define Q_STATE_SHM "/cpl.quad"       /* RAM: struct q_state */
 
 #define Q_REG_GCTR 0x28000u          /* BAR3 +: the engine's status, which the driver reads for each list, too */
@@ -59,6 +68,7 @@
 #define Q_FIFO_MS 20
 
 #define Q_TEST_PRIO 8                /* below HmiMain's executor (9) */
+#define Q_FIRST_PRIO 10              /* below USB and network (11): the first drawing may turn out to be the CPU's, 0.5 s */
 #define Q_LIVE_PRIO 12               /* the flip thread's, which waits for it */
 #define Q_TEST_H 272
 #define Q_REPEATS 20
@@ -82,6 +92,7 @@ struct q_surf {
     lp_surface_info info;
     uint32_t bus, da;
     volatile uint32_t *px;
+    uint32_t len;                    /* mapped at px; 0: part of another one, as is h */
 };
 
 /* How a quad is drawn. */
@@ -122,7 +133,9 @@ static struct {
     /* made once */
     int objs;
     gf_handle dev, ctx;
-    struct q_surf src[L1Q_NSRC], dst[L1Q_NDST], mark;
+    struct q_surf src[L1Q_NSRC], dst[L1Q_NDST];
+    int src_h;                       /* lines of a source surface; Q_SLICE_H: all sources are in src[0]'s */
+    int hw;                          /* the engine has drawn */
     unsigned var;                    /* V_* the test chose */
     int cand, linear;                /* how its pixels lie (k_cand), for the checks */
     uint32_t n;                      /* the marker's count */
@@ -134,6 +147,7 @@ static struct {
     volatile uint32_t jn;
     uint64_t j_begin, j_locked, j_sent;
     int j_rc;
+    uint64_t cpu_us;                 /* the worker's CPU time so far */
     /* flip thread */
     int front;                       /* destination L1 was last given, -1 none */
     unsigned pics;
@@ -143,10 +157,12 @@ static struct {
     long long late_ms;
     double avg_sum;
     unsigned avg_n;
+    double eng;                      /* how long the engine takes, about: slept that long before the first look */
     struct {
         long long t0;
         unsigned n, shown, late, lat_n;
-        double eng, eng_min, eng_max, lockw, lock_max, hold, hold_max, lat, lat_max;
+        double eng, eng_min, eng_max, lockw, lock_max, hold, hold_max, lat, lat_max, dsp;
+        uint64_t cpu0;
     } st;
 } Q = {.lock = PTHREAD_MUTEX_INITIALIZER, .cond = PTHREAD_COND_INITIALIZER};
 
@@ -170,10 +186,22 @@ static long long q_ms(void)
     return (long long)t.tv_sec * 1000LL + t.tv_nsec / 1000000L;
 }
 
-static void q_sleep(void)
+static void q_sleep_ms(int ms)
 {
-    struct timespec t = {0, 1000000L};
+    struct timespec t = {0, ms * 1000000L};
     nanosleep(&t, NULL);
+}
+
+static void q_sleep(void) { q_sleep_ms(1); }
+
+static uint64_t q_cpu_us(void)
+{
+#ifdef CLOCK_THREAD_CPUTIME_ID
+    struct timespec t;
+    if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t) == 0)
+        return (uint64_t)t.tv_sec * 1000000u + (uint64_t)(t.tv_nsec / 1000);
+#endif
+    return 0;
 }
 
 static double q_dms(uint64_t a, uint64_t b) { return (double)(int64_t)(b - a) / 1e6; }
@@ -329,43 +357,65 @@ static int q_load(void)
     SYM(end, "gf_draw_end");
     SYM(blitscaled, "gf_draw_blitscaled");
 #undef SYM
+    g_l1qapi.meminfo = (__typeof__(g_l1qapi.meminfo))dlsym(gf, "gf_dev_get_meminfo");   /* for the log only */
     if (missing)
         g_l1qapi.blitscaled = NULL;
     return missing ? -1 : 0;
 }
 
-static int surf_make(struct q_surf *s, int w, int h, unsigned stride, const char *name)
+/* Free VRAM of all zones together, -1 not known. The driver also writes each zone's free pieces to slog. */
+static long mem_free(void)
 {
-    static const int zones[3] = {2, 1, 0};
+    unsigned m[16];
+    memset(m, 0, sizeof m);
+    return g_l1qapi.meminfo && g_l1qapi.meminfo(Q.dev, m) == 0 ? (long)m[1] : -1;
+}
+
+static void surf_free(struct q_surf *s)
+{
+#ifdef __QNXNTO__
+    if (s->px && s->len)
+        munmap_device_memory((void *)s->px, s->len);
+#endif
+    if (s->h && s->len)
+        g_l1qapi.free(s->h);
+    memset(s, 0, sizeof *s);
+}
+
+/* A surface in VRAM, from that zone. -1: none, and nothing is kept. */
+static int surf_make(struct q_surf *s, int w, int h, int zone, const char *name)
+{
     struct cpr_bar b;
     uint64_t pa;
-    uint32_t len = stride * (unsigned)h;
-    int z, rc = -1;
-    for (z = 0; z < 3 && rc != 0; z++) {
-        if (g_l1qapi.zone(Q.dev, zones[z]) != 0)
-            continue;
-        s->h = NULL;
+    uint32_t len = (uint32_t)(w * h * 4);
+    int rc;
+    memset(s, 0, sizeof *s);
+    rc = g_l1qapi.zone(Q.dev, zone);
+    if (rc == 0)
         rc = g_l1qapi.create(&s->h, Q.dev, w, h, Q_ARGB8888, NULL, 1u | 0x10u /* 2D, contiguous */);
-        if (rc == 0 && !s->h)
-            rc = -1;
-    }
     g_l1qapi.zone(Q.dev, 0);
-    if (rc != 0) {
+    if (rc != 0 || !s->h) {
         s->h = NULL;
-        LOGW(TAG, "quad: %s surface %dx%d: gf_surface_create rc %d", name, w, h, rc);
+        LOGI(TAG, "quad: %s surface %dx%d, %u bytes in zone %d: gf_surface_create rc %d", name, w, h, (unsigned)len, zone, rc);
         return -1;
     }
-    memset(&s->info, 0, sizeof s->info);
+    s->len = len;
     g_l1qapi.info(s->h, &s->info);
     pa = (uint64_t)s->info.paddr_hi << 32 | s->info.paddr_lo;
     cpr_bar2(&b);
-    LOGI(TAG, "quad: %s surface: sid %u %ux%u format 0x%x stride %u flags 0x%x paddr 0x%llx (zone %d)", name, s->info.sid,
-         s->info.w, s->info.h, s->info.format, s->info.stride, s->info.flags, (unsigned long long)pa, zones[z - 1]);
-    if (s->info.w != (unsigned)w || s->info.h != (unsigned)h || s->info.stride != stride || !pa || !b.valid ||
-        pa < b.cpu || pa - b.cpu + len > b.size || pa - b.cpu + len > 0x100000000ull || ((pa - b.cpu) & 63u) ||
-        cpr_vram_bus(pa, len, &s->bus) != 0) {
-        LOGW(TAG, "quad: %s surface is not as needed (stride %u, in BAR2, 64-byte aligned)", name, stride);
-        return -1;
+    if (!b.valid || pa < b.cpu || pa - b.cpu + len > b.size) {
+        LOGI(TAG, "quad: %s surface %dx%d, %u bytes in zone %d: does not fit there (system memory instead: sid %d flags 0x%x "
+                  "paddr 0x%llx), given back", name, w, h, (unsigned)len, zone, (int)s->info.sid, s->info.flags,
+             (unsigned long long)pa);
+        goto bad;
+    }
+    LOGI(TAG, "quad: %s surface: sid %u %ux%u, %u bytes in zone %d, format 0x%x stride %u flags 0x%x paddr 0x%llx", name,
+         s->info.sid, s->info.w, s->info.h, (unsigned)len, zone, s->info.format, s->info.stride, s->info.flags,
+         (unsigned long long)pa);
+    if (s->info.w != (unsigned)w || s->info.h != (unsigned)h || s->info.stride != (unsigned)w * 4u ||
+        pa - b.cpu + len > 0x100000000ull || ((pa - b.cpu) & 63u) || cpr_vram_bus(pa, len, &s->bus) != 0) {
+        LOGW(TAG, "quad: %s surface is not as needed (stride %d, 64-byte aligned)", name, w * 4);
+        goto bad;
     }
     s->da = (uint32_t)(pa - b.cpu);
 #ifdef __QNXNTO__
@@ -373,20 +423,80 @@ static int surf_make(struct q_surf *s, int w, int h, unsigned stride, const char
         void *p = mmap_device_memory(NULL, len, PROT_READ | PROT_WRITE | PROT_NOCACHE, 0, pa);
         if (p == MAP_FAILED) {
             LOGW(TAG, "quad: %s surface: mmap_device_memory errno %d", name, errno);
-            return -1;
+            goto bad;
         }
         s->px = p;
     }
 #else
     s->px = l1q_test_map(pa, len);
 #endif
-    return s->px ? 0 : -1;
+    return 0;
+bad:
+    surf_free(s);
+    return -1;
+}
+
+/* How the surfaces are had, tried in this order; each in one zone, which must have Q_SPARE_H left. */
+static const struct { int zone, one; } k_plan[] = {{1, 0}, {1, 1}, {6, 1}, {2, 1}};
+static const char *const k_plan_name[2] = {"three source surfaces of 1024x512", "one source surface of 1024x1024 for all three"};
+
+static void surfs_free(void)
+{
+    int i;
+    for (i = 0; i < L1Q_NSRC; i++)
+        surf_free(&Q.src[i]);
+    for (i = 0; i < L1Q_NDST; i++)
+        surf_free(&Q.dst[i]);
+}
+
+static int surfs_plan(int zone, int one)
+{
+    struct q_surf spare;
+    int i;
+    Q.src_h = one ? Q_SLICE_H : Q_SRC_H;
+    for (i = 0; i < (one ? 1 : L1Q_NSRC); i++)
+        if (surf_make(&Q.src[i], Q_SRC_W, Q.src_h, zone, "source") != 0)
+            return -1;
+    for (; i < L1Q_NSRC; i++) {
+        uint32_t off = (uint32_t)i * Q_SLICE * L1Q_STRIDE;
+        Q.src[i] = Q.src[0];
+        Q.src[i].len = 0;
+        Q.src[i].bus += off;
+        Q.src[i].da += off;
+        Q.src[i].px += off / 4u;
+    }
+    for (i = 0; i < L1Q_NDST; i++)
+        if (surf_make(&Q.dst[i], Q_TEX_W, L1_H, zone, "destination") != 0)
+            return -1;
+    if (surf_make(&spare, Q_SRC_W, Q_SPARE_H, zone, "spare (to see what is left)") != 0)
+        return -1;
+    surf_free(&spare);
+    return 0;
+}
+
+static int surfs_get(void)
+{
+    unsigned i;
+    for (i = 0; i < sizeof k_plan / sizeof k_plan[0]; i++) {
+        int one = k_plan[i].one, zone = k_plan[i].zone;
+        unsigned need = (one ? Q_SLICE_H : L1Q_NSRC * Q_SRC_H) * L1Q_STRIDE + L1Q_NDST * L1_STRIDE * L1_H;
+        LOGI(TAG, "quad: memory plan %u: %s, two destinations, %u bytes in zone %d; free in all zones %ld", i + 1,
+             k_plan_name[one], need, zone, mem_free());
+        if (surfs_plan(zone, one) == 0) {
+            LOGI(TAG, "quad: memory plan %u is used: %u bytes, kept until HmiMain ends; zone %d has at least %u more in one "
+                      "piece, free in all zones %ld", i + 1, need, zone, Q_SPARE_H * L1Q_STRIDE, mem_free());
+            return 0;
+        }
+        surfs_free();
+        LOGI(TAG, "quad: memory plan %u does not fit, all given back; free in all zones %ld", i + 1, mem_free());
+    }
+    return -1;
 }
 
 /* The marker rectangle's last pixel. */
 static volatile uint32_t *mark_px(void)
 {
-    return Q.mark.px + (Q_MARK_H - 1) * (Q.mark.info.stride / 4u) + Q_MARK_W - 1;
+    return Q.src[0].px + (Q.src_h - 1) * (L1Q_STRIDE / 4u) + Q_MARK_W - 1;
 }
 
 /* Its count: 16 bits in the two middle bytes. */
@@ -425,7 +535,7 @@ static int q_room(void) { return Q_FIFO_FREE(Q_GET(*g_gctr)) >= Q_FIFO_MIN; }
 static int objs_get(void)
 {
     unsigned char info[256];
-    int i, rc;
+    int rc;
     if (Q.objs)
         return 0;
     if (Q.dead)
@@ -436,26 +546,23 @@ static int objs_get(void)
         return -1;
     }
     memset(info, 0, sizeof info);
-    rc = g_l1qapi.dev_attach(&Q.dev, NULL, info);
+    rc = Q.dev ? 0 : g_l1qapi.dev_attach(&Q.dev, NULL, info);
     if (rc != 0 || !Q.dev) {
         LOGW(TAG, "quad: RESULT: OFF: gf_dev_attach rc %d", rc);
         return -1;
     }
-    for (i = 0; i < L1Q_NSRC; i++)
-        if (surf_make(&Q.src[i], Q_SRC_W, Q_SRC_H, L1Q_STRIDE, "source") != 0)
-            goto none;
-    for (i = 0; i < L1Q_NDST; i++)
-        if (surf_make(&Q.dst[i], Q_TEX_W, L1_H, L1_STRIDE, "destination") != 0)
-            goto none;
-    if (surf_make(&Q.mark, Q_TEX_W, L1_H, L1_STRIDE, "marker") != 0)   /* as large as a destination: the clip */
-        goto none;
+    if (surfs_get() != 0) {
+        LOGW(TAG, "quad: RESULT: OFF: its surfaces cannot be had (above); tried again when CarPlay is opened again");
+        Q.dead = 0;
+        return -1;
+    }
     if (gctr_map() != 0) {
         LOGW(TAG, "quad: RESULT: OFF: the engine's status register cannot be read");
         goto gone;
     }
     rc = g_l1qapi.ctx_create(&Q.ctx);
     if (rc == 0 && Q.ctx)
-        rc = g_l1qapi.ctx_surface(Q.ctx, Q.mark.h);
+        rc = g_l1qapi.ctx_surface(Q.ctx, Q.src[0].h);
     if (rc != 0 || !Q.ctx) {
         LOGW(TAG, "quad: RESULT: OFF: no drawing context (rc %d)", rc);
         goto gone;
@@ -465,20 +572,8 @@ static int objs_get(void)
     Q.objs = 1;
     Q.dead = 0;
     return 0;
-none:
-    LOGW(TAG, "quad: RESULT: OFF: its surfaces cannot be had (above)");
 gone:                                    /* nothing was drawn yet */
-    for (i = 0; i < L1Q_NSRC; i++)
-        if (Q.src[i].h)
-            g_l1qapi.free(Q.src[i].h);
-    for (i = 0; i < L1Q_NDST; i++)
-        if (Q.dst[i].h)
-            g_l1qapi.free(Q.dst[i].h);
-    if (Q.mark.h)
-        g_l1qapi.free(Q.mark.h);
-    memset(Q.src, 0, sizeof Q.src);
-    memset(Q.dst, 0, sizeof Q.dst);
-    memset(&Q.mark, 0, sizeof Q.mark);
+    surfs_free();
     return -1;
 }
 
@@ -534,11 +629,11 @@ static int list_get(gf_handle ctx, struct l1q_list *l) { return l1q_test_list(ct
 
 /* Between the call and the flush, libgf's lock held. The quad just written is found and changed as var says. 0: found
  * (the hardware path), -1: not there, -2: there but not as expected (alpha blending on). */
-static int list_patch(unsigned var)
+static int list_patch(unsigned var, int si)
 {
-    static const struct { short at; uint32_t v; } k_is[] = {
+    const struct { short at; uint32_t v; } k_is[] = {
         {0, 0x19010000u}, {2, 0}, {3, 0xf101010au}, {5, 0xf1010108u}, {6, 0x81010300u}, {7, 0x19000000u},
-        {9, (uint32_t)Q_SRC_H << 16 | Q_SRC_W}, {10, 0x00050002u}, {11, 0xc1900000u}, {16, 0x21130000u},
+        {9, (uint32_t)Q.src_h << 16 | Q_SRC_W}, {10, 0x00050002u}, {11, 0xc1900000u}, {16, 0x21130000u},
         {17, 0x30000000u}, {22, 0x30000000u}, {27, 0x30000000u}, {32, 0x30000000u}, {37, 0x30000000u},
         {42, 0x30000000u}, {47, 0x23000000u}};
     struct l1q_list l;
@@ -562,12 +657,14 @@ static int list_patch(unsigned var)
         return -1;
     if (q[4] != 0x20000000u || (q[1] & ~0x10u))
         return -2;
+    if (Q.src_h == Q_SLICE_H)
+        q[8] += (uint32_t)si * Q_SLICE * L1Q_STRIDE;   /* the texture's start: its first line stays the picture's */
     if (var & V_LINEAR)
         q[1] |= 0x100u;
     if (var & V_SHIFT)
         for (i = 0; i < 6; i++) {        /* 16.16, 1 = the whole texture */
             q[QUAD_VERT + 5 * i + 3] += 0x8000u / Q_SRC_W;
-            q[QUAD_VERT + 5 * i + 4] += 0x8000u / Q_SRC_H;
+            q[QUAD_VERT + 5 * i + 4] += 0x8000u / (unsigned)Q.src_h;
         }
     if (var & V_PATCH) {
         if (*l.room < 16)
@@ -625,12 +722,12 @@ static int q_send(int si, int di, unsigned h, unsigned var, uint32_t *mark, stru
     Q_SET(g_st->draw, 1);
     rc = g_l1qapi.blitscaled(Q.ctx, Q.src[si].h, Q.dst[di].h, 0, 0, Q_TEX_W, (int)h - 1, 0, 0, Q_TEX_W - 1, L1_H - 1);
     t->called = cp_cycles_ns();
-    p = rc == 0 ? list_patch(var) : 0;
+    p = rc == 0 ? list_patch(var, si) : 0;
     if (++Q.n > 0xffffu)
         Q.n = 1;
     Q_SET(Q.sent, Q.n);
     g_l1qapi.ctx_fgcolor(Q.ctx, 0xff000000u | Q.n << 8 | (Q.n & 0xffu));
-    g_l1qapi.rect(Q.ctx, 0, 0, Q_MARK_W - 1, Q_MARK_H - 1);
+    g_l1qapi.rect(Q.ctx, 0, Q.src_h - Q_MARK_H, Q_MARK_W - 1, Q.src_h - 1);
     g_l1qapi.flush(Q.ctx);               /* both in one list: the driver ends the quad before it changes the target */
     g_l1qapi.end(Q.ctx);
     Q_SET(g_st->draw, 0);
@@ -770,28 +867,27 @@ static void q_fill(int si, uint32_t seed, unsigned y0, unsigned y1)
 }
 
 /* ---------------- the self-test (worker) ---------------- */
-/* A drawing, waited for (spin: for the time). 0, E_*, 1 not done in a second, 2 libgf refused. */
+/* A drawing, waited for. 0, E_*, 1 not done in a second, 2 libgf refused. */
 static void q_prio(int p);
 static int t_draw(int si, int di, unsigned var, struct q_time *t, uint64_t *done)
 {
     uint32_t mark = 0;
     long long t0;
     int rc;
-    q_prio(Q_LIVE_PRIO);                 /* not to be kept from giving the lock back */
+    q_prio(Q.hw ? Q_LIVE_PRIO : Q_FIRST_PRIO);   /* not to be kept from giving the lock back, or from seeing the end */
     rc = q_send(si, di, Q_TEST_H, var, &mark, t);
-    q_prio(Q_TEST_PRIO);
     if (rc > 0)
         LOGW(TAG, "quad: libgf rc %d", rc);
-    if (mark == 0)
-        return rc > 0 ? 2 : rc;
-    for (t0 = q_ms(); !q_done(mark);) {
-        if (q_ms() - t0 > Q_HANG_MS)
-            return 1;
-        if (q_ms() - t0 > 40)
-            q_sleep();
-    }
+    if (rc == 0)
+        Q.hw = 1;
+    for (t0 = q_ms(); mark && !q_done(mark); q_sleep())
+        if (q_ms() - t0 > Q_HANG_MS) {
+            rc = 1;
+            break;
+        }
     *done = cp_cycles_ns();
-    return rc > 0 ? 2 : rc;
+    q_prio(Q_TEST_PRIO);
+    return rc > 0 && rc != 1 ? 2 : rc;
 }
 
 static const char *t_why(int rc)
@@ -896,7 +992,7 @@ static int self_test(void)
         unsigned r0 = 16 * (i % 16), y;
         double lw, ho;
         q_fill((int)(i % 3), 100u + i, r0, r0 + 8);
-        rc = t_draw((int)(i % 3), (int)(i & 1), Q.var, &t, &done);
+        rc = t_draw((int)(i % 3), (int)(i & 1), Q.var, &t, &done);   /* the time: up to a sleep, 1 to 2 ms, too long */
         if (rc != 0) {
             LOGW(TAG, "quad: RESULT: OFF: %s (repeat %u)", t_why(rc), i);
             return T_FAILED(rc);
@@ -925,6 +1021,7 @@ static int self_test(void)
     }
     memcpy(sorted, eng, sizeof sorted);
     qsort(sorted, Q_REPEATS, sizeof sorted[0], cmp_d);
+    Q.eng = sorted[0];
     rc = stale == 0 && sorted[0] <= Q_MIN_MS && sorted[Q_REPEATS / 2] <= Q_MEDIAN_MS;
     LOGI(TAG, "quad: RESULT: %s: bytes right, lines %s (%s); engine min %.2f median %.2f avg %.2f max %.2f ms over %d "
               "(limits %.0f and %.0f), lock wait avg %.2f max %.2f, held avg %.2f max %.2f ms, old lines seen %u, "
@@ -1046,9 +1143,12 @@ static void *q_main(void *arg)
             unsigned h = Q.jh;
             uint32_t mark;
             struct q_time t;
+            uint64_t t_cpu;
             pthread_mutex_unlock(&Q.lock);
             rc = q_send(s, d, h, Q.var, &mark, &t);
+            t_cpu = q_cpu_us();
             pthread_mutex_lock(&Q.lock);
+            Q.cpu_us = t_cpu;
             Q.j_begin = t.begin;
             Q.j_locked = t.locked;
             Q.j_sent = t.sent;
@@ -1152,10 +1252,11 @@ static int q_late(void)
 }
 
 /* Until the worker and the engine are done with the last order, at most Q_WAIT_MS: J_ORDER, J_SENT (not done), else
- * J_IDLE or J_FAILED. */
+ * J_IDLE or J_FAILED. Few looks: the first one once the engine is likely done. */
 static int q_wait(void)
 {
     long long t0 = q_ms();
+    int slept = 0;
     for (;;) {
         int j;
         pthread_mutex_lock(&Q.lock);
@@ -1165,7 +1266,12 @@ static int q_wait(void)
         pthread_mutex_unlock(&Q.lock);
         if (j == J_IDLE || j == J_FAILED || q_ms() - t0 > Q_WAIT_MS)
             return j;
-        q_sleep();
+        if (j == J_SENT && !slept && Q.eng > 3.0) {
+            slept = 1;
+            q_sleep_ms(Q.eng > 12.0 ? 10 : (int)Q.eng - 1);
+        } else {
+            q_sleep();
+        }
     }
 }
 
@@ -1227,6 +1333,7 @@ int l1_quad_draw(int src, unsigned h, int *dst)
     e = q_dms(Q.j_sent, done);
     w = q_dms(Q.j_begin, Q.j_locked);
     ho = q_dms(Q.j_locked, Q.j_sent);
+    Q.eng += (e - Q.eng) / 8;
     Q.avg_sum += e + w;
     if (++Q.avg_n >= Q_AVG_N) {
         double avg = Q.avg_sum / Q.avg_n;
@@ -1257,13 +1364,17 @@ int l1_quad_draw(int src, unsigned h, int *dst)
 
 void l1_quad_front(int dst) { Q.front = dst; }
 
-void l1_quad_shown(double lat_ms)
+void l1_quad_shown(double lat_ms, unsigned dsp_us)
 {
     long long now = q_ms();
-    if (!Q.st.t0)
+    uint64_t cpu = Q.cpu_us;
+    if (!Q.st.t0) {
         Q.st.t0 = now;
-    else
+        Q.st.cpu0 = Q.cpu_us;            /* the worker is idle: its picture is on the screen */
+    } else {
         Q.st.shown++;
+        Q.st.dsp += dsp_us / 1000.0;
+    }
     if (lat_ms >= 0) {
         Q.st.lat += lat_ms;
         Q.st.lat_n++;
@@ -1273,13 +1384,17 @@ void l1_quad_shown(double lat_ms)
     if (now - Q.st.t0 < Q_STATS_MS)
         return;
     LOGI(TAG, "quad: %.1f pictures/s stretched | engine min %.1f avg %.1f max %.1f ms, lock wait avg %.2f max %.2f, held avg %.2f max %.2f ms | "
-              "arrival-to-flip avg %.0f max %.0f ms (%u in %.1f s)",
+              "arrival-to-flip avg %.0f max %.0f ms (%u in %.1f s) | SH4: worker %.2f ms a picture, %.1f%% | DSP: conversion "
+              "with widening %.2f ms a picture",
          Q.st.shown * 1000.0 / (double)(now - Q.st.t0), Q.st.eng_min, Q.st.n ? Q.st.eng / Q.st.n : 0.0, Q.st.eng_max,
          Q.st.n ? Q.st.lockw / Q.st.n : 0.0, Q.st.lock_max, Q.st.n ? Q.st.hold / Q.st.n : 0.0,
          Q.st.hold_max, Q.st.lat_n ? Q.st.lat / Q.st.lat_n : 0.0, Q.st.lat_max,
-         Q.st.shown, (double)(now - Q.st.t0) / 1000.0);
+         Q.st.shown, (double)(now - Q.st.t0) / 1000.0,
+         Q.st.shown ? (double)(cpu - Q.st.cpu0) / 1000.0 / Q.st.shown : 0.0,
+         (double)(cpu - Q.st.cpu0) / 10.0 / (double)(now - Q.st.t0), Q.st.shown ? Q.st.dsp / Q.st.shown : 0.0);
     memset(&Q.st, 0, sizeof Q.st);
     Q.st.t0 = now;
+    Q.st.cpu0 = cpu;
 }
 
 #undef TAG

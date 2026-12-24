@@ -34,6 +34,7 @@
 struct l1q_api {
     gf_dev_attach_fn dev_attach;
     gf_dev_select_zone_fn zone;
+    int (*meminfo)(gf_handle dev, unsigned *words);   /* may be missing */
     gf_surface_get_info_fn info;
     gf_surface_free_fn free;
     int (*create)(gf_handle *surf, gf_handle dev, int w, int h, unsigned format, void *palette, unsigned flags);
@@ -73,8 +74,9 @@ int l1_quad_draw(int src, unsigned h, int *dst);
 /* Flip thread, right before L1 is given that destination: the next drawing goes to the other one. None may be ordered
  * until l1_flip says that it is applied. */
 void l1_quad_front(int dst);
-/* Flip thread: it is on the screen, lat_ms after the picture came from the phone (< 0: not known). For the log. */
-void l1_quad_shown(double lat_ms);
+/* Flip thread: it is on the screen, lat_ms after the picture came from the phone (< 0: not known); dsp_us: the
+ * DSP's time for converting and widening it. For the log. */
+void l1_quad_shown(double lat_ms, unsigned dsp_us);
 /* Any thread: no more of it until the route is set up again. */
 void l1_quad_give_up(const char *why);
 
