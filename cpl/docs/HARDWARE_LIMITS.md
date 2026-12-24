@@ -34,6 +34,16 @@ iPhone H.264 ──► SH7785 (SH-4A, 594 MHz, QNX)  PCI host + arbiter
 | Typical P-picture decode 43-49 ms, peaks up to ~150 ms | `cpl/src/cic/cpl_paths.h:67-68` |
 | Output transfer ~35 ms per picture, ~40 MB/s | `cpl/src/dsp/cicaalive/live.inc:30`, `com/c64avc/shim/rgbout.h:91` |
 
+## USB (the wired iPhone)
+
+The controller is an NXP ISP1562 (PCI 1131:1562), driven by BMW's `io-usb`. It stops during streaming: 5 times in 12.8
+minutes with the stretch, 6 times in about 13 minutes before it, so the stretch is not shown to be the cause. In the
+recorded hangs its frame counter still runs, a bulk receive is partly filled, and at least one bulk send is ready but not
+fetched. Disproved as causes: transfers of four packets or more (it hangs with 2048 bytes at most, too), and the data
+buffering that register `6C` of the ISP1564 controls (nothing changed). The first recovery, two seconds after the hang,
+helped in none of 5. Whether its PCI settings (cache line size 0, latency timer 32 as the CIC leaves them) matter is
+being tested (`cpl/README.md`, "Logs").
+
 ## Ceilings (estimates; fps is the slowest stage, because decode and output overlap)
 
 | | Decode today (~9-10k cycles/MB) | Decode at ~5k cycles/MB | PCI full frame, today / best (~80 MB/s) | Ceiling |
@@ -53,10 +63,12 @@ Decoding is the binding limit at both sizes; PCI becomes the limit once decoding
    Open question: can the screen route scale it? Carmine's up-scaler works on L1 when the picture is read from video
    memory (MB86297A manual 8.4.3; only reduction happens before the capture writes to it), but its factors are in the
    capture unit's registers and the manual only describes it with L1 in capture mode. Neither normal
-   mode nor capture mode with the capture off enlarged anything in a car. The next test does without it: the DSP widens
-   each row to 1280, Carmine's 2D engine makes 480 lines of it by copying each to one or two lines (as a filtered
-   texture, 640x480 pixels of 32 bit took 45 ms in a car; a fill of the same size 3 ms), `CPLSET/l1scale.on` with `4` in it and `res.txt`
-   (`cpl/README.md`, "Full screen from a smaller picture"). Without it a narrow picture is centred.
+   mode nor capture mode with the capture off enlarged anything in a car. What works does without it: the DSP widens
+   each row to 1280, Carmine's 2D engine makes 480 lines of it by copying each to one or two lines, `CPLSET/l1scale.on`
+   with `4` in it and `res.txt` (`cpl/README.md`, "Full screen from a smaller picture"). In a car this showed 720x240 on
+   the full screen at about 30 pictures/s; the copies take 5 to 6 ms, about 15 with the car's other
+   traffic while streaming (as a filtered texture, 640x480 pixels of 32 bit
+   took 45 to 48 ms; a fill of the same size 3 to 4 ms). Without it a narrow picture is centred.
 3. **Faster PCI** (medium risk, only worth it once decode is faster): master-write straight from L2, raise the
    PCI transfer priority (TRCTL PRI/PALLOC, shared with BMW's IPC, so audio or video EDMA can starve), check the
    latency timer. `PCIM_SEG_TIMING` class 5 in `pcim.c` already compares host-RAM vs VRAM writes, which
