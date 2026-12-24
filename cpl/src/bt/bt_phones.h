@@ -14,6 +14,7 @@ struct bt_phone {
     char name[BT_PHONE_NAME]; /* ASCII; "" until it has connected once */
     int main;                 /* called first */
     int used;                 /* has run CarPlay here */
+    int last;                 /* the one that did so last */
     int here;                 /* connected now */
 };
 

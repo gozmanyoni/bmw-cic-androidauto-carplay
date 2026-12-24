@@ -1626,6 +1626,9 @@ int bt_phones_list(const char *state_dir, struct bt_phone *out, int max)
     if (!bt)
         return 0;
     n = call_order_locked(bt, idx);
+    int last = 0; /* the bonds are in order of use, those never used behind or between them */
+    while (last < bt->nbonds && !bt->bonds[last].used)
+        last++;
     for (int i = 0; i < n && i < max; i++) {
         const struct bt_bond *b = &bt->bonds[idx[i]];
         memset(&out[i], 0, sizeof(out[i]));
@@ -1633,6 +1636,7 @@ int bt_phones_list(const char *state_dir, struct bt_phone *out, int max)
         snprintf(out[i].name, sizeof(out[i].name), "%s", b->name);
         out[i].main = b->main;
         out[i].used = b->used;
+        out[i].last = idx[i] == last;
         out[i].here = bt->held ? memcmp(b->addr, bt->held_addr, 6) == 0
                                : bt->connected && memcmp(b->addr, bt->peer_addr, 6) == 0;
     }
