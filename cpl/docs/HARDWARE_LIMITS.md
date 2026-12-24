@@ -82,7 +82,7 @@ Not worth it:
 
 ## Measure first
 
-With `logs.on` and `maxfps.txt` at 25, 30, 45 and 60, on a static menu and while panning the map, compare:
+With logging on and `fps` in `settings.txt` at 25, 30, 45 and 60, on a static menu and while panning the map, compare:
 
 - frames from the phone (`timing screen`, `ap_screen.c`);
 - frames into the ring (`timing ring`, `video_dsp.c`);

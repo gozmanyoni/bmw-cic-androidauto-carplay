@@ -110,6 +110,6 @@ Yes, one after the other without a reboot. See [`cpl/README.md`](cpl/README.md#a
 
 - Car, year, HmiMain build and DSP image (from `CICINFO.TXT`), and the release you installed.
 - Phone model and OS version, wired or wireless, and which adapter.
-- With `logs.on` in `CPLSET/`: `CICINFO.TXT`, `CPLINSTALL.TXT` and the `CPLOGS/` folder from the stick.
+- With **Settings > Logging** on and the stick plugged in again after a drive: `CICINFO.TXT`, `CPLINSTALL.TXT` and the `CPLOGS/` folder from the stick.
 
 Do not attach `fs0.img` or your `MFI/` files.
