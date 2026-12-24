@@ -28,6 +28,11 @@ int cp_usb_qnx_apple_present(void);
  * for longer, then a restart of io-usb if that is sure to work, each once per open; it does so too when it finds the
  * link dead itself (see usb_recover_qnx.h). */
 int cp_usb_qnx_dead(void);
+/* How USB hung in the last session, 0 if not: 1 = cp_usb_qnx_dead(), 2 = and the phone was reported removed then, at the
+ * hang or within 10 s of the attempt to get the controller going. Until the next cp_usb_qnx_open(). */
+int cp_usb_qnx_hung(void);
+/* Is anything on a USB port, by the controllers' registers, whether io-usb lists it or not? Also 1 if not known. */
+int cp_usb_qnx_plugged(void);
 /* Not 0 if that did not help in the last cp_usb_qnx_open(). 1: io-usb is down, or cannot be reached, probably until the
  * CIC restarts. 2: io-usb still runs, but the iPhone hangs or did not come back: replugging it may help. */
 int cp_usb_qnx_lost(void);

@@ -12,18 +12,23 @@ void cp_ehci_log(const char *when);
 /* The EHCI's command, status and CONFIGFLAG, then a line per port with PORTSC's bits. Only reads. */
 void cp_ehci_log_ports(const char *when);
 
-/* For the log and an open hang record, only on a hang: the controller's list of bulk and control queues (with logs on
- * twice, 20 ms apart), then for 140 ms whether it still moves through them. Only reads. */
-void cp_ehci_log_queues(void);
+/* The same way, the controller's PCI configuration space (00-4F) and its registers 60-7F. Only reads. */
+void cp_ehci_log_chip(const char *when);
 
-/* The controller's microframe counter, 0..0x3fff (8 a ms while it runs), and when it was read (CLOCK_MONOTONIC); -1 =
- * not known. Only reads. */
-int cp_ehci_frame(int64_t *at_ms);
+/* For the log and an open hang record, only on a hang: the controller's list of bulk and control queues (with logs on
+ * twice, 20 ms apart), then for 140 ms whether it still moves through them. quick: the list once, a matter of a ms or
+ * two. Only reads. */
+void cp_ehci_log_queues(int quick);
 
 /* 1 = the controller has stopped running its bulk and control queues: over 60 ms it did not take up a transfer that is
  * ready in a queue with nothing before it (while it runs that is a matter of microseconds, also with a phone that
  * accepts nothing). 0 = no sign of that, -1 = not known. Only reads. */
 int cp_ehci_async_stuck(void);
+
+/* After cp_ehci_async_stuck() said 1: gets the controller going again while io-usb runs and the phone stays connected, by
+ * its async schedule off and on, or a light reset with the SOFs gone for well under 3 ms. Logged, also into an open hang
+ * record. 1 = it took up what waited, 0 = it did not, -1 = not tried (nothing was changed). */
+int cp_ehci_fast_unwedge(void);
 
 /* Something on an EHCI-owned port: 1, nothing: 0, not known: -1. */
 int cp_ehci_connected(void);

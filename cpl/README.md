@@ -116,6 +116,7 @@ both can be installed side by side.
 | `field50.on` | measurement mode only, see [Display cadence measurement](#display-cadence-measurement-cplsetfield50on) |
 | `tvofree.on` | experiment only, see [Decoding without tvo's pace](#decoding-without-tvos-pace-cplsettvofreeon) |
 | `res.txt` | experiment only: picture size asked from the iPhone, see [Full screen from a smaller picture](#full-screen-from-a-smaller-picture-cplsetl1scaleon-restxt) |
+| `usbfast.off` | present: a stopped USB controller is not got going within the session (see [Logs](#logs)); the session ends and USB is recovered by the next Connect |
 | `l1scale.on` | experiment only, with `2` in it: stretches a smaller picture to the full screen, same section |
 
 A setting removed from the stick is removed from the car at the next install (except `name.txt`, `drive.txt` and
@@ -132,10 +133,12 @@ If a wired iPhone does not show up, look at the `usb-recover` lines `EHCI wait:`
 normally reads `00000000`.
 
 If the CIC's USB controller stops during a session (`USB hangs` in `cicplay.log`), CarPlay first tries to get it going
-without ending the session: it sends the iPhone one status request, which makes the CIC's USB driver reset the controller
-when it gets no answer. That takes about three seconds from the hang on, in which the picture stands still; the log then
-says `USB moves again`. It is tried at most 6 times in a session and not within 5 seconds of the last time. This has only
-been tested on a computer so far, not in a car.
+without ending the session: it switches the controller's list of transfers off and on, and if that is not enough resets
+the controller without its ports, with the bus silent for well under 3 ms so that the iPhone stays connected. The picture
+stands still for two to three seconds, most of them until the hang is certain; the log then says `USB moves again`, how
+long the bus was silent, and whether the iPhone was reported removed afterwards. It is tried at most 6 times in a
+session and not within 5 seconds of the last time. `CPLSET/usbfast.off` switches it off. This has only been tested on a
+computer so far, not in a car.
 
 If that does not help (`the USB link is dead`), the session ends and the next Connect, automatic
 or not, shows "Restarting USB..." while it switches the phone's port off and on, a second time for longer if needed
@@ -149,12 +152,13 @@ it all again as long as the iPhone is plugged in and not reported back. Whether 
 iPhone gone about 6 s after the port was switched, and had not reported it back when the wait of that version ended 1.2 s
 later.
 
-CarPlay connects again by itself at most 3 times in a row after such hangs. The count starts again once a session has had
+CarPlay connects again by itself at most 3 times in a row after such hangs, also when the hang ended with the iPhone
+reported removed: then as soon as it is back and the old picture is closed, but not if it was unplugged. The count starts again once a session has had
 its picture for 5 minutes.
 
 Each USB hang is also recorded in `logs/usbhang.log` (and `usbhang.old`, 16 KB each at most), whether logging is on or
-not, and collected with the logs: the state of the controller and its queues, sizes and times of the last transfers, no
-names, serial numbers or addresses.
+not, and collected with the logs: the state of the controller and its queues, its PCI configuration, sizes and times of the
+last transfers, whether the controller wrote past the end of a receive buffer, no names, serial numbers or addresses.
 
 ### Decoder stage times
 

@@ -136,6 +136,9 @@
   300000 /* a session whose picture came this long before its end: the count  \
             starts again (usb_again.h) */
 #define CPL_USB_AGAIN_GIVE_UP_MS 30000
+/* The same if the phone was reported removed at the hang: once something has been
+ * on the port again for this long, and the last session's display is closed. */
+#define CPL_USB_AGAIN_SETTLE_MS 1000
 /* Clamp R on after the session it ended: the automatic Connect is given up this long after (the old session's close
  * and the cooldown come first). */
 #define CPL_CLAMP_AGAIN_GIVE_UP_MS 60000
@@ -311,6 +314,10 @@
 /* RAM: the capture unit's registers from before that mode 2, while it has them:
  * put back at the next start if HmiMain was killed meanwhile. */
 #define CPL_L1CAP_SAVE "/dev/shmem/cpl.l1cap"
+/* Exists: a stopped USB controller is not got going within the session
+ * (usb_recover_qnx.h, cp_ehci_fast_unwedge); the session ends and the next
+ * Connect recovers USB. Looked at on each hang. */
+#define CPL_USBFAST_OFF CPL_DIR "/usbfast.off"
 /* The display size offered to the phone, "WxH" or "WxH@FPS" (cpl_res.h),
  * instead of 1280x480 (and of field50.on's). A size below 1280x480 without a
  * rate gets CPL_F50_FPS; a rate replaces maxfps.txt. */
