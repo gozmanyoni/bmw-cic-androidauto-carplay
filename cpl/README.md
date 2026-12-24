@@ -312,11 +312,12 @@ fills the screen. The registers of the reversing camera's capture are not touche
 **If something goes wrong.** Should the graphics chip hang on such a drawing, the CIC's screen can freeze until the CIC
 restarts. It is not tried again after that: a small file on the hard disk, `/mnt/hbdebug/cpl/l1scale.test`, is written before each self-test and deleted after it, and while it is there `4` does
 nothing (`quad: RESULT: OFF: an earlier self-test did not come to its end ...`). It also stays if the CIC was just switched
-off, or its screen restarted, during those few seconds. To try again, plug in a stick without `l1scale.on` (or with `0` in it),
+off, or that test itself crashed, during those few seconds; not if the CIC's screen restarted for another reason with the chip
+done. To try again, plug in a stick without `l1scale.on` (or with `0` in it),
 open CarPlay once, then plug in the stick with `4` again; deleting the file does the same. Nothing is written while
 pictures are shown.
 
-If the CIC's screen restarts by itself during the self-test, or twice in the middle of such a drawing, `4` does nothing
+If the CIC's screen restarts because of the self-test, or twice in the middle of such a drawing, `4` does nothing
 until the CIC has restarted fully. Other crashes do not count. The log tells at the next start of CarPlay which it was:
 `quad: HmiMain ended before: ...`.
 

@@ -63,7 +63,8 @@ gf_handle l1_quad_dst(int i, uint32_t *da);
  * CPL_L1SCALE_MARK), so that 4 tests again. */
 void l1_quad_unmark(void);
 /* HmiMain is ending, by a signal (from its handler) or by exit() (0): no more drawing, and up to 20 ms for the worker to
- * give libgf's lock back, unless it is the worker that crashed. */
+ * give libgf's lock back, unless it is the worker that crashed. A self-test cut off so leaves no mark if the engine is
+ * done. */
 void l1_quad_emergency(int sig);
 
 /* Flip thread: source src, h lines, stretched into the destination that is not on the screen (*dst). Bounded. 0: drawn.

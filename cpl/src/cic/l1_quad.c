@@ -25,6 +25,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -125,7 +126,7 @@ static struct {
     unsigned var;                    /* V_* the test chose */
     int cand, linear;                /* how its pixels lie (k_cand), for the checks */
     uint32_t n;                      /* the marker's count */
-    uint32_t sent;                   /* worker: that of the last drawing sent, 0 none */
+    volatile uint32_t sent;          /* worker: that of the last drawing sent, 0 none */
     /* the order: written by the flip thread, taken by the worker (lock) */
     volatile int job;
     int jsrc, jdst;
@@ -260,8 +261,11 @@ void l1_quad_unmark(void)
         LOGI(TAG, "quad: the switch is not 4: the mark of an unfinished self-test is deleted, 4 will test again");
 }
 
+static int q_idle(void);
+
 /* The process is ending (a signal handler, or exit()): nothing here but what POSIX allows in one. Whoever dies with
- * libgf's lock leaves it locked for all of the HMI. */
+ * libgf's lock leaves it locked for all of the HMI. A self-test that is cut off by this, not by a fault in the worker, and
+ * whose last drawing the engine has done, proved nothing: its marks go, so that it runs again. */
 void l1_quad_emergency(int sig)
 {
     struct timespec t, a, b;
@@ -276,13 +280,18 @@ void l1_quad_emergency(int sig)
         g_st->who = own ? WHO_WORKER : WHO_OTHER;
     }
     clock_gettime(CLOCK_MONOTONIC, &a);
-    while (!own && Q_GET(Q.inlock)) {
+    while (!own && (Q_GET(Q.inlock) || (Q_GET(g_st->test) && !q_idle()))) {
         clock_gettime(CLOCK_MONOTONIC, &b);
         if ((b.tv_sec - a.tv_sec) * 1000L + (b.tv_nsec - a.tv_nsec) / 1000000L >= Q_EXIT_MS)
             break;
         t.tv_sec = 0;
         t.tv_nsec = 1000000L;
         nanosleep(&t, NULL);
+    }
+    /* with stop set and inlock 0 nothing more is drawn, so what q_idle() says stays */
+    if (!own && Q_GET(g_st->test) && !Q_GET(Q.inlock) && q_idle()) {
+        unlink(Q_MARK_FILE);
+        Q_SET(g_st->test, 0);
     }
     errno = err;
 }
@@ -382,6 +391,13 @@ static volatile uint32_t *mark_px(void)
 
 /* Its count: 16 bits in the two middle bytes. */
 static int q_done(uint32_t mark) { return (Q_GET(*mark_px()) >> 8 & 0xffffu) == mark; }
+
+/* The engine has done the last drawing sent, if there was one. */
+static int q_idle(void)
+{
+    uint32_t n = Q_GET(Q.sent);
+    return !n || q_done(n);
+}
 
 static volatile uint32_t *g_gctr;
 
@@ -612,7 +628,7 @@ static int q_send(int si, int di, unsigned h, unsigned var, uint32_t *mark, stru
     p = rc == 0 ? list_patch(var) : 0;
     if (++Q.n > 0xffffu)
         Q.n = 1;
-    Q.sent = Q.n;
+    Q_SET(Q.sent, Q.n);
     g_l1qapi.ctx_fgcolor(Q.ctx, 0xff000000u | Q.n << 8 | (Q.n & 0xffu));
     g_l1qapi.rect(Q.ctx, 0, 0, Q_MARK_W - 1, Q_MARK_H - 1);
     g_l1qapi.flush(Q.ctx);               /* both in one list: the driver ends the quad before it changes the target */
@@ -946,18 +962,24 @@ static int test_marked(void)
                   "that file", Q_MARK_FILE);
         return 0;
     }
+    Q_SET(g_st->test, 1);                /* before the mark, which takes the disk's time */
+    Q_BAR();                             /* then stop is read; l1_quad_emergency() the other way round */
+    if (Q_GET(Q.stop)) {
+        Q_SET(g_st->test, 0);
+        return 0;
+    }
     if (mark_put("self-test\n") != 0) {
         LOGW(TAG, "quad: RESULT: OFF: %s cannot be written (errno %d): not tested without it", Q_MARK_FILE, errno);
         unlink(Q_MARK_FILE);
+        Q_SET(g_st->test, 0);
         return 0;
     }
-    Q_SET(g_st->test, 1);
-    if (objs_get() == 0)
+    if (!Q_GET(Q.stop) && objs_get() == 0)
         rc = self_test();
     Q_SET(g_st->test, 0);
     if (rc == 1)
         LOGW(TAG, "quad: the engine hangs: %s stays, no more tests until it is deleted", Q_MARK_FILE);
-    else if (unlink(Q_MARK_FILE) != 0)
+    else if (unlink(Q_MARK_FILE) != 0 && errno != ENOENT)    /* l1_quad_emergency() may have been first */
         LOGW(TAG, "quad: %s cannot be deleted (errno %d): no test the next time", Q_MARK_FILE, errno);
     return rc == 0;
 }
@@ -973,10 +995,24 @@ static void hang_look(void)
          rc == 0 ? "written" : "could not be written");
 }
 
+/* Signals sent to the process (SIGTERM) go to a thread that does not block them: not to this one, which could not give
+ * libgf's lock back from under a handler. Its own faults, and abort(), are not blocked. */
+static void q_sigmask(void)
+{
+    static const int k_own[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP, SIGSYS};
+    sigset_t set;
+    unsigned i;
+    sigfillset(&set);
+    for (i = 0; i < sizeof k_own / sizeof k_own[0]; i++)
+        sigdelset(&set, k_own[i]);
+    pthread_sigmask(SIG_SETMASK, &set, NULL);
+}
+
 static void *q_main(void *arg)
 {
     int guard;
     (void)arg;
+    q_sigmask();
     pthread_mutex_lock(&Q.lock);         /* l1_quad_start() has set tid */
     pthread_mutex_unlock(&Q.lock);
     guard = guard_check();
