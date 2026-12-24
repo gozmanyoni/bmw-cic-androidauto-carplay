@@ -194,6 +194,7 @@ struct flip_ctx {
     unsigned quad;                   /* the lines of the DSP's pictures; 0: they go to L1 as they are */
     int q_todo;                      /* Q_*: the picture below is not on the screen yet */
     int q_src, q_dst;
+    int q_again;                     /* it did not get drawn at the poll before */
     uint32_t q_ycc;
     unsigned q_plain;                /* pictures in a row that the DSP did not widen */
 };
@@ -410,7 +411,8 @@ static int quad_step(struct flip_ctx *c)
 {
     int rc;
     if (c->q_todo == Q_DRAW) {
-        rc = l1_quad_draw(c->q_src, c->quad, &c->q_dst);
+        rc = l1_quad_draw(c->q_src, c->quad, c->q_again, &c->q_dst);
+        c->q_again = 1;
         if (rc == 2)
             c->q_todo = Q_NONE;          /* given up: cicplay_rgb_poll configures the ordinary way */
         if (rc != 0)
@@ -604,6 +606,7 @@ static int flip_poll(struct flip_ctx *c)
         c->q_src = idx;
         c->q_ycc = ycc;
         c->q_todo = Q_DRAW;
+        c->q_again = 0;
         rc = quad_step(c);
         if (rc)
             return rc < 0 ? -1 : 0;

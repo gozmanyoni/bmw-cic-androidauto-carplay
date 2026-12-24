@@ -74,8 +74,10 @@ void l1_quad_unmark(void);
 void l1_quad_emergency(int sig);
 
 /* Flip thread: source src, h lines, stretched into the destination that is not on the screen (*dst). Bounded. 0: drawn.
- * Else nothing is to be shown: 1 this one did not get done, 2 given up (l1_quad_ready 0, for good or for some seconds). */
-int l1_quad_draw(int src, unsigned h, int *dst);
+ * Else nothing is to be shown: 1 this one did not get done, 2 given up (l1_quad_ready 0, for good or for some seconds).
+ * again: the same picture as at the last call, which gave 1. The limits count pictures, not calls,
+ * but for the waits for libgf's lock. */
+int l1_quad_draw(int src, unsigned h, int again, int *dst);
 /* Flip thread, right before L1 is given that destination: the next drawing goes to the other one. None may be ordered
  * until l1_flip says that it is applied. */
 void l1_quad_front(int dst);

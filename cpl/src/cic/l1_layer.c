@@ -1961,7 +1961,8 @@ void l1_layout(struct l1_layout *l, int commit)
         } else if (!L1S.mirror && w == L1Q_PIC_W) {
             if (l1_quad_takes(h))
                 l->quad = h;
-            else if (!L1S.quad_h)        /* the DSP does not write where the test does */
+            else if (!L1S.quad_h && L1S.front < L1_NSURF && !L1S.ruf_late)
+                /* the DSP does not write where the test does, and L1 no longer shows what the test draws into */
                 l1_quad_want(h);
         }
     }

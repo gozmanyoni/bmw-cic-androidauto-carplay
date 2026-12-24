@@ -98,9 +98,11 @@
 #define Q_AVG_N 50
 #define Q_BAD_MAX 3                  /* pictures not done, or wrong ones, in Q_BAD_MS */
 #define Q_BAD_MS 60000
+#define Q_AGAIN_MS 300               /* the same picture that still does not work out counts again after that */
+#define Q_PACE_MS 20                 /* and is tried again so often */
 #define Q_LOCK_MAX 5                 /* waits for libgf's lock over Q_WAIT_MS, in Q_BAD_MS */
 #define Q_FULL_MAX 30                /* pictures left out as the engine's queue was full, in Q_BAD_MS */
-#define Q_FULL_ROW 3                 /* that many in a row: the worker looks whether the engine still works */
+#define Q_FULL_ROW 3                 /* that many tries in a row: the worker looks whether the engine still works */
 #define Q_STILL_MS 2000              /* busy, and no word of any list taken for that long: it hangs */
 #define Q_RETRY_MS 10000             /* after a give-up for something that may pass: tried again, */
 #define Q_RETRY_MAX 3                /* so often in a set-up of the route */
@@ -200,12 +202,15 @@ static struct {
     /* flip thread */
     int front;                       /* destination L1 was last given, -1 none */
     unsigned pics;
+    int fresh;                       /* the picture has not had its turn yet, the one before may be unfinished */
+    int counted;                     /* the picture is counted in one of those below, at */
+    long long count_ms, fail_ms;     /* and when it last did not work out */
     unsigned bad;
     long long bad_ms;
     int wrong;                       /* one of them had wrong bytes */
     unsigned late;                   /* waits for libgf's lock given up */
     long long late_ms;
-    unsigned full, full_row;         /* pictures left out as the engine's queue was full; in a row */
+    unsigned full, full_row;         /* pictures left out as the engine's queue was full; tries in a row */
     long long full_ms;
     double avg_sum;
     unsigned avg_n;
@@ -1635,6 +1640,7 @@ static void q_retry(void)
              Q.retry ? "later" : "no more until CarPlay is opened again");
         return;
     }
+    Q.job = J_IDLE;                      /* the one that was lost: its marker never comes */
     Q.bad = Q.late = Q.full = Q.full_row = 0;    /* the flip thread's: it draws nothing while off is set */
     Q.avg_n = 0;
     Q.avg_sum = 0;
@@ -1859,10 +1865,24 @@ static void give_up(const char *why, int may_pass)
 
 void l1_quad_give_up(const char *why) { give_up(why, 0); }
 
+/* The picture did not work out. 1: to be counted. It is tried again until a newer one comes, on a still screen perhaps
+ * for ever, but the limits are in pictures: once each, and again only after Q_AGAIN_MS. */
+static int q_counts(long long now)
+{
+    Q.fail_ms = now;
+    if (Q.counted && now - Q.count_ms < Q_AGAIN_MS)
+        return 0;
+    Q.counted = 1;
+    Q.count_ms = now;
+    return 1;
+}
+
 /* A picture that did not work out: 1, or 2 with too many of them. wrong: not something that may pass. */
 static int q_bad(const char *why, int wrong)
 {
     long long now = q_ms();
+    if (!q_counts(now) && !wrong)        /* wrong bytes are always kept in mind */
+        return 1;
     if (!Q.bad || now - Q.bad_ms > Q_BAD_MS) {
         Q.bad = 0;
         Q.wrong = 0;
@@ -1881,16 +1901,18 @@ static int q_bad(const char *why, int wrong)
 static int q_full(void)
 {
     long long now = q_ms();
-    if (!Q.full || now - Q.full_ms > Q_BAD_MS) {
-        Q.full = 0;
-        Q.full_ms = now;
+    if (q_counts(now)) {
+        if (!Q.full || now - Q.full_ms > Q_BAD_MS) {
+            Q.full = 0;
+            Q.full_ms = now;
+        }
+        if (++Q.full >= Q_FULL_MAX) {
+            give_up(t_why(E_FIFO), 1);
+            return 2;
+        }
+        if (Q.full == 1 || Q.full % 10 == 0)
+            LOGW(TAG, "quad: %s: picture not drawn in time (%u of %d)", t_why(E_FIFO), Q.full, Q_FULL_MAX);
     }
-    if (++Q.full >= Q_FULL_MAX) {
-        give_up(t_why(E_FIFO), 1);
-        return 2;
-    }
-    if (Q.full == 1 || Q.full % 10 == 0)
-        LOGW(TAG, "quad: %s: picture left out (%u of %d)", t_why(E_FIFO), Q.full, Q_FULL_MAX);
     if (++Q.full_row == Q_FULL_ROW) {
         pthread_mutex_lock(&Q.lock);
         Q_SET(Q.look, 1);
@@ -1907,7 +1929,7 @@ static int q_unfinished(void) { return q_bad("the engine did not finish a pictur
 /* libgf's lock did not come in Q_WAIT_MS: somebody draws for long. The order stays with the worker. */
 static int q_late(void)
 {
-    long long now = q_ms();
+    long long now = q_ms();              /* each took Q_WAIT_MS: these are counted as they come */
     if (!Q.late || now - Q.late_ms > Q_BAD_MS) {
         Q.late = 0;
         Q.late_ms = now;
@@ -1960,13 +1982,17 @@ static int q_sample(int si, int di, unsigned h)
     return bad == 0;
 }
 
-int l1_quad_draw(int src, unsigned h, int *dst)
+int l1_quad_draw(int src, unsigned h, int again, int *dst)
 {
     uint64_t done;
     double e, w, ho;
     int j, d = Q.front == 0 ? 1 : 0;
     if (!l1_quad_ready())
         return 2;
+    if (!again)
+        Q.fresh = 1;
+    else if (Q.counted && q_ms() - Q.fail_ms < Q_PACE_MS)
+        return 1;
     if (Q_GET(Q.look))
         return 1;                        /* nothing is given to an engine that may hang */
     if (src < 0 || src >= L1Q_NSRC || h < L1Q_H_MIN || h > L1Q_H_MAX)
@@ -1984,6 +2010,8 @@ int l1_quad_draw(int src, unsigned h, int *dst)
         return q_late();
     if (j == J_SENT)
         return q_unfinished();
+    if (Q.fresh)                         /* not before: the unfinished one is counted once, not with each that waits for it */
+        Q.fresh = Q.counted = 0;
     pthread_mutex_lock(&Q.lock);
     Q.jsrc = src;
     Q.jdst = d;

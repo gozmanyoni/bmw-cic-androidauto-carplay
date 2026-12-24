@@ -337,7 +337,8 @@ The registers of the reversing camera's capture are not touched.
   processor time of the thread that orders the drawings; `DSP` the time for converting a picture, widening included.
 - `quad: the driver's list had no room for the copies, sent and begun again`: the CIC's own drawings had filled it. The
   picture is drawn all the same, unless `NOT DRAWN` is there.
-- `quad: ... picture left out`: the chip's queue was full. One picture is missing, no more.
+- `quad: ... picture not drawn in time`: the chip's queue was full. The picture is tried again every 20 ms until a newer one
+  comes, and counts once.
 - `quad: GIVEN UP: ...`: small again. For too slow or wrong bytes, until CarPlay is opened again. For what may pass (pictures
   not finished in time, a full queue, a busy lock) it is tried again after 10 seconds, three times at most
   (`quad: try 1 of 3 again`), but not if the chip hangs.
