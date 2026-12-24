@@ -625,6 +625,18 @@ static int q_send(int si, int di, unsigned h, unsigned var, uint32_t *mark, stru
     return rc ? rc : p;
 }
 
+/* Worker: until the engine is done with the last drawing. -1: it is not after a second, it hangs. */
+static int q_finish(void)
+{
+    long long t0 = q_ms();
+    while (Q.sent && !q_done(Q.sent)) {
+        if (q_ms() - t0 > Q_HANG_MS)
+            return -1;
+        q_sleep();
+    }
+    return 0;
+}
+
 /* ---------------- checking pixels ---------------- */
 static uint32_t q_word(uint32_t seed, unsigned x, unsigned y)
 {
@@ -800,6 +812,10 @@ static int self_test(void)
 
     LOGI(TAG, "quad: self-test: %dx%d -> %dx%d off the screen, nothing visible changes (engine status 0x%08x)", Q_TEX_W * 2,
          Q_TEST_H, L1_W, L1_H, (unsigned)*g_gctr);
+    if (q_finish() != 0) {               /* one from before the route was stopped still reads a source */
+        LOGW(TAG, "quad: RESULT: OFF: %s", t_why(E_PREV));
+        return 1;
+    }
     q_fill(0, 1u, 0, Q_TEST_H + 1);
     for (v = 0; v < sizeof k_v / sizeof k_v[0]; v++) {
         unsigned best = ~0u;
@@ -949,16 +965,12 @@ static int test_marked(void)
 /* Pictures were given up because one was not finished: only slow, or for ever? */
 static void hang_look(void)
 {
-    long long t0 = q_ms();
-    while (!q_done(Q.sent)) {
-        if (q_ms() - t0 > Q_HANG_MS) {
-            int rc = mark_put("picture\n");
-            LOGW(TAG, "quad: the engine hangs: %s %s, no more tests until it is deleted", Q_MARK_FILE,
-                 rc == 0 ? "written" : "could not be written");
-            return;
-        }
-        q_sleep();
-    }
+    int rc;
+    if (q_finish() == 0)
+        return;
+    rc = mark_put("picture\n");
+    LOGW(TAG, "quad: the engine hangs: %s %s, no more tests until it is deleted", Q_MARK_FILE,
+         rc == 0 ? "written" : "could not be written");
 }
 
 static void *q_main(void *arg)
