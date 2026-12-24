@@ -15,24 +15,39 @@
 #         never touched. When the CIC's persistency directory has no 00170001.swt (SVS FSC marker), nosvs.on is
 #         the installer's, whatever the stick has: it holds the path of the first file in that directory, which
 #         auxsrc nosvs points the speech check at (empty when there is none: auxsrc's own default).
+#         What the user chooses in the car (CPL_MENU) is only taken from the stick at the first install.
 # The AirPlay/lockdown state in /mnt/hbdebug/cpl/state is never touched.
 
-# Switch files the stick sets. logs.on, name.txt, drive.txt, buttons.txt and offdelay.txt are only ever set from the
-# stick, never removed (drive.txt: 0 LHD, 1 RHD; buttons.txt: button remappings; offdelay.txt: seconds from the car
-# switched off to CarPlay's disconnect; without one on the stick the car keeps what it has).
-CPL_SET_ONLY="logs.on name.txt drive.txt buttons.txt offdelay.txt"
-# popups.on: the CIC's popups over a full-screen CarPlay (README, "CIC messages over CarPlay").
+# What the user chooses on the CIC's Settings pages: the stick's are only the choice a first install begins with, and
+# after that the car's own stay, whatever the stick has. settings.txt: src/common/cpl_settings_text.h.
+CPL_MENU="settings.txt logs.on autostart.off"
+# One file each before settings.txt: never touched, CarPlay takes them over into settings.txt itself. (The CPLSET of an
+# older stick, its switches.list too, may still have them.)
+CPL_MENU_OLD="maxfps.txt drive.txt charge.txt offdelay.txt popups.on name.txt"
+# Switch files the stick sets. buttons.txt (button remappings) is only ever set from the stick, never removed.
+CPL_SET_ONLY="buttons.txt"
 # field50.on: the measurement mode (cpl_paths.h CPL_FIELD50_ON), in the list so that a stick without it takes it off.
 # tvofree.on: an experiment with the measuring DSP blob (cpl_paths.h CPL_TVOFREE_ON), likewise.
-# charge.txt: the current offered to a wired iPhone (cpl_paths.h CPL_CHARGE_TXT), likewise: without it the default.
 # l1scale.on, res.txt: experiments, the stretch and the size offered to the phone (cpl_paths.h CPL_L1SCALE_ON,
 # CPL_RES_TXT), likewise: without them the full-size picture as ever.
 # usbfast.off: a stopped USB controller is not got going within the session (cpl_paths.h CPL_USBFAST_OFF), likewise.
 # usbsmall.off: USB IN transfers of 16384 bytes as before, not 2048 (cpl_paths.h CPL_USBSMALL_OFF), likewise.
 # usbpci.off: the USB controller's PCI settings are the CIC's in every session (cpl_paths.h CPL_USBPCI_OFF), likewise.
 # usbpci.txt: "stock" or "test", the same for every session instead of in turns (cpl_paths.h CPL_USBPCI_TXT).
-CPL_SWITCHES="nosvs.on popups.on field50.on tvofree.on charge.txt l1scale.on res.txt usbfast.off usbsmall.off usbpci.off usbpci.txt"
+CPL_SWITCHES="nosvs.on field50.on tvofree.on l1scale.on res.txt usbfast.off usbsmall.off usbpci.off usbpci.txt"
 [ -f "$USB/CPLSET/switches.list" ] && CPL_SWITCHES="$CPL_SWITCHES $(cat "$USB/CPLSET/switches.list")"
+
+# Before libcicplay.so goes in, which marks that this is no first install any more.
+cpl_first_settings() {
+    if [ -f "$CDIR/libcicplay.so" ]; then
+        echo "SETTINGS_KEPT (the car's own)"
+        return 0
+    fi
+    for N in $CPL_MENU; do
+        [ -f "$USB/CPLSET/$N" ] && [ ! -f "$CDIR/$N" ] || continue
+        inst "$USB/CPLSET/$N" "$CDIR/$N" 644 && echo "SETTING_FIRST $N" || echo "SWITCH_FAILED $N"
+    done
+}
 
 cpl_switches() {
     AUTO_NOSVS=0
@@ -62,6 +77,7 @@ cpl_switches() {
             continue
             ;;
         esac
+        case " $CPL_MENU $CPL_MENU_OLD " in *" $N "*) continue ;; esac
         if [ "$N" = nosvs.on ] && [ "$AUTO_NOSVS" = 1 ]; then
             continue
         elif [ -f "$USB/CPLSET/$N" ]; then
@@ -195,6 +211,7 @@ cpl_install() {
     prog "15 PATCHING DSP"
     cpl_dsp || return 1
     prog "50 COPYING FILES"
+    cpl_first_settings
     inst "$CPAY/libcicplay.so" "$CDIR/libcicplay.so" 644 || return 1
     inst "$CPAY/CPPlugin.xml" "$CDIR/CPPlugin.xml" 644 || return 1
     inst "$CPAY/auxsrc" "$CDIR/auxsrc" 755 || return 1

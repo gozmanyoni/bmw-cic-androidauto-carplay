@@ -2,11 +2,10 @@
  *
  * - Whether the CIC supports the plugins: BMW's own /opt/bin/codingtool reads REMOTE_HMI (HmiMain loads plugins only
  *   with it aktiv). Read only: nothing here writes the coding.
- * - CarPlay's switch files the Config menu turns on and off (Auto-open, the drive side), and the disconnect delay it
- *   sets (offdelay.txt). With CarPlay on the
- *   CIC: its file in /mnt/hbdebug/cpl, mirrored in the stick's CPLSET/ so the next CarPlay install keeps the choice.
- *   Not on the CIC yet: the stick's CPLSET/ alone, which CarPlay's install puts on the CIC (cpl_switches in
- *   cpl/installer/cpl_install.sh), so the first install comes with the choice in its one restart.
+ * - CarPlay's settings the Config menu changes: Auto-open (autostart.off), the drive side and the disconnect delay
+ *   (settings.txt, the same file CarPlay's own Settings pages write: cpl/src/common/cpl_settings_text.h). With CarPlay
+ *   on the CIC: in /mnt/hbdebug/cpl, which an install leaves alone. Not on the CIC yet: in the stick's CPLSET/, which
+ *   CarPlay's first install puts on the CIC (cpl_first_settings in cpl/installer/cpl_install.sh), in its one restart.
  * - Clear paired phones: CarPlay's pairing files in /mnt/hbdebug/cpl/state removed (im_pairing_clear). */
 #ifndef INSTMENU_CIC_H
 #define INSTMENU_CIC_H
@@ -21,6 +20,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "instmenu_text.h"
+#include "../../../cpl/src/common/cpl_settings_text.h"
 
 typedef struct {
     const char *codingtool_path; /* e.g. "/opt/bin/codingtool" */
@@ -35,14 +35,12 @@ typedef struct {
 typedef struct {
     int on_cic;      /* cpl_dir exists as a directory: the states below are the CIC's, else the stick's CPLSET/ */
     int autoopen_on; /* neither autostart.off nor autostart.run there (the stick: no autostart.off) */
-    int rhd;         /* drive.txt there and reads 1 (CarPlay tells the phone right-hand drive); else LHD */
-    int off_delay;   /* offdelay.txt: seconds from the car switched off to CarPlay's disconnect (IM_OFF_DELAY_*) */
+    int rhd;         /* drive=1 (CarPlay tells the phone right-hand drive); else LHD */
+    int off_delay;   /* offdelay_s: seconds from the car switched off to CarPlay's disconnect (IM_OFF_DELAY_*) */
 } im_cpl_info;
 
-/* CarPlay's disconnect delay after the car is switched off (offdelay.txt, read by CarPlay at each Connect): whole
- * seconds, 0 to IM_OFF_DELAY_MAX in steps of IM_OFF_DELAY_STEP; no file or anything else is IM_OFF_DELAY_DEFAULT, as
- * CarPlay reads it (cpl/src/plugin/cpl_clamp.h, cpl_clamp_delay_s). */
-#define IM_OFF_DELAY_DEFAULT 5
+/* CarPlay's disconnect delay after the car is switched off, read by CarPlay at each Connect: whole seconds, 0 to
+ * IM_OFF_DELAY_MAX in steps of IM_OFF_DELAY_STEP (as in cpl_settings_text.h). */
 #define IM_OFF_DELAY_STEP 5
 #define IM_OFF_DELAY_MAX 30
 
@@ -119,36 +117,47 @@ static int im_file_there(const char *dir, const char *name) {
     return dir && snprintf(path, sizeof path, "%s/%s", dir, name) < (int)sizeof path && access(path, F_OK) == 0;
 }
 
-/* <dir>/drive.txt reads 1: right-hand drive. No file, or anything else in it, is LHD, as CarPlay reads it (an
- * integer, 0 or 1). */
-static int im_drive_rhd(const char *dir) {
-    char path[256];
-    FILE *f;
-    int v = 0;
-    if (!dir || snprintf(path, sizeof path, "%s/drive.txt", dir) >= (int)sizeof path || !(f = fopen(path, "r")))
-        return 0;
-    if (fscanf(f, "%d", &v) != 1) v = 0;
-    fclose(f);
-    return v == 1;
+/* A text file whole, 0-terminated: its length, -1 not there, -2 not readable or longer than cap - 1. */
+static int im_read_text(const char *path, char *out, size_t cap) {
+    size_t n = 0;
+    int fd = open(path, O_RDONLY), r;
+    out[0] = 0;
+    if (fd < 0) return errno == ENOENT ? -1 : -2;
+    while (n < cap && (r = (int)read(fd, out + n, cap - n)) != 0) {
+        if (r < 0) { close(fd); out[0] = 0; return -2; }
+        n += (size_t)r;
+    }
+    close(fd);
+    if (n >= cap) { out[0] = 0; return -2; }
+    out[n] = 0;
+    return (int)n;
 }
 
-/* <dir>/offdelay.txt as CarPlay reads it: the digits alone (spaces and line ends around them), at most
- * IM_OFF_DELAY_MAX, rounded down to a step; else IM_OFF_DELAY_DEFAULT. */
-static int im_off_delay(const char *dir) {
-    char path[256], b[16];
-    int fd, n, v = 0, digits = 0, i = 0;
-    if (!dir || snprintf(path, sizeof path, "%s/offdelay.txt", dir) >= (int)sizeof path || (fd = open(path, O_RDONLY)) < 0)
-        return IM_OFF_DELAY_DEFAULT;
-    n = (int)read(fd, b, sizeof b - 1);
-    close(fd);
-    if (n <= 0) return IM_OFF_DELAY_DEFAULT;
-    b[n] = 0;
-    while (b[i] == ' ' || b[i] == '\t') i++;
-    while (b[i] >= '0' && b[i] <= '9' && digits < 4) { v = v * 10 + (b[i++] - '0'); digits++; }
-    while (b[i] == ' ' || b[i] == '\t' || b[i] == '\r' || b[i] == '\n') i++;
-    if (!digits || b[i] || v > IM_OFF_DELAY_MAX) return IM_OFF_DELAY_DEFAULT;
-    return v / IM_OFF_DELAY_STEP * IM_OFF_DELAY_STEP;
+/* A setting as CarPlay reads it: <dir>/settings.txt, else the file it had to itself before (CarPlay takes that over at
+ * its next start), else the default. */
+static int im_setting(const char *dir, int key, const char *old_file) {
+    static char text[CPL_SET_TEXT_MAX];
+    char path[256];
+    const char *v, *next;
+    unsigned n;
+    if (!dir) return kCplSetDefs[key].def;
+    if (snprintf(path, sizeof path, "%s/settings.txt", dir) < (int)sizeof path) {
+        im_read_text(path, text, sizeof text);
+        if (cpls_find(text, kCplSetDefs[key].key, &v, &n, &next)) return cpls_value(text, key);
+    }
+    if (snprintf(path, sizeof path, "%s/%s", dir, old_file) < (int)sizeof path && im_read_text(path, text, 32) > 0) {
+        int r;
+        v = text;
+        while (cpls_blank(*v) || *v == '\n') v++;
+        n = cpls_len(v);
+        while (n && (cpls_blank(v[n - 1]) || v[n - 1] == '\n')) n--;
+        r = cpls_check(key, v, n);
+        if (r >= 0) return r;
+    }
+    return kCplSetDefs[key].def;
 }
+static int im_drive_rhd(const char *dir) { return im_setting(dir, CPL_SET_DRIVE, "drive.txt"); }
+static int im_off_delay(const char *dir) { return im_setting(dir, CPL_SET_OFF_DELAY, "offdelay.txt"); }
 
 static void im_cpl_read_info(const im_cic_env *env, im_cpl_info *info) {
     const char *dir;
@@ -207,114 +216,70 @@ static int im_cplset_set(const im_cic_env *env, const char *file, int on, const 
     return 0;
 }
 
-/* path holds exactly text, on the disk. 0, or -1 (errno). */
-static int im_cic_write_text(const char *path, const char *text) {
-    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    size_t len = strlen(text);
-    int ok;
-    if (fd < 0) return -1;
-    ok = write(fd, text, len) == (ssize_t)len && fsync(fd) == 0;
-    if (close(fd) != 0 || !ok) return -1;
-    return 0;
-}
+/* One key of settings.txt, everything else in it kept: on the CIC, or in the stick's CPLSET/ while CarPlay is not on
+ * the CIC. Written beside the old file and renamed. 0, or -1 with *err_why. */
+static int im_setting_set(const im_cic_env *env, int key, int value, const char **err_why) {
+    static char text[CPL_SET_TEXT_MAX], out[CPL_SET_TEXT_MAX], why[96];
+    char path[256], tmp[260];
+    int on_cic = im_cpl_on_cic(env), fd, ok, n;
+    size_t len;
 
-/* Switch the drive side CarPlay tells the phone (drive.txt: 0 LHD, 1 RHD; libcicplay reads it at each Connect) and
- * write it to <stick>/CPLSET/drive.txt too: the CarPlay install copies the stick's drive.txt onto the CIC
- * (CPL_SET_ONLY in cpl_install.sh), and the stick as built carries 0. CarPlay not on the CIC yet: the stick's alone.
- * Returns 0 (*new_rhd = 1 for RHD, 0 for LHD), or -1 with the error; a failed stick write puts the CIC's file back. */
-static int im_drive_toggle(const im_cic_env *env, int *new_rhd, const char **err_code, const char **err_why) {
-    static char why[96];
-    char cic_path[256], stick_path[256];
-    int on_cic = im_cpl_on_cic(env), rhd, had_cic = 0;
-    const char *text;
-
-    *err_code = "instmenu.drive.write_failed";
-    *err_why = "";
-    if ((on_cic && snprintf(cic_path, sizeof cic_path, "%s/drive.txt", env->cpl_dir) >= (int)sizeof cic_path) ||
-        snprintf(stick_path, sizeof stick_path, "%s/drive.txt", env->stick_cplset) >= (int)sizeof stick_path) {
+    snprintf(why, sizeof why, on_cic ? T_WRITE_ON_CIC : T_WRITE_ON_STICK, "settings.txt");
+    *err_why = why;
+    if (snprintf(path, sizeof path, "%s/settings.txt", on_cic ? env->cpl_dir : env->stick_cplset) >= (int)sizeof path) {
         *err_why = T_PATH_TOO_LONG;
         return -1;
     }
-    rhd = !im_drive_rhd(on_cic ? env->cpl_dir : env->stick_cplset);
-    text = rhd ? "1\n" : "0\n";
-    if (on_cic) {
-        had_cic = (access(cic_path, F_OK) == 0);
-        if (im_cic_write_text(cic_path, text) != 0) {
-            im_cic_log(env, "drive.txt: write %s failed errno %d", cic_path, errno);
-            snprintf(why, sizeof why, T_WRITE_ON_CIC, "drive.txt");
-            *err_why = why;
-            return -1;
-        }
-    }
-    if (mkdir(env->stick_cplset, 0777) != 0 && errno != EEXIST) {
-        im_cic_log(env, "drive.txt: mkdir %s failed errno %d", env->stick_cplset, errno);
+    snprintf(tmp, sizeof tmp, "%s.new", path);
+    if (!on_cic && mkdir(env->stick_cplset, 0777) != 0 && errno != EEXIST) {
+        im_cic_log(env, "settings.txt: mkdir %s failed errno %d", env->stick_cplset, errno);
         *err_why = T_NO_CPLSET;
-    } else if (im_cic_write_text(stick_path, text) != 0) {
-        im_cic_log(env, "drive.txt: write %s failed errno %d", stick_path, errno);
-        snprintf(why, sizeof why, T_WRITE_ON_STICK, "drive.txt");
-        *err_why = why;
-    }
-    if (*err_why[0]) {
-        if (on_cic && (had_cic ? im_cic_write_text(cic_path, rhd ? "0\n" : "1\n") : unlink(cic_path)) != 0)
-            im_cic_log(env, "drive.txt: putting %s back failed errno %d", cic_path, errno);
         return -1;
     }
-    *err_code = "";
-    *new_rhd = rhd;
-    if (on_cic) im_cic_log(env, "drive.txt: %s (%s and %s)", rhd ? "RHD" : "LHD", cic_path, stick_path);
-    else im_cic_log(env, "drive.txt: %s in %s, the stick only (CarPlay not on the CIC: its install takes it)",
-                    rhd ? "RHD" : "LHD", stick_path);
+    n = im_read_text(path, text, sizeof text);
+    if (n == -2 || cpls_put_int(text, key, value, out, sizeof out) != 0) {
+        im_cic_log(env, "settings.txt: %s not readable or too long, left alone", path);
+        return -1;
+    }
+    len = strlen(out);
+    if ((fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644)) < 0) {
+        im_cic_log(env, "settings.txt: create %s failed errno %d", tmp, errno);
+        return -1;
+    }
+    ok = write(fd, out, len) == (ssize_t)len && fsync(fd) == 0;
+    ok = close(fd) == 0 && ok;
+    if (ok && !on_cic) unlink(path); /* FAT may not rename over a file */
+    if (!ok || rename(tmp, path) != 0) {
+        im_cic_log(env, "settings.txt: write %s failed errno %d", path, errno);
+        unlink(tmp);
+        return -1;
+    }
+    im_cic_log(env, "settings.txt: %s=%d in %s%s", kCplSetDefs[key].key, value, path,
+               on_cic ? "" : ", the stick only (CarPlay not on the CIC: its install takes it)");
     return 0;
 }
 
-/* Set CarPlay's disconnect delay (offdelay.txt, seconds: 0 to IM_OFF_DELAY_MAX in steps of IM_OFF_DELAY_STEP; CarPlay
- * reads it at each Connect) on the CIC and in <stick>/CPLSET/offdelay.txt: the CarPlay install copies the stick's onto
- * the CIC (CPL_SET_ONLY in cpl_install.sh); the stick as built carries none (5 s). CarPlay not on the CIC yet: the
- * stick's alone. Returns 0, or -1 with the error; a failed stick write puts the CIC's file back. */
-static int im_off_delay_set(const im_cic_env *env, int seconds, const char **err_code, const char **err_why) {
-    static char why[96];
-    char cic_path[256], stick_path[256], text[8], old[8];
-    int on_cic = im_cpl_on_cic(env), had_cic = 0;
+/* Switch the drive side CarPlay tells the phone at its next Connect. Returns 0 (*new_rhd = 1 for RHD, 0 for LHD), or -1
+ * with the error. */
+static int im_drive_toggle(const im_cic_env *env, int *new_rhd, const char **err_code, const char **err_why) {
+    int rhd = !im_drive_rhd(im_cpl_on_cic(env) ? env->cpl_dir : env->stick_cplset);
+    *err_code = "instmenu.drive.write_failed";
+    if (im_setting_set(env, CPL_SET_DRIVE, rhd, err_why) != 0) return -1;
+    *err_code = *err_why = "";
+    *new_rhd = rhd;
+    return 0;
+}
 
+/* Set CarPlay's disconnect delay (seconds: 0 to IM_OFF_DELAY_MAX in steps of IM_OFF_DELAY_STEP). 0, or -1 with the
+ * error. */
+static int im_off_delay_set(const im_cic_env *env, int seconds, const char **err_code, const char **err_why) {
     *err_code = "instmenu.offdelay.write_failed";
-    *err_why = "";
     if (seconds < 0 || seconds > IM_OFF_DELAY_MAX || seconds % IM_OFF_DELAY_STEP) {
         *err_why = T_OFF_DELAY_BAD;
         return -1;
     }
-    if ((on_cic && snprintf(cic_path, sizeof cic_path, "%s/offdelay.txt", env->cpl_dir) >= (int)sizeof cic_path) ||
-        snprintf(stick_path, sizeof stick_path, "%s/offdelay.txt", env->stick_cplset) >= (int)sizeof stick_path) {
-        *err_why = T_PATH_TOO_LONG;
-        return -1;
-    }
-    snprintf(text, sizeof text, "%d\n", seconds);
-    if (on_cic) {
-        had_cic = (access(cic_path, F_OK) == 0);
-        snprintf(old, sizeof old, "%d\n", im_off_delay(env->cpl_dir));
-        if (im_cic_write_text(cic_path, text) != 0) {
-            im_cic_log(env, "offdelay.txt: write %s failed errno %d", cic_path, errno);
-            snprintf(why, sizeof why, T_WRITE_ON_CIC, "offdelay.txt");
-            *err_why = why;
-            return -1;
-        }
-    }
-    if (mkdir(env->stick_cplset, 0777) != 0 && errno != EEXIST) {
-        im_cic_log(env, "offdelay.txt: mkdir %s failed errno %d", env->stick_cplset, errno);
-        *err_why = T_NO_CPLSET;
-    } else if (im_cic_write_text(stick_path, text) != 0) {
-        im_cic_log(env, "offdelay.txt: write %s failed errno %d", stick_path, errno);
-        snprintf(why, sizeof why, T_WRITE_ON_STICK, "offdelay.txt");
-        *err_why = why;
-    }
-    if (*err_why[0]) {
-        if (on_cic && (had_cic ? im_cic_write_text(cic_path, old) : unlink(cic_path)) != 0)
-            im_cic_log(env, "offdelay.txt: putting %s back failed errno %d", cic_path, errno);
-        return -1;
-    }
-    *err_code = "";
-    if (on_cic) im_cic_log(env, "offdelay.txt: %d s (%s and %s)", seconds, cic_path, stick_path);
-    else im_cic_log(env, "offdelay.txt: %d s in %s, the stick only (CarPlay not on the CIC: its install takes it)",
-                    seconds, stick_path);
+    if (im_setting_set(env, CPL_SET_OFF_DELAY, seconds, err_why) != 0) return -1;
+    *err_code = *err_why = "";
     return 0;
 }
 

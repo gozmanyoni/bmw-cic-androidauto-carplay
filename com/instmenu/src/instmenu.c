@@ -1184,7 +1184,7 @@ static int run_off_delay_set(knob_t *k, unsigned long *check0, int seconds) {
     const char *code = "", *why = "";
     cic_env_init(&env);
     im_cpl_read_info(&env, &info);
-    if (info.off_delay == seconds) { say("offdelay.txt: %d s as before, not written", seconds); return TOGGLE_FAILED; }
+    if (info.off_delay == seconds) { say("disconnect delay: %d s as before, not written", seconds); return TOGGLE_FAILED; }
     if (im_off_delay_set(&env, seconds, &code, &why) != 0) {
         toggle_failed(k, check0, T_OFF_DELAY, code, why);
         return TOGGLE_FAILED;
