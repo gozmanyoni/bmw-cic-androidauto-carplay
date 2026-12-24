@@ -13,7 +13,9 @@
  * passed, or after any later doubt, the picture is shown small as without the switch.
  *
  * Threads: a worker of its own makes every libgf call, on its own device handle: gf_draw_begin waits for a lock that all
- * processes drawing with libgf share. Nobody else waits for it without a limit. */
+ * processes drawing with libgf share. Nobody else waits for it without a limit. The other way round: while the worker holds
+ * it, the HMI cannot draw (well under a ms; in the log as "held"), and if HmiMain dies then, not until the CIC restarts.
+ * Hence l1_quad_emergency(). */
 #ifndef CIC_L1_QUAD_H
 #define CIC_L1_QUAD_H
 
@@ -57,8 +59,12 @@ int l1_quad_ready(void);
 uint32_t l1_quad_src_bus(int i);
 /* Destination i: its handle and its place in VRAM (L1DA). */
 gf_handle l1_quad_dst(int i, uint32_t *da);
-/* HMI thread: the DSP writes the source surfaces from now on (1), or no longer (0). */
-void l1_quad_live(int on);
+/* HMI thread, at a set-up with the switch not at 4: deletes the mark an unfinished self-test left (cpl_paths.h
+ * CPL_L1SCALE_MARK), so that 4 tests again. */
+void l1_quad_unmark(void);
+/* HmiMain is ending, by a signal (from its handler) or by exit() (0): no more drawing, and up to 20 ms for the worker to
+ * give libgf's lock back, unless it is the worker that crashed. */
+void l1_quad_emergency(int sig);
 
 /* Flip thread: source src, h lines, stretched into the destination that is not on the screen (*dst). Bounded. 0: drawn.
  * Else nothing is to be shown: 1 this one did not get done, 2 given up (l1_quad_ready 0 from now on). */
@@ -76,7 +82,8 @@ struct l1q_list { uint32_t *base; int *count, *room; };
 /* Host tests: the driver's command list of a context, and a surface's memory. */
 extern int (*l1q_test_list)(gf_handle ctx, struct l1q_list *l);
 extern volatile uint32_t *(*l1q_test_map)(uint64_t paddr, uint32_t len);
-extern const char *l1q_test_file;
+extern const char *l1q_test_file, *l1q_test_mark;
+extern volatile uint32_t *l1q_test_gctr;     /* the engine's status register */
 int l1q_test_busy(void);
 #endif
 

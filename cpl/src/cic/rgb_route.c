@@ -976,7 +976,6 @@ static void configure(void)
         LOGI(TAG, "quad: the DSP writes %ux%u into the engine's source surfaces from here on (the surface ids in the next "
                   "line are not these)", (unsigned)c.width, (unsigned)c.height);
     }
-    l1_quad_live(R.layout.quad != 0);
     c.ack_seq = ack;
     pthread_mutex_lock(&R.lock);
     for (i = 0; i < RGB_NBUF; i++)
@@ -1022,10 +1021,8 @@ static void quiesce_begin(int phase)
 {
     volatile uint32_t *mb = cpr_mailbox();
     thread_pause();
-    if (phase != P_RECONF) {
+    if (phase != P_RECONF)
         l1_handback(phase == P_STOP ? "route stop" : "route failed");
-        l1_quad_live(0);
-    }
     cpr_host_disable();
     R.phase = phase;
     R.q_since = now_ms();

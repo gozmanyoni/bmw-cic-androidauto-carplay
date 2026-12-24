@@ -310,6 +310,11 @@
  * logged, off. Empty, 0 or anything else: off. Read when L1 is set up. Without
  * it nothing changes. */
 #define CPL_L1SCALE_ON CPL_DIR "/l1scale.on"
+/* Its self-test's mark on the hard disk: written before each test, deleted
+ * after it, so left if the test hung the graphics chip (or the CIC was
+ * switched off meanwhile): no more tests while it is there. Deleted when
+ * CarPlay is opened with l1scale.on not at 4. */
+#define CPL_L1SCALE_MARK CPL_DIR "/l1scale.test"
 /* RAM: the capture unit's registers from before that mode 2, while it has them:
  * put back at the next start if HmiMain was killed meanwhile. */
 #define CPL_L1CAP_SAVE "/dev/shmem/cpl.l1cap"

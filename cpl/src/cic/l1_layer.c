@@ -534,6 +534,7 @@ static void scale_setup_locked(void)
         l1_quad_start();
         return;
     }
+    l1_quad_unmark();
     if (sw) {
         if (!L1S.sc.cap)
             L1S.sc.cap = cap_map(1);
@@ -1141,8 +1142,9 @@ static const int k_sigs[] = {SIGTERM, SIGABRT, SIGSEGV, SIGBUS, SIGILL, SIGFPE};
 static struct sigaction g_old_sa[L1_NSIG];
 
 /* In a signal handler: no log line, no blocking (a thread of ours inside libgf holds g_l1m). */
-static void emergency_handback(void)
+static void emergency_handback(int sig)
 {
+    l1_quad_emergency(sig);
     cap_emergency();
     if (pthread_mutex_trylock(&g_l1m) != 0)
         return;
@@ -1167,7 +1169,7 @@ static void l1_signal(int sig, siginfo_t *si, void *uc)
         return;
     if (g_old_sa[i].sa_flags & SA_SIGINFO) {
         if (fatal)
-            emergency_handback();
+            emergency_handback(sig);
         if (g_old_sa[i].sa_sigaction)
             g_old_sa[i].sa_sigaction(sig, si, uc);
         return;
@@ -1176,16 +1178,20 @@ static void l1_signal(int sig, siginfo_t *si, void *uc)
         return;
     if (g_old_sa[i].sa_handler != SIG_DFL) {
         if (fatal)
-            emergency_handback();
+            emergency_handback(sig);
         g_old_sa[i].sa_handler(sig);
         return;
     }
-    emergency_handback();                /* the default ends the process */
+    emergency_handback(sig);             /* the default ends the process */
     sigaction(sig, &g_old_sa[i], NULL);
     raise(sig);
 }
 
-static void l1_atexit(void) { l1_handback("process exit"); }
+static void l1_atexit(void)
+{
+    l1_quad_emergency(0);
+    l1_handback("process exit");
+}
 
 static void handlers_install(void)
 {

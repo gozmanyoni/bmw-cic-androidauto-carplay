@@ -289,11 +289,20 @@ fills the screen. The registers of the reversing camera's capture are not touche
 - `quad: RESULT: OK`: the stretch is used. `lines interpolated` is the good quality, `lines repeated` is coarser.
 - `quad: RESULT: OFF, ...`: with the reason; the picture stays small. The lines before it tell for each way of drawing
   how many bytes were wrong (`Y1` alone: the chip changes the fourth byte) and how long it took.
-- `quad: ... pictures/s stretched | engine ... lock wait ... arrival-to-flip ...`: every 5 seconds while it is used.
+- `quad: ... pictures/s stretched | engine ... lock wait ..., held ... arrival-to-flip ...`: every 5 seconds while it is
+  used. `held` is how long the CIC's own menus could not draw because of it, per picture.
 - `quad: GIVEN UP: ...`: too slow, not finished in time or wrong bytes later on: small again until CarPlay is opened again.
 
-If the CIC's screen restarts by itself during the self-test, or twice while the stretched picture is on, `4` does nothing
-any more until the CIC has restarted fully (`quad: RESULT: OFF: HmiMain ended ...`).
+**If something goes wrong.** Should the graphics chip hang on such a drawing, the CIC's screen can freeze until the CIC
+restarts. It is not tried again after that: a small file on the hard disk, `/mnt/hbdebug/cpl/l1scale.test`, is written before each self-test and deleted after it, and while it is there `4` does
+nothing (`quad: RESULT: OFF: an earlier self-test did not come to its end ...`). It also stays if the CIC was just switched
+off, or its screen restarted, during those few seconds. To try again, plug in a stick without `l1scale.on` (or with `0` in it),
+open CarPlay once, then plug in the stick with `4` again; deleting the file does the same. Nothing is written while
+pictures are shown.
+
+If the CIC's screen restarts by itself during the self-test, or twice in the middle of such a drawing, `4` does nothing
+until the CIC has restarted fully. Other crashes do not count. The log tells at the next start of CarPlay which it was:
+`quad: HmiMain ended before: ...`.
 
 To undo everything, remove the files from the stick, plug it in, then restart the CIC yourself (an install that only
 removes settings does not do it); the registers do not survive a restart.
