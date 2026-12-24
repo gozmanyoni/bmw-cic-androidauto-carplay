@@ -287,27 +287,32 @@ effect, and does not stretch screen mirroring.
 
 | Text | Meaning |
 |---|---|
-| `4` | the stretch by the sound and video processor (width) and the graphics chip's 2D engine (height), below. Tried twice in a car: first it switched itself off for want of memory, then its self-test looked for the end of the drawing in the wrong bytes and reported a hang that was most likely none. Both are changed, not tried again yet. |
+| `4` | the stretch by the sound and video processor (width) and the graphics chip's 2D engine (height), below. Tried in a car: the stretch as a texture took 45 ms a picture and got one byte in ten wrong, so it stayed off. Now the lines are copied instead; not tried in a car yet. |
 | `1` | the first try with the chip's up-scaler. Tried in a car: the picture was not enlarged. Only to compare. |
 | `2` | retired: the up-scaler in the camera's mode. Tried in a car: centred, not enlarged. Now the same as `0`, with a line in the log. |
 | `0`, empty or anything else | off (the last two with a warning in `cicplay.log`) |
 
-**To test:** `4` in `CPLSET/l1scale.on`, `720x272` in `CPLSET/res.txt`, `logs.on`. Only pictures 720 wide and 240 to 288
-high are stretched; any other size is shown as without the file.
+**To test:** `4` in `CPLSET/l1scale.on`, `720x240` in `CPLSET/res.txt`, `logs.on`. Only pictures 720 wide and 240 to 288
+high are stretched; any other size is shown as without the file. With 240 lines each one is shown twice, evenly, and the
+least data is sent; with `720x272` 208 of the 272 lines are shown twice.
 
 With `4`, CarPlay starts with the small picture. Meanwhile a self-test of about 2 to 5 seconds runs on memory that is not
-on the screen: it has the graphics chip stretch a test pattern, compares every byte and measures the time. Only if the
-bytes are right and it is fast enough, the picture is configured again (it stands still for about half a second) and then
-fills the screen. The registers of the reversing camera's capture are not touched.
+on the screen: it has the graphics chip draw a test pattern in five ways, for 240 and for 272 lines, compares the bytes and
+measures the times. If one way is right and fast enough (26 ms; up to 14 ms it holds up nothing), the picture is
+configured again (it stands still for about half a second) and then fills the screen.
+The registers of the reversing camera's capture are not touched.
 
 `cicplay.log` has the answer:
 
-- `quad: RESULT: OK`: the stretch is used. `lines interpolated` is the good quality, `lines repeated` is coarser.
-- `quad: RESULT: OFF, ...`: with the reason; the picture stays small. The lines before it tell for each way of drawing
+- `quad: RESULT: 720x240: OK` (and the same for `720x272`, which stands for 242 to 288 lines): the stretch is used, with
+  the way named there. `copied, added lines smoothed` is the best quality; `lines repeated` and `nearest line` are coarser.
+- `quad: 240 lines, copied, ...: 3.10 ms (fastest of 3); right; ...`: one line for each way, with the time, the wrong bytes
+  and how far they are off. Up to 3 of 255 counts as rounding; a single byte beyond that makes a way `WRONG`.
+- `quad: RESULT: ... OFF ...`: with the reason; the picture stays small. The lines before it tell for each way of drawing
   how many bytes were wrong (`Y1` alone: the chip changes the fourth byte) and how long it took.
 - `quad: step 1 ..`: the self-test's steps, each only after the one before worked: the CPU reaches the surfaces (1), the
-  chip fills one (2), the small marker by which the end of a drawing is seen (3), the driver's own stretch (4), and that
-  with other filters (5 to 8). If the chip is idle but a step has left nothing in memory, that is not a hang: the test
+  chip fills one (2), the small marker by which the end of a drawing is seen (3), the ways of drawing
+  (4). If the chip is idle but a step has left nothing in memory, that is not a hang: the test
   goes on with another part of video memory (`quad: not in memory zone 1: another one is tried`), and nothing keeps `4`
   from being tested again.
 - `quad: not done ... ms after it was sent` and the line after it: the chip's status, command error and count of list words,
@@ -324,7 +329,7 @@ fills the screen. The registers of the reversing camera's capture are not touche
 **If something goes wrong.** Should the graphics chip hang on such a drawing, the CIC's screen can freeze until the CIC
 restarts. It is not tried again after that: a small file on the hard disk, `/mnt/hbdebug/cpl/l1scale.test`, is written before each self-test and deleted after it, and while it is there `4` does
 nothing (`quad: RESULT: OFF: an earlier self-test did not come to its end ...`). One left by a build from before the
-self-test had steps does not count: it is tested once more. The file also stays if the CIC was just switched
+self-test drew in this way (`test 3`) does not count: it is tested once more. The file also stays if the CIC was just switched
 off, or that test itself crashed, during those few seconds; not if the CIC's screen restarted for another reason with the chip
 done. To try again, plug in a stick without `l1scale.on` (or with `0` in it),
 open CarPlay once, then plug in the stick with `4` again; deleting the file does the same. Nothing is written while

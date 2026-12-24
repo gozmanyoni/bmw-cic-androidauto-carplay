@@ -54,7 +54,8 @@ Decoding is the binding limit at both sizes; PCI becomes the limit once decoding
    memory (MB86297A manual 8.4.3; only reduction happens before the capture writes to it), but its factors are in the
    capture unit's registers and the manual only describes it with L1 in capture mode. Neither normal
    mode nor capture mode with the capture off enlarged anything in a car. The next test does without it: the DSP widens
-   each row to 1280, Carmine's 2D engine stretches the lines, `CPLSET/l1scale.on` with `4` in it and `res.txt`
+   each row to 1280, Carmine's 2D engine makes 480 lines of it by copying each to one or two lines (as a filtered
+   texture, 640x480 pixels of 32 bit took 45 ms in a car; a fill of the same size 3 ms), `CPLSET/l1scale.on` with `4` in it and `res.txt`
    (`cpl/README.md`, "Full screen from a smaller picture"). Without it a narrow picture is centred.
 3. **Faster PCI** (medium risk, only worth it once decode is faster): master-write straight from L2, raise the
    PCI transfer priority (TRCTL PRI/PALLOC, shared with BMW's IPC, so audio or video EDMA can starve), check the
