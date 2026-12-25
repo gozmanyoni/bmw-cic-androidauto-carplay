@@ -194,7 +194,6 @@ static int64_t g_stalled_at;                /* under g_mx: when a write that had
 static unsigned g_hangs, g_moved;           /* under g_mx: hangs, and those that ended with data moving again */
 static size_t g_in_size;                    /* CP_USB_SMALL_IN; 0 before the first session */
 static volatile uint32_t g_in_bytes[2], g_out_bytes[2];   /* NCM, usbmux; each by one thread at a time */
-static volatile int g_slow;                 /* the open phone runs at full speed (an OHCI has it) */
 
 static pthread_mutex_t g_cb_lock = PTHREAD_MUTEX_INITIALIZER;   /* held while arrived runs */
 static void (*g_arrived)(void *user);
@@ -2353,9 +2352,8 @@ static struct cp_usb *finish_open(struct qdev *q, const struct cfg_info *f,
     if (!u)
         goto fail;
     u->q = q;
-    g_slow = f->mux_in.mps < 512;
     g_in_size = CP_USB_SMALL_IN;
-    LOGI(TAG, "%s speed: bulk IN transfers of up to %d bytes", g_slow ? "full" : "high", (int)g_in_size);
+    LOGI(TAG, "%s speed: bulk IN transfers of up to %d bytes", f->mux_in.mps < 512 ? "full" : "high", (int)g_in_size);
     g_outs[0] = g_outs[1] = 0;
     g_in_log[0].n = 0;                   /* else the last session's, if NCM does not start */
     pthread_mutex_lock(&g_mx);
@@ -2743,11 +2741,6 @@ int cp_usb_qnx_apple_present(void)
     return n > 0;
 }
 
-int cp_usb_qnx_slow(void)
-{
-    return g_slow;
-}
-
 #else /* !__QNX__ */
 
 struct cp_usb *cp_usb_qnx_open(int64_t deadline_ms, int (*cancelled)(void), struct cp_usb_ncm **ncm)
@@ -2803,11 +2796,6 @@ void cp_usb_qnx_on_restart(void (*hook)(int up))
 void cp_usb_qnx_counts(struct cp_usb_qnx_counts *c)
 {
     memset(c, 0, sizeof(*c));
-}
-
-int cp_usb_qnx_slow(void)
-{
-    return 0;
 }
 
 #endif

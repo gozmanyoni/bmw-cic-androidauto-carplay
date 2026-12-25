@@ -1810,7 +1810,7 @@ static void usb_sum_add(struct usb_sum *u, const struct cpu_mark *a, const struc
         u->in_bytes += c.in_bytes - u->at.in_bytes;
         u->out_bytes += c.out_bytes - u->at.out_bytes;
         if (b->at_ns > a->at_ns)
-            LOGI(TAG, "USB at %s speed: %.0f KB/s in, %.0f KB/s out (%.1f s)", cp_usb_qnx_slow() ? "full" : "high",
+            LOGI(TAG, "USB: %.0f KB/s in, %.0f KB/s out (%.1f s)",
                  (c.in_bytes - u->at.in_bytes) / 1.024e3 / ((double)(b->at_ns - a->at_ns) / 1e9),
                  (c.out_bytes - u->at.out_bytes) / 1.024e3 / ((double)(b->at_ns - a->at_ns) / 1e9),
                  (double)(b->at_ns - a->at_ns) / 1e9);
@@ -1835,9 +1835,9 @@ static void usb_sum_log(struct usb_sum *u, int end)
         snprintf(ntb, sizeof(ntb), "%u agreed", cap);
     else
         snprintf(ntb, sizeof(ntb), "not agreed");
-    LOGI(TAG, "USB session %s: %s speed, %.0f KB/s in, %.0f KB/s out | NTB size %s (largest received %u), usbmux reads %u | %.1f min of streaming: "
+    LOGI(TAG, "USB session %s: %.0f KB/s in, %.0f KB/s out | NTB size %s (largest received %u), usbmux reads %u | %.1f min of streaming: "
               "%.0f IN/s, %.0f OUT/s, SH4 busy %.1f%%, HmiMain process %.1f%% | %u USB hangs, %u of them got going again",
-         end ? "end" : "so far", cp_usb_qnx_slow() ? "full" : "high", secs > 0 ? u->in_bytes / 1024.0 / secs : 0.0,
+         end ? "end" : "so far", secs > 0 ? u->in_bytes / 1024.0 / secs : 0.0,
          secs > 0 ? u->out_bytes / 1024.0 / secs : 0.0, ntb, largest, c.mux_read, secs / 60, secs > 0 ? u->in / secs : 0.0,
          secs > 0 ? u->out / secs : 0.0, secs > 0 ? 100.0 - 100.0 * (double)u->idle_ns / (double)u->ns : 0.0,
          secs > 0 ? 100.0 * (double)u->proc_ns / (double)u->ns : 0.0, c.hangs, c.moved);

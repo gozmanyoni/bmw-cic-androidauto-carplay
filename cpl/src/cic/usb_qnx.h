@@ -40,9 +40,6 @@ int cp_usb_qnx_lost(void);
  * 1 = the new one is up. */
 void cp_usb_qnx_on_restart(void (*hook)(int up));
 
-/* 1: the opened phone's USB runs at 12 Mbit/s, not at high speed (io-usb gave it to an OHCI). */
-int cp_usb_qnx_slow(void);
-
 /* Since the last cp_usb_qnx_open() had its phone. */
 struct cp_usb_qnx_counts {
     uint32_t in_bytes, out_bytes;    /* modulo 2^32, over all sessions: for differences */
