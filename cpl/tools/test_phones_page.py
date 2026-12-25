@@ -138,6 +138,23 @@ int main(int, char** v) {
     for (int i = 0; i < 16; ++i) n += snprintf(many + n, 100, "AA:00:00:00:00:%02X" KEY "0 1 - P%d\n", i, i);
     bonds(many); phones_show(&g_app, 0); page_is(16); assert(phone_row_pressed(15) && !strcmp(g_ph_mac, "AA:00:00:00:00:0F"));
 
+    /* a long name gives way to the marks behind it, whole characters only; the phone keeps its name */
+#define LONG "Long invented phone name with 47 characters....."
+    bonds(A KEY "1 1 - " LONG "\n"); strcpy(g_to, A); phones_show(&g_app, 0);
+    const char* mark = " (main) (connecting...)"; unsigned len = strlen(text[1020]);
+    assert(!strcmp(text[1020] + len - strlen(mark), mark) && !strncmp(text[1020] + len - strlen(mark) - 3, "...", 3) && !strncmp(text[1020], "Long ", 5));
+    assert(pr_width(text[1020]) <= PR_ROW_WIDTH && !strncmp(g_ph[0].name, LONG, 47)); g_to[0] = 0;
+    bt_phone p; memset(&p, 0, sizeof p); strcpy(p.mac, A); strcpy(p.name, LONG + 1); char t[PHONE_TEXT_MAX];
+    phone_row_text(t, p, 0); assert(!strcmp(t, p.name));   /* nothing behind it: left whole */
+    p.here = p.last = 1; strcpy(p.name, "Short"); phone_row_text(t, p, 0); assert(!strcmp(t, "Short (last) (connected)"));
+    for (int pad = 0; pad < 4; ++pad) {   /* wherever the cut falls */
+        p.name[0] = 0; for (int k = 0; k < pad; ++k) strcat(p.name, "i"); while (strlen(p.name) < 44) strcat(p.name, "\xd0\x96");
+        phone_row_text(t, p, 0); const char* dots = strstr(t, "..."); assert(dots && !strcmp(dots, "... (last) (connected)") && (dots - t - pad) % 2 == 0 && pr_width(t) <= PR_ROW_WIDTH);
+    }
+    /* measured on the CIC's screen (pixels): never taken for narrower */
+    assert(pr_width("Phone 10") >= 153 && pr_width("Alpha Test (main)") >= 290 && pr_width("Bravo Test") >= 173 && pr_width("Long invented phone name with 47...") >= 608);
+    bonds(many); phones_show(&g_app, 0);
+
     /* no bmw::Image, then no file, then not a PNG: rows without the icon */
     start(1, 0); phones_show(&g_app, 1); page_is(16); assert(!images);
     start(1, 1); strcat(g_icon, "x"); phones_show(&g_app, 1); page_is(16); assert(!images);

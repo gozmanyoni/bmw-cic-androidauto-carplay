@@ -79,11 +79,41 @@ static void pr_set(void* app, unsigned component, unsigned property, int on) {
     g_pr.set(app, component, property, parcel);
     g_pr.parcel_dtor(parcel);
 }
+/* About how wide a text is in a row, in the screen's pixels, rather too wide than too narrow (the font is proportional and
+ * HmiMain's own: capitals 25 high). *next: behind the first character, never within a UTF-8 one. */
+static unsigned pr_char_width(const char* s, const char** next) {
+    unsigned char c = (unsigned char)*s++;
+    int many = (c & 0xc0) == 0xc0;
+    while ((*s & 0xc0) == 0x80) ++s;
+    *next = s;
+    if (many) return c >= 0xe0 ? 40 : 27;
+    for (const char* p = " .,:;'!|()[]iIjlftr-"; *p; ++p) if (c == (unsigned char)*p) return 13;
+    for (const char* p = "mwMW@%"; *p; ++p) if (c == (unsigned char)*p) return 34;
+    return c >= 'A' && c <= 'Z' ? 27 : 21;
+}
+static unsigned pr_width(const char* s) { unsigned w = 0; while (*s) w += pr_char_width(s, &s); return w; }
+/* A row's text ends at x 1150 and begins at 538; HmiMain cuts a longer one, and with it the marks behind the name. */
+#define PR_ROW_WIDTH 590
+/* The name at the start of t ends at n; the marks go behind it. Returns where: the name is cut, with "...", if both do not
+ * fit. Without marks it stays whole (HmiMain cuts it). */
+static unsigned phone_name_fit(char* t, unsigned n, const char* marks) {
+    t[n] = 0;
+    unsigned room = pr_width(marks);
+    if (!room || pr_width(t) + room <= PR_ROW_WIDTH) return n;
+    room += pr_width("...");
+    const char *end = t, *next;
+    for (unsigned w = 0; *end && (w += pr_char_width(end, &next)) + room <= PR_ROW_WIDTH; end = next) {}
+    n = (unsigned)(end - t);
+    while (n && t[n - 1] == ' ') --n;
+    return put_str(t, n, "...");
+}
 static unsigned phone_row_text(char* t, const bt_phone& p, const char* switching_to) {
-    unsigned n = put_phone(t, 0, p);
-    n = put_str(t, n, p.main ? CPL_MSG_PHONE_IS_MAIN : p.last ? CPL_MSG_PHONE_IS_LAST : "");
-    if (p.here) n = put_str(t, n, CPL_MSG_PHONE_HERE);
-    else if (switching_to && phone_same(p.mac, switching_to)) n = tr_append(t, n, PHONE_TEXT_MAX, CPL_MSG_PHONE_CONNECTING);
+    char marks[96];
+    unsigned m = put_str(marks, 0, p.main ? CPL_MSG_PHONE_IS_MAIN : p.last ? CPL_MSG_PHONE_IS_LAST : "");
+    if (p.here) m = put_str(marks, m, CPL_MSG_PHONE_HERE);
+    else if (switching_to && phone_same(p.mac, switching_to)) m = tr_append(marks, m, sizeof marks, CPL_MSG_PHONE_CONNECTING);
+    marks[m] = 0;
+    unsigned n = put_str(t, phone_name_fit(t, put_phone(t, 0, p), marks), marks);
     t[n] = 0;
     return n;
 }
