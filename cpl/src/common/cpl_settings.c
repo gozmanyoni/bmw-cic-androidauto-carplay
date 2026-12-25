@@ -10,6 +10,7 @@
 #include "../cic/cpl_paths.h"
 
 #define SET_FILE "settings.txt"
+#define SET_NEW_MAX (CPL_SET_TEXT_MAX - 1)  /* one less than read_text takes */
 
 static pthread_mutex_t g_mx = PTHREAD_MUTEX_INITIALIZER;   /* all below */
 static const char *g_dir = CPL_DIR;
@@ -28,7 +29,7 @@ static void path_of(char *out, size_t cap, const char *file, const char *end)
     snprintf(out, cap, "%s/%s%s", g_dir, file, end);
 }
 
-/* The file's text: its length, -1 not there, -2 not readable or cap - 1 bytes and more. */
+/* The file's text: its length, -1 not there, -2 not readable, -3 damaged: a NUL in it, or cap - 1 bytes and more. */
 static int read_text(const char *file, char *out, size_t cap)
 {
     char path[160];
@@ -50,7 +51,7 @@ static int read_text(const char *file, char *out, size_t cap)
     }
     close(fd);
     out[n] = 0;
-    return n < cap - 1 && strlen(out) == n ? (int)n : -2;
+    return n < cap - 1 && strlen(out) == n ? (int)n : -3;
 }
 
 /* Beside the old one first: a power cut leaves one or the other. 0 once it has been read back. */
@@ -109,13 +110,14 @@ static int take_legacy(int i, char *text)
         snprintf(value, sizeof(value), "%d", num);
         text = value;
     }
-    if (cpls_put(g_text, key, text, g_new, sizeof(g_new)) != 0)
+    if (cpls_put(g_text, key, text, g_new, SET_NEW_MAX) != 0)
         return 0;
     memcpy(g_text, g_new, sizeof(g_text));
     return 1;
 }
 
-/* g_text as the disk has it, the old files' settings with it. 0, or -1: it must not be written over (unreadable). */
+/* g_text as the disk has it, the old files' settings with it; nothing of a damaged one, which the next write replaces. 0, or
+ * -1: it could not be read, and must not be written over. */
 static int load(void)
 {
     char text[160], path[160];
@@ -123,12 +125,14 @@ static int load(void)
     int rc = read_text(SET_FILE, g_text, sizeof(g_text));
     if (rc == -2)
         return -1;
+    if (rc == -3)
+        g_text[0] = 0;
     if (g_no_legacy)
         return 0;
     for (i = 0; i < LEGACY_N; i++) {
         int n = read_text(kLegacy[i].file, text, sizeof(text));
         seen[i] = n != -1;
-        if (n == -2)
+        if (n < -1)
             text[0] = 0;
         any |= seen[i];
         if (seen[i])
@@ -171,7 +175,7 @@ int cpl_settings_set(int key, int value)
 {
     int rc;
     pthread_mutex_lock(&g_mx);
-    rc = load() == 0 && cpls_put_int(g_text, key, value, g_new, sizeof(g_new)) == 0 ? write_text(g_new) : -1;
+    rc = load() == 0 && cpls_put_int(g_text, key, value, g_new, SET_NEW_MAX) == 0 ? write_text(g_new) : -1;
     pthread_mutex_unlock(&g_mx);
     return rc;
 }
@@ -181,7 +185,7 @@ int cpl_settings_set_name(const char *name)
     int rc;
     pthread_mutex_lock(&g_mx);
     rc = cpls_name_ok(name, (unsigned)strlen(name)) && load() == 0 &&
-         cpls_put(g_text, CPL_SET_NAME_KEY, name, g_new, sizeof(g_new)) == 0 ? write_text(g_new) : -1;
+         cpls_put(g_text, CPL_SET_NAME_KEY, name, g_new, SET_NEW_MAX) == 0 ? write_text(g_new) : -1;
     pthread_mutex_unlock(&g_mx);
     return rc;
 }

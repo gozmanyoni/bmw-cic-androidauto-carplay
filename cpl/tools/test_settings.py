@@ -129,10 +129,23 @@ int main(int argc, char **argv) {
     fresh(root, "tmp"); put("settings.txt", "drive=1\n"); assert(mkdir(at("settings.txt.new"), 0755) == 0);
     assert(cpl_settings_set(CPL_SET_DRIVE, 0) != 0 && cpl_settings_get(CPL_SET_DRIVE) == 1);
 
-    /* longer than ours may be: never written over */
-    fresh(root, "big");
-    { FILE *h = fopen(at("settings.txt"), "w"); for (i = 0; i < 6000; i++) fputc('#', h); fclose(h); }
-    assert(cpl_settings_set(CPL_SET_DRIVE, 1) != 0); defaults();
+    /* damaged, longer than ours may be or with NUL bytes: the defaults, and the next change replaces it */
+    { static const int len[] = {4093, 4094, 4095, 4096, 6000, 3}; int k;
+      fresh(root, "big");
+      for (k = 0; k < 6; k++) {
+          FILE *h = fopen(at("settings.txt"), "w"); fputs("drive=1\n", h);
+          for (i = 8; i < len[k]; i++) fputc('#', h);
+          if (len[k] == 3) fwrite("\0\0gps=0\n", 1, 8, h);
+          fclose(h);
+          if (len[k] < 4095 && k < 5) { assert(cpl_settings_get(CPL_SET_DRIVE) == 1); continue; }
+          defaults(); assert(cpl_settings_set(CPL_SET_GPS, 0) == 0 && is("gps=0\n") && cpl_settings_get(CPL_SET_GPS) == 0);
+      }
+      /* never written so long that it would be damaged */
+      { FILE *h = fopen(at("settings.txt"), "w"); for (i = 0; i < 4093; i++) fputc('#', h); fputc('\n', h); fclose(h); }
+      assert(cpl_settings_set(CPL_SET_DRIVE, 1) != 0 && cpl_settings_get(CPL_SET_DRIVE) == 0); }
+    /* not readable, a real error: not written over */
+    fresh(root, "error"); assert(mkdir(at("settings.txt"), 0755) == 0);
+    defaults(); assert(cpl_settings_set(CPL_SET_DRIVE, 1) != 0);
     puts("ok"); return 0;
 }
 """
