@@ -102,7 +102,7 @@ both can be installed side by side.
 2. Accept the iPhone's prompts (Trust / Use CarPlay). The first pairing takes longer; it is then kept.
 3. The iDrive controller, the steering-wheel keys and the voice button (Siri) go to CarPlay; **MENU** returns to the
    car's UI. While the iPhone is connected the first button says **Open** instead of Connect: it brings CarPlay back. Music, calls and Siri use the car's audio.
-   (TODO: steps 1 and 3 are read from the code, not yet confirmed in a car; corrections welcome.)
+   (Connect is confirmed in a car. The rest of steps 1 and 3 is read from the code; Open has only been tried on a computer.)
 4. **Auto-open** starts CarPlay by itself when an iPhone is connected (off by default).
 5. Picture, driver's side, GPS and the rest: [Settings](#settings-on-the-cic-settings-button). Another phone:
    [Phones](#phones).
@@ -135,7 +135,7 @@ The switch files of the test builds, `l1scale.on`, `res.txt`, `field50.on`, `tvo
 
 With logging on (the **Logging** button or `CPLSET/logs.on`), CarPlay writes to `/mnt/hbdebug/cpl/logs/`. The next
 time a CarPlay stick is installed, the logs (with `sloginfo` and any crash dumps) are moved to `CPLOGS/<n>/` on the
-stick. Attach them, with `CPLINSTALL.TXT`, to bug reports.
+stick. They belong to a problem report, with `CPLINSTALL.TXT`: see the [FAQ](../FAQ.md#what-do-i-collect-for-a-problem-report).
 
 If a wired iPhone does not show up, look at the `usb-recover` lines `EHCI wait:`, `EHCI timeout:` and `EHCI cancel:` in
 `cicplay.log`, and judge port 0: `OCA1` / `OVER-CURRENT` or `PP0` there means that the port tripped or lost power. Port 1
@@ -225,9 +225,9 @@ Settings > **Picture**. Each mode is one row of a table in the code, `src/common
 
 | Mode | Size asked from the iPhone | Offered, pictures/s | On the screen | Seen in cars |
 |---|---|---|---|---|
-| Sharp | 1280x480 | 20 | as it is | offered 25, the decoder managed 21 to 23 in motion and fell up to 11 pictures (0.15 to 0.6 s) behind; at 20 not driven yet |
+| Sharp | 1280x480 | 20 | as it is | offered 25, the decoder managed 21 to 23 in motion and fell up to 11 pictures (0.15 to 0.6 s) behind; at 20 used in a car (2026.12.25), not measured |
 | Balanced (default) | 800x320 | 30 | stretched | r1226a, 4.3 minutes: 25.5 to 30.1 shown, at most 3 waiting |
-| Smooth | 720x240 | 30 | stretched | offered 50: r1224p sent 38 and r1225b 46 a second (median), only 30 were shown, 90 to 330 ms late on average; at 30 not driven yet |
+| Smooth | 720x240 | 30 | stretched | offered 50: r1224p sent 38 and r1225b 46 a second (median), only 30 were shown, 90 to 330 ms late on average; at 30 used in a car (2026.12.25), not measured |
 
 The panel shows 59.3 pictures a second, so below 60 only 30 (and 20) are even steps. Smooth offers no more than Balanced: it has
 0.7 times the pixels, which is the lightest to decode, for the steadiest 30 when much moves.
@@ -357,7 +357,8 @@ If your HmiMain or DSP image is not listed:
    python3 cpl/tools/extract_fs0.py CICVER/fs0.img
    ```
 
-3. Open an issue with `HmiMain`, `dvd_dm642.bin`, `CICVER/L6Version.txt`, `INSTMENU.TXT`, and your `plugin.log`. Do not share `fs0.img` itself:
+3. Adding the build takes `HmiMain`, `dvd_dm642.bin`, `CICVER/L6Version.txt`, `INSTMENU.TXT` and your `plugin.log`: keep them
+   ready. This repository takes no issues at the moment (see the [FAQ](../FAQ.md#what-do-i-collect-for-a-problem-report)). Do not share `fs0.img` itself:
    it contains private vehicle and owner data.
 
 ## Wireless
@@ -554,7 +555,8 @@ Known limitations (Android Auto itself does not check for CarPlay):
 
 ## Troubleshooting
 
-- **No call or Siri audio (voice connection refused):** open an issue with `CPLINSTALL.TXT` from the stick.
+- **No call or Siri audio (voice connection refused):** check the coding `SVS` ([top-level README](../README.md#required-cic-coding)),
+  then look at `CPLINSTALL.TXT` on the stick. It belongs to a [problem report](../FAQ.md#what-do-i-collect-for-a-problem-report).
 
 ## Licence
 

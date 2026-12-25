@@ -31,9 +31,12 @@ https://github.com/gozmanyoni/bmw-cic-androidauto-carplay.
 - The switch files of the test builds are gone, from the code and, by the next install, from the car: `l1scale.on`, `res.txt`,
   `field50.on`, `tvofree.on`, `usbfast.off`, `usbsmall.off`, `usbfs.on`.
 
+In a car on 25 December 2026, by the user's report: Connect, switching between the picture modes and the driver's side worked,
+without a crash. There are no logs of it.
+
 Not proven in a car yet:
 
-- Sharp at its new rate of 20, and Smooth at its new rate of 30.
-- The restart after a changed setting, and "Open": tested on a computer, not with an iPhone in a car.
-- That the USB hangs are gone. The last test drive had none, but 4.3 minutes are too few to tell.
+- How many pictures a second Sharp at 20 and Smooth at 30 really show: used, not measured.
+- "Open": tested on a computer, not with an iPhone in a car.
+- That the USB hangs are gone. The last drive with logs (r1226a) had none, but 4.3 minutes are too few to tell.
 - The way back to the small picture: only tested on a computer.

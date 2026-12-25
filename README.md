@@ -9,8 +9,8 @@ used with the iDrive controller and the car's own speakers. No extra screen or v
 
 This fork works mainly on CarPlay: a smoother full-screen picture, recovery when USB stops, and settings on the CIC's screen.
 
-**Current CarPlay version: 2026.12.26** ([what changed](cpl/CHANGELOG.md)). It differs from 2026.12.25, now on its first drive,
-only in its Settings menu; there is no result yet. See [Tested on](#tested-on).
+**Current CarPlay version: 2026.12.26** ([what changed](cpl/CHANGELOG.md)). It differs from 2026.12.25 only in
+its Settings menu and has not been in a car. 2026.12.25 worked in the car without a crash. See [Tested on](#tested-on).
 
 > [!WARNING]
 > This is unofficial software for a car's head unit. You install it **at your own risk**. Set things up while parked.
@@ -67,16 +67,16 @@ Details: [cpl/README.md](cpl/README.md).
 
 | Mode | Picture from the iPhone | At most, a second | What to expect |
 |---|---|---|---|
-| **Sharp** | 1280x480, the full screen size | 20 | The finest detail, the least fluid motion. Not driven at 20 yet. |
-| **Balanced** (default) | 800x320, stretched | 30 | Softer, more fluid. The build before this one showed 25.5 to 30.1 in a car. |
-| **Smooth** | 720x240, stretched | 30 | The softest and the lightest to decode, for the steadiest motion. Not driven at 30 yet. |
+| **Sharp** | 1280x480, the full screen size | 20 | The finest detail, the least fluid motion. Used in the car, not measured at 20 yet. |
+| **Balanced** (default) | 800x320, stretched | 30 | Softer, more fluid. Build r1226a showed 25.5 to 30.1 in the car. |
+| **Smooth** | 720x240, stretched | 30 | The softest and the lightest to decode, for the steadiest motion. Used in the car, not measured at 30 yet. |
 
 On DSP images other than 2363004, Balanced and Smooth are limited to 25. If the stretch fails, the picture is shown small
 and centred. [More about the modes](cpl/README.md#picture-modes).
 
 ## Tested on
 
-This fork has been driven on **one unit**, always with an iPhone on a **USB cable**:
+This fork has been tested on **one unit**, with an iPhone. All sessions with logs were on a **USB cable**:
 
 | | |
 |---|---|
@@ -87,7 +87,8 @@ This fork has been driven on **one unit**, always with an iPhone on a **USB cabl
 
 | Build | Picture | Result in the car |
 |---|---|---|
-| **2026.12.25** | all three modes | On its first drive now, **no result yet**. 2026.12.26 differs only in its Settings menu. |
+| **2026.12.26** | all three modes | Not in a car yet. Only its Settings menu differs from 2026.12.25. |
+| **2026.12.25** | switched between modes | Worked well, no crash: Connect, switching the picture mode, driver's side. This is the user's report of 25 December 2026. There are no logs, so no pictures per second and no count of USB hangs. |
 | r1226a, the one before | 800x320, 30 offered | One session of 4.3 minutes: 25.5 to 30.1 pictures a second, 0 USB hangs |
 | r1224p, r1225b | 720x240, 50 offered | About 30 pictures a second shown; USB hangs |
 | 2026.12.16, 2026.12.19 | 1280x480, 25 offered | 21 to 23 pictures a second in motion, at times 0.15 to 0.6 seconds late |
@@ -96,10 +97,11 @@ This fork has been driven on **one unit**, always with an iPhone on a **USB cabl
 
 - That the USB hangs are gone. Earlier builds had about 0.4 a minute. At that rate, 4.3 minutes without one happen by luck
   in about 1 of 6 drives.
-- Sharp at 20 and Smooth at 30 pictures a second.
-- The automatic restart after a changed setting, and the Open button: tried on a computer only.
+- How many pictures a second Sharp (at most 20) and Smooth (at most 30) really show: used in the car, not measured.
+- The Open button: tried on a computer only.
+- The new Settings menu of 2026.12.26: tried on a computer only.
 - The fallback to a small picture: tried on a computer only.
-- Wireless CarPlay with this fork's changes: every drive above was by cable.
+- Wireless CarPlay with this fork's changes: every session with logs was by cable.
 - Switching between two real iPhones.
 - Android Auto as built from this fork.
 
@@ -160,7 +162,9 @@ Leave `MIC_OVER_MOST` as it matches your car's microphone: `aktiv` if it is conn
 ## Help
 
 Read the [FAQ](FAQ.md) first, then [CarPlay troubleshooting](cpl/README.md#troubleshooting). For a report, turn on
-**Settings > Advanced > Logging** and collect [what the FAQ lists](FAQ.md#what-do-i-put-in-an-issue). Never share `fs0.img` or your `MFI/` files:
+**Settings > Advanced > Logging** and collect [what the FAQ lists](FAQ.md#what-do-i-collect-for-a-problem-report).
+This repository takes no issues at the moment, so there is no place here to send it yet; please do not send problems with this
+fork to the projects it is based on. Never share `fs0.img` or your `MFI/` files:
 they hold private data.
 
 ## For developers

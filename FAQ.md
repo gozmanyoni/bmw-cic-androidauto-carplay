@@ -17,7 +17,7 @@
   - [Why does the music stop while navigation speaks?](#why-does-the-music-stop-while-navigation-speaks)
 - [Other](#other)
   - [Can I use Android Auto and CarPlay on the same CIC?](#can-i-use-android-auto-and-carplay-on-the-same-cic)
-  - [What do I put in an issue?](#what-do-i-put-in-an-issue)
+  - [What do I collect for a problem report?](#what-do-i-collect-for-a-problem-report)
 
 ## Before you start
 
@@ -54,8 +54,9 @@ port goes to the Combox and the CIC never sees the stick.
 
 The installer stops with `DSP_PATCH_FAILED_UNKNOWN_DSP_IMAGE`, or Connect shows "Unsupported Version".
 Dump and extract `HmiMain` and `dvd_dm642.bin` as described in
-[`cpl/README.md`](cpl/README.md#supported-hmimain-builds), and open an issue with them. Never upload `fs0.img`: it holds
-your VIN and other private data. Search the open issues first, because your build may already have been reported.
+[`cpl/README.md`](cpl/README.md#supported-hmimain-builds), and keep them: they are what
+adding your build takes ([where to report](#what-do-i-collect-for-a-problem-report)). Never upload `fs0.img`: it holds your VIN and other
+private data.
 
 ### Why does the stick do nothing?
 
@@ -72,7 +73,7 @@ and you can leave `MFI/` out: the identity installed the first time is kept.
 ### Where do I get the CarPlay MFi files?
 
 `certificate.p7b` and `identity.pk8` are not in the release, and the maintainers do not hand them out, so please do
-not open an issue asking for them. Please see the
+not ask for them. Please see the
 [Spoolstreet thread](https://spoolstreet.com/threads/apple-carplay-running-on-cic-native.11739/) for more information
 on obtaining them.
 
@@ -90,11 +91,13 @@ and give the "Trust This Computer" prompt a minute or two.
 
 The CIC's USB hung and CarPlay could not get it going again. Unplug the iPhone and plug it in again; if it still does not
 connect, restart the CIC. A session that freezes and then shows "Restarting USB..." may recover by itself: give it up to
-a minute. Please open an issue with the `CPLOGS/` folder (logging on).
+a minute. With logging on, the `CPLOGS/` folder is what a
+[problem report](#what-do-i-collect-for-a-problem-report) needs.
 
 ### Why is there no microphone in Siri or calls?
 
-Open an issue with `CPLINSTALL.TXT` from the stick.
+First check the coding `SVS = aktiv`, see [`README.md`](README.md#required-cic-coding). If it is set, `CPLINSTALL.TXT` from the
+stick is what a [problem report](#what-do-i-collect-for-a-problem-report) needs.
 
 ### Why does the music stop while navigation speaks?
 
@@ -106,10 +109,13 @@ The music is turned down to the car's navigation prompt volume. Turn the volume 
 
 Yes, one after the other without a reboot. See [`cpl/README.md`](cpl/README.md#android-auto-on-the-same-cic).
 
-### What do I put in an issue?
+### What do I collect for a problem report?
+
+This repository takes no issues at the moment, so there is no place here to send a report yet. Keep these files, so that they are
+ready. Please do not send problems with this fork to the projects it is based on: they did not make its changes.
 
 - Car, year, HmiMain build and DSP image (from `CICINFO.TXT`), and the release you installed.
 - Phone model and OS version, wired or wireless, and which adapter.
 - With **Settings > Advanced > Logging** on and the stick plugged in again after a drive: `CICINFO.TXT`, `CPLINSTALL.TXT` and the `CPLOGS/` folder from the stick.
 
-Do not attach `fs0.img` or your `MFI/` files.
+Never share `fs0.img` or your `MFI/` files.

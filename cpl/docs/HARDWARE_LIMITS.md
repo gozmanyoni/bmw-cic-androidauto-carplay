@@ -68,8 +68,8 @@ any of 7 hangs.
 | 720x240, stretched | 50 | 43-46 (median sent: 38 in r1224p, 46 in r1225b) | about 30 | up to 25 pictures at times; 90-330 ms late on average | r1224p, r1225b |
 
 The picture modes (`cpl/README.md`) come from these: 1280x480 at 20, 800x320 at 30, 720x240 at 30, too:
-the panel's 59.3 pictures a second leave no even step between 30 and 60. Neither 1280x480 at 20 nor 720x240 at 30 has been
-driven yet.
+the panel's 59.3 pictures a second leave no even step between 30 and 60. 1280x480 at 20 and 720x240 at 30 were used in
+a car with 2026.12.25 and worked, by the user's report; there are no logs, so neither has been measured.
 
 ## Ceilings (estimates; fps is the slowest stage, because decode and output overlap)
 
