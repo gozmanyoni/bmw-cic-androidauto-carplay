@@ -43,12 +43,16 @@
 #define CPR_FMT_ORDER(o) (((uint32_t)(o) & 3u) << 8)
 #define CPR_FMT_SWAPC    0x400u
 #define CPR_FMT_LIM      0x1000u
+/* The stretch (l1_quad.h): the DSP writes a picture 720 or 800 wide and exactly height high 1280 wide, and says so in its ycc
+ * word (CPR_YCC_STRETCH); any other picture as without the bit. Order 0 only. */
+#define CPR_FMT_STRETCH  0x2000u
 /* Host block +0x34 (CPR_H_FLAGS): the picture mode's tvofree (common/cpl_picture.h; the DSP's
  * RGBOUT_HF_TVOFREE). */
 #define CPR_HF_TVOFREE   0x1000u
 /* DSP block +0x78 (CPR_D_YCC), the YCbCr parameters of the picture of done_seq: */
 #define CPR_YCC_VALID    0x80000000u
 #define CPR_YCC_FULL     0x1u            /* output samples full range (else limited) */
+#define CPR_YCC_STRETCH  0x2u            /* widened to 1280 (CPR_FMT_STRETCH) */
 #define CPR_YCC_MC(w)    (((w) >> 8) & 0xffu)   /* the stream's matrix_coefficients (2 when absent) */
 #define CPR_YCC_SFULL    0x10000u        /* the stream's video_full_range_flag */
 #define CPR_YCC_REMAT    0x20000u        /* re-matrixed BT.709 -> BT.601 */

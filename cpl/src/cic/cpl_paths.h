@@ -281,6 +281,11 @@
  * replaces it. */
 #define CPL_FPS 10
 #define CPL_FPS_TXT CPL_DIR "/maxfps.txt"
+/* Written only when the graphics chip was seen to hang on a drawing of a
+ * stretched picture mode: the stretch stays off in the CIC's next start, which
+ * deletes it (l1_quad.c). Also deleted, at a later start of the CIC, when
+ * CarPlay is opened in a mode without the stretch. */
+#define CPL_STRETCH_MARK CPL_DIR "/stretch.hang"
 /* outputLatencyMicros declared in /info for the media streams (100 "media",
  * 102). 0 as DiPlay and Apple's receiver SDK stub declare, although the DRA300
  * path adds its 200 ms FIFO, up to 147 ms with the DSP (pull) and the DSP's own
