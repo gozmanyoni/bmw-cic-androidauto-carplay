@@ -159,7 +159,7 @@ static struct {
     int regflip, regflip_logged, ruf_logged;
     int learn_left, learn_logged, applied_logged;   /* addresses computed, checked after a driver update */
     uint32_t da[L1_NSURF + L1Q_NDST];
-    /* L1's window: the width of the picture in the front surface, centred. l1_flip sets it with the surface it
+    /* L1's window: the size of the picture in the front surface, centred. l1_flip sets it with the surface it
      * flips to, so l1c_locked and regs_put_locked write both in the same register update (one vsync). 0 / 0 is the
      * full screen (0 / 479 << 16 | 1280, the driver's own values for our 1279x479 viewports). */
     uint32_t win_wp, win_ws;
@@ -365,14 +365,16 @@ static int assert_locked(int why);
 static int keep_locked(int why);
 
 /* L1WS: height - 1 in bits 31-16, width in bits 15-0; L1WP: y in bits 31-16, x in bits 15-0 (even). A width of 0 or
- * over L1_W is the full screen. */
+ * over L1_W, a height of 0 or over L1_H are the full screen's. */
 #define L1_WS_FULL (((uint32_t)(L1_H - 1) << 16) | (uint32_t)L1_W)
-static void window_calc(unsigned w, uint32_t *wp, uint32_t *ws)
+static void window_calc(unsigned w, unsigned h, uint32_t *wp, uint32_t *ws)
 {
     if (w == 0 || w > L1_W)
         w = L1_W;
-    *ws = ((uint32_t)(L1_H - 1) << 16) | (uint32_t)w;
-    *wp = (uint32_t)((L1_W - w) / 2) & ~1u;
+    if (h == 0 || h > L1_H)
+        h = L1_H;
+    *ws = ((uint32_t)(h - 1) << 16) | (uint32_t)w;
+    *wp = ((uint32_t)((L1_H - h) / 2) << 16) | ((uint32_t)((L1_W - w) / 2) & ~1u);
 }
 
 /* The window as l1c_locked and regs_put_locked write it: the front surface's picture's (l1_flip), the full screen
@@ -1627,15 +1629,20 @@ void l1_layout(struct l1_layout *l, int commit)
 }
 
 /* The window of the picture l1_flip is about to put on L1: its width as the DSP reports it with the picture
- * (CPR_YCC_W), else the stream's SPS width. Logged when it changes. */
-static void window_for_picture_locked(uint32_t ycc)
+ * (CPR_YCC_W), else the stream's SPS width. In a stretched picture mode also the height, for a picture that is shown as
+ * it is: the DSP does not write the rows below it. The DSP does not report a height, so it is that of the stream (or of
+ * the offer, before the SPS) if the width is, too. Logged when it changes. */
+static void window_for_picture_locked(int idx, uint32_t ycc)
 {
     unsigned w = (ycc & CPR_YCC_VALID) ? CPR_YCC_W(ycc) : 0u, from_dsp = w != 0;
-    uint32_t wp, ws;
+    uint32_t wp, ws, wh = L1S.sps_wh ? L1S.sps_wh : L1S.offer_wh;
+    unsigned h = 0;
     int was_cut = L1S.win_ws && (L1S.win_wp || L1S.win_ws != L1_WS_FULL);
     if (!w)
         w = L1S.sps_wh >> 16;
-    window_calc(w, &wp, &ws);
+    if (L1S.quad && !L1S.mirror && idx < L1_NSURF && w == wh >> 16)
+        h = wh & 0xffffu;
+    window_calc(w, h, &wp, &ws);
     if (wp == L1S.win_wp && ws == L1S.win_ws)
         return;
     L1S.win_wp = wp;
@@ -1662,7 +1669,7 @@ int l1_flip(int idx, uint32_t ycc)
         L1S.s[idx].h = l1_quad_dst(idx - L1_NSURF, &L1S.da[idx]);
     L1S.front = idx;
     /* the window goes with the surface: both are written below in one register update, applied at one vsync */
-    window_for_picture_locked(ycc);
+    window_for_picture_locked(idx, ycc);
     if ((ycc & CPR_YCC_VALID) && (ycc & ~CPR_YCC_W_MASK) != (L1S.ycc & ~CPR_YCC_W_MASK)) {
         LOGI(TAG, "colour: ycc 0x%08x: %s range out, stream matrix %u %s range%s%s -> L1 matrix BT.601 limited (reset)",
              (unsigned)ycc, (ycc & CPR_YCC_FULL) ? "full" : "limited", (unsigned)CPR_YCC_MC(ycc),

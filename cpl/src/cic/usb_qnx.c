@@ -1907,7 +1907,7 @@ static int read_config_raw(struct qdev *q, int idx, uint8_t *buf, size_t cap, si
                          (_uint8)idx, 0, buf, cap);
     if (rc != EOK) {
         LOGD(TAG, "usbd_descriptor(configuration %d): %s (%d)", idx, strerror(rc), rc);
-        return -1;
+        return rc == ENODEV ? ENODEV : -1;
     }
     if (buf[1] != USB_DESC_CONFIGURATION || buf[0] < 9)
         return -1;
@@ -1965,21 +1965,29 @@ static int read_config_tree(struct qdev *q, int cfg, uint8_t *b, size_t cap, siz
 }
 
 /* The highest configuration with usbmux and CDC NCM (usbmuxd's choice and the
- * Linux backend's). best->value 0 if none. */
-static void scan_configs(struct qdev *q, int count, struct cfg_info *best)
+ * Linux backend's). best->value 0 if none. Returns ENODEV, with best->value 0, when
+ * a descriptor read says the device is gone: the descriptor tree libusbdi kept from
+ * the enumeration still reads then, and switching to a configuration found in it
+ * reports success but changes nothing. 0 otherwise. */
+static int scan_configs(struct qdev *q, int count, struct cfg_info *best)
 {
     uint8_t *buf = usbd_alloc(CFG_BUF);
     int i;
     memset(best, 0, sizeof(*best));
     if (!buf) {
         LOGE(TAG, "no memory for descriptors");
-        return;
+        return 0;
     }
     for (i = 0; i < count; i++) {
         struct cfg_info f;
         size_t len = 0;
         const char *how = "descriptor";
-        int raw = read_config_raw(q, i, buf, CFG_BUF, &len) == 0;
+        int rc = read_config_raw(q, i, buf, CFG_BUF, &len), raw = rc == 0;
+        if (rc == ENODEV) {
+            memset(best, 0, sizeof(*best));
+            usbd_free(buf);
+            return ENODEV;
+        }
         if (raw) {
             parse_config(buf, len, &f);
             /* Only the 9-byte header came back: use the tree instead. */
@@ -2002,6 +2010,7 @@ static void scan_configs(struct qdev *q, int count, struct cfg_info *best)
             *best = f;
     }
     usbd_free(buf);
+    return 0;
 }
 
 static void get_string(struct qdev *q, int index, char *out, size_t size)
@@ -2459,6 +2468,7 @@ struct cp_usb *cp_usb_qnx_open(int64_t deadline_ms, int (*cancelled)(void), stru
 {
     usbd_device_instance_t in, skip, scanned;
     int requested = 0, skipping = 0, announced = 0, told_no_ncm = 0, last_err = 0, have_scanned = 0;
+    int gone = 0;                                /* the last scan's descriptor reads said ENODEV */
     int step = TRIED_NONE, listed, timed_out;    /* step: recover_usb's */
     int64_t skip_since = 0, scanned_at = 0, busy_since = 0;    /* busy_since: the first EBUSY of a run of them */
     if (ncm)
@@ -2497,8 +2507,24 @@ struct cp_usb *cp_usb_qnx_open(int64_t deadline_ms, int (*cancelled)(void), stru
             deadline_ms = now_ms() + AFTER_RESTART_MS;
     }
     for (;;) {
+        /* Before every look, so that no path that goes round again (a configuration switch above all) can skip it. */
+        timed_out = now_ms() >= deadline_ms;
+        if (timed_out || (cancelled && cancelled())) {
+            LOGE(TAG, gone && table_has(&skip)
+                          ? "io-usb lists the iPhone, but it does not answer (No such device): unplug it and plug "
+                            "it in again, or try another cable"
+                      : busy_since ? "another driver still holds the iPhone"
+                      : requested ? "the iPhone did not come back with a CarPlay configuration"
+                                  : "no iPhone on USB");
+            cp_ehci_log_ports(timed_out ? "timeout" : "cancel");    /* over-current, or port 0 without power? */
+            if (timed_out && g_unrecovered && !nothing_plugged_in()) {
+                g_lost = 2;
+                LOGE(TAG, "the iPhone did not come back after the USB hang: replug it, or restart the CIC");
+            }
+            break;
+        }
         if (skipping && (!table_has(&skip) || now_ms() - skip_since > 5000))
-            skipping = 0;    /* the pre-switch phone is gone (or 5 s passed): look at all */
+            skipping = 0;    /* the skipped phone is gone (or 5 s passed): look at all */
         listed = pick_phone(&in, skipping ? &skip : NULL);
         if (!listed)
             busy_since = 0;    /* unplugged while held: a later EBUSY starts a new run */
@@ -2536,7 +2562,21 @@ struct cp_usb *cp_usb_qnx_open(int64_t deadline_ms, int (*cancelled)(void), stru
                     LOGI(TAG, "iPhone %04x:%04x, %u configurations, active %u",
                          (unsigned)dd->idVendor, (unsigned)dd->idProduct,
                          (unsigned)dd->bNumConfigurations, (unsigned)in.config);
-                    scan_configs(q, dd->bNumConfigurations, &best);
+                    gone = scan_configs(q, dd->bNumConfigurations, &best) == ENODEV;
+                    if (gone) {
+                        /* Switching it would report success, and the next connection would list it in the same
+                         * configuration again, over and over. Looked at again once io-usb no longer lists it,
+                         * or after 5 s. */
+                        LOGW(TAG, "iPhone path=%u devno=%u: its descriptors cannot be read (No such device), "
+                                  "though io-usb lists it", (unsigned)in.path, (unsigned)in.devno);
+                        q_put(q);
+                        skip = in;
+                        skipping = 1;
+                        skip_since = now_ms();
+                        have_scanned = 0;
+                        sleep_ms(250);
+                        continue;
+                    }
                 }
                 scanned = in;
                 have_scanned = 1;
@@ -2633,18 +2673,6 @@ struct cp_usb *cp_usb_qnx_open(int64_t deadline_ms, int (*cancelled)(void), stru
         } else if (!announced++) {
             LOGI(TAG, "waiting for an iPhone on USB");
             cp_ehci_log_ports("wait");       /* none listed, or a listed one that was scanned just before */
-        }
-        timed_out = now_ms() >= deadline_ms;
-        if (timed_out || (cancelled && cancelled())) {
-            LOGE(TAG, busy_since ? "another driver still holds the iPhone"
-                      : requested ? "the iPhone did not come back with a CarPlay configuration"
-                                  : "no iPhone on USB");
-            cp_ehci_log_ports(timed_out ? "timeout" : "cancel");    /* over-current, or port 0 without power? */
-            if (timed_out && g_unrecovered && !nothing_plugged_in()) {
-                g_lost = 2;
-                LOGE(TAG, "the iPhone did not come back after the USB hang: replug it, or restart the CIC");
-            }
-            break;
         }
         sleep_ms(250);
     }

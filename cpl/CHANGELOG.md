@@ -2,6 +2,16 @@
 
 A version is the date of the build, plus a number when there is more than one build that day.
 
+## Next
+
+- **USB:** connecting ends at its time limit and at Disconnect also when the iPhone comes back in its old configuration again
+  and again; it could go on switching it without end. An iPhone that the CIC still lists but that no longer answers is not
+  switched any more, and the log says to replug it or try another cable.
+- **Picture:** when Balanced or Smooth cannot be stretched, the small picture is centred in height, too. It was at the top,
+  with what was left in video memory below it.
+
+Tested on a computer only, not in a car.
+
 ## 2026.12.25.3 (r1229)
 
 Built as r1229 with the number 2026.12.27, which it shows in the car; the next build carries the corrected number.
