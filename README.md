@@ -10,8 +10,8 @@ used with the iDrive controller and the car's own speakers. No extra screen or v
 
 This fork works mainly on CarPlay: a smoother full-screen picture, recovery when USB stops, and settings on the CIC's screen.
 
-**Current CarPlay version: 2026.12.27** ([what changed](cpl/CHANGELOG.md)). It differs from 2026.12.26 only in the text of its
-About page and has not been in a car. 2026.12.25 and 2026.12.26 worked in the car without a crash. See [Tested on](#tested-on).
+**Current CarPlay version: 2026.12.25.3** ([what changed](cpl/CHANGELOG.md)). It differs from 2026.12.25.2 only in the text of its
+About page and has not been in a car. 2026.12.25 and 2026.12.25.2 worked in the car without a crash. See [Tested on](#tested-on).
 
 > [!WARNING]
 > This is unofficial software for a car's head unit. You install it **at your own risk**. Set things up while parked.
@@ -88,8 +88,8 @@ This fork has been tested on **one unit**, with an iPhone. All sessions with log
 
 | Build | Picture | Result in the car |
 |---|---|---|
-| **2026.12.27** | all three modes | Not in a car yet. Only the text of its About page differs from 2026.12.26. |
-| **2026.12.26** | Balanced | 2 sessions, 2.4 minutes, new Settings menu: 26 to 29 pictures a second in motion, 0 USB hangs |
+| **2026.12.25.3** | all three modes | Not in a car yet. Only the text of its About page differs from 2026.12.25.2. |
+| **2026.12.25.2** | Balanced | 2 sessions, 2.4 minutes, new Settings menu: 26 to 29 pictures a second in motion, 0 USB hangs |
 | **2026.12.25** | Balanced, Sharp | 3 sessions, 1.7 minutes: Connect, changing the picture mode and the driver's side worked, 0 USB hangs |
 | r1226a | 800x320, 30 offered | One session of 4.3 minutes: 25.5 to 30.1 pictures a second, 0 USB hangs |
 | r1224p, r1225b | 720x240, 50 offered | About 30 pictures a second shown; USB hangs |

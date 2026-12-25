@@ -1,15 +1,21 @@
 # CarPlay for the CIC: changes
 
-## 2026.12.27 (r1229)
+A version is the date of the build, plus a number when there is more than one build that day.
 
-Only the text on the About page differs from 2026.12.26.
+## 2026.12.25.3 (r1229)
+
+First published as 2026.12.27.
+
+Only the text on the About page differs from 2026.12.25.2.
 
 - Settings > **About** says it in a friendlier way: "Free software, made by the community, for the community. You should never
   have to pay for it. If someone sold it to you, ask for your money back."
 
 Not tried in a car yet.
 
-## 2026.12.26 (r1228)
+## 2026.12.25.2 (r1228)
+
+First published as 2026.12.26; its logs show that name.
 
 Only the Settings menu differs from 2026.12.25.
 
@@ -52,6 +58,6 @@ Not proven in a car yet:
 
 - Sharp at 20: only about 7 seconds on the screen, about 18.5 pictures a second. Smooth at 30: not used.
 - That the first button reads "Open": the logs do not record it.
-- That the USB hangs are gone. With r1226a, this build and 2026.12.26 there are 8.4 minutes without one; at the earlier rate that
+- That the USB hangs are gone. With r1226a, this build and 2026.12.25.2 there are 8.4 minutes without one; at the earlier rate that
   happens by luck in about 1 of 29 cases.
 - The way back to the small picture: only tested on a computer.

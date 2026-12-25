@@ -46,7 +46,7 @@ streaming. Measured in cars:
 | r1225b, cache line size 32 bytes, latency timer 128 | 0.8 min | 1 |
 | r1226a, 800x320 | 4.3 min | 0 |
 | 2026.12.25, 800x320 and 1280x480 | 0.4, 0.5 and 0.8 min | 0 |
-| 2026.12.26, 800x320 | 1.0 and 1.4 min | 0 |
+| 2026.12.25.2, 800x320 | 1.0 and 1.4 min | 0 |
 
 The last three lines, 8.4 minutes in 6 sessions, are no proof that the hangs are gone: at about 0.4 a minute that happens by luck in
 roughly 1 of 29 cases, and CarPlay was on the screen for only about 2.5 of the last 4.1 minutes. The stretch is not shown to be the cause, and those PCI settings are no cure. In the recorded hangs the frame counter
@@ -67,7 +67,7 @@ any of 7 hangs.
 |---|---|---|---|---|---|
 | 1280x480 | 25 | 21-23 a second | the same | up to 11 pictures, 155-586 ms late (67-85 ms when it keeps up) | four drives, 2026.12.16 and 2026.12.19 |
 | 800x320, stretched | 30 | as sent | 25.5-30.1, median 27.3 | at most 3; median 82 ms, at most 114 | r1226a, 4.3 min, 2 of about 6300 pictures dropped |
-| 800x320, stretched | 30 | not evaluated | 26-29 in motion, less on a quiet screen | arrival to screen 70-100 ms on average | 2026.12.25, 2026.12.26 |
+| 800x320, stretched | 30 | not evaluated | 26-29 in motion, less on a quiet screen | arrival to screen 70-100 ms on average | 2026.12.25, 2026.12.25.2 |
 | 720x240, stretched | 50 | 43-46 (median sent: 38 in r1224p, 46 in r1225b) | about 30 | up to 25 pictures at times; 90-330 ms late on average | r1224p, r1225b |
 
 The picture modes (`cpl/README.md`) come from these: 1280x480 at 20, 800x320 at 30, 720x240 at 30, too:
@@ -75,7 +75,7 @@ the panel's 59.3 pictures a second leave no even step between 30 and 60. 1280x48
 the screen for only about 7 seconds (2026.12.25), about 18.5 a second in the one steady stretch: too short to count as measured.
 720x240 at 30 has not been seen in a car yet.
 
-The stretch was ready 188 ms (2026.12.25) and 1211 ms (2026.12.26) after its start and never fell back to the small picture. One
+The stretch was ready 188 ms (2026.12.25) and 1211 ms (2026.12.25.2) after its start and never fell back to the small picture. One
 picture was not drawn at once, because the graphics chip's queue was full.
 
 ## Ceilings (estimates; fps is the slowest stage, because decode and output overlap)
