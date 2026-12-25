@@ -2,7 +2,7 @@
 
 A version is the date of the build, plus a number when there is more than one build that day.
 
-## Unreleased
+## 2026.12.25.5
 
 - **Calls:** with a silent microphone, the other side of a call no longer hears itself; the microphone itself stays silent.
   Only the microphone's own channel is sent now, never the one that carries what the car plays (from wdijahah's
