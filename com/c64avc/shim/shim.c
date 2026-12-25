@@ -800,8 +800,10 @@ static void tm_log(void)
          TM[1].n ? TM[1].s.n_outw / TM[1].n : 0u, TM[2].s.n_mcw, TM[2].s.n_outw, c));
     memset(TM, 0, sizeof(TM));
 }
+#endif
 
-/* Measuring build: the gap from a get-picture call with a picture to the next decode call, tvo's ready count at both
+#ifdef _TMS320C6X
+/* The gap from a get-picture call with a picture to the next decode call, tvo's ready count at both
  * ends, and the pictures withheld from vdd (vwait.h, h264_get_picture). The count is one aligned word that tvo's
  * tasks and interrupt change: a read is never torn, at worst one frame old. */
 #include "vwait.h"
@@ -1227,7 +1229,7 @@ static int32_t h264_get_picture(shim_inst_t *s, XDM_BufDesc *out, uint32_t *oa)
     int scale;
     uint8_t *y, *cb, *cr;
     avcd_out_t o;
-#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
+#ifdef _TMS320C6X
     int l1 = 0, held;               /* l1: rgbout took the picture, vdd's frame was not written */
     uint32_t ready;
 #endif
@@ -1247,7 +1249,7 @@ static int32_t h264_get_picture(shim_inst_t *s, XDM_BufDesc *out, uint32_t *oa)
     }
     if (!s->pend.valid) {
         shim_stats.n_getpic_empty++;
-#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
+#ifdef _TMS320C6X
         VW.empty++;
 #endif
         return IALG_EOK;
@@ -1301,7 +1303,7 @@ static int32_t h264_get_picture(shim_inst_t *s, XDM_BufDesc *out, uint32_t *oa)
                        (uint8_t *)s->mem[MT_L2].base, L2_CODE_SPAN, s->rgb_m)) {
         /* written into the displayable (or dropped there): vdd's frame keeps its old content */
         rows = 0;
-#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
+#ifdef _TMS320C6X
         l1 = 1;
 #endif
     } else
@@ -1347,8 +1349,8 @@ static int32_t h264_get_picture(shim_inst_t *s, XDM_BufDesc *out, uint32_t *oa)
         s->t_sum = s->t_n = s->t_max = s->c_sum = 0;
         s->t_idr_sum = s->t_idr_n = 0;
     }
-#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
-    /* The experiment CPLSET/tvofree.on (host flag RGBOUT_HF_TVOFREE). On the L1 route vdd's frame holds nothing
+#ifdef _TMS320C6X
+    /* The host's flag RGBOUT_HF_TVOFREE (CarPlay above 25 pictures a second). On the L1 route vdd's frame holds nothing
      * new, but with OA_FLAG_PICTURE vdd queues it to tvo all the same; tvo takes 25 a second, and with its queue full
      * vdd waits ~30 ms for a free frame before every decode call. So while tvo has VW_READY_HOLD frames ready, the
      * picture is not reported (but one after VW_HOLD_RUN withheld in a row is: vw_withhold).
@@ -1357,8 +1359,8 @@ static int32_t h264_get_picture(shim_inst_t *s, XDM_BufDesc *out, uint32_t *oa)
      * outputID 0, flags 0. vdd must then keep the frame it offered, for the next picture. What differs from the calls
      * that end so today (after an SPS, PPS, SEI): the decode call before has reported a frame type >= 0, and its
      * inputID is never returned as an outputID. That is also what a decoder that reorders looks like, except that
-     * there the ID comes back later; what vdd does with the records of IDs that never do is not known, and is what
-     * the experiment has to show.
+     * there the ID comes back later; what vdd does with the records of IDs that never do is not known; no harm was
+     * seen in cars.
      * Never without rgbout (the picture is in vdd's frame then), and not while vdd drains the decoder: a call without
      * a picture ends the drain. Nothing is kept from a withheld picture, so there is no state to undo at a stop,
      * a new session or a fallback to vdd's frames. */
@@ -1563,7 +1565,7 @@ static int32_t shim_algInit(IALG_Handle h, const IALG_MemRec *memTab, IALG_Handl
         return IALG_EFAIL;
     }
     shim_stats.n_init_h264++;
-#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
+#ifdef _TMS320C6X
     vw_reset(&VW);              /* no gap across two streams */
 #endif
 #if SHIM_RGBOUT
@@ -1643,14 +1645,14 @@ static int32_t shim_process(IALG_Handle h, XDM_BufDesc *inBufs, XDM_BufDesc *out
     oa[OA_FLAGS] = 0;
     if (inBufs || outBufs) {
         int32_t r;
-#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
+#ifdef _TMS320C6X
         if (inBufs)
             vw_decode();
 #endif
         pool_enter(s);
         r = inBufs ? h264_decode_call(s, inBufs, (uint32_t *)inArgs, oa) : h264_get_picture(s, outBufs, oa);
         pool_leave();
-#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
+#ifdef _TMS320C6X
         if (!inBufs)
             vw_getpic();
 #endif

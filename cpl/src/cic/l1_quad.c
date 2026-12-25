@@ -6,8 +6,8 @@
  * sides is one BltCopyAlternateP in the list (manual 6.4, 0x0f440000), with a row length of its own for either side. With
  * twice the destination's row length it writes every other line. The added lines are then blended half
  * and half with the source line below (MDR4.BM 1, ALF 0x80, as the driver's own alpha blits). The byte that the chip takes
- * for alpha comes from that line alone: still between the two. The self-test of the builds up to r1226a found this right
- * and fast in the car each time; there is none any more, only prepare(), which shows nothing and takes well under 0.1 s.
+ * for alpha comes from that line alone: still between the two. No self-test: prepare()
+ * shows nothing and takes well under 0.1 s.
  *
  * What the calls do in this car's libraries (devg-carmine.so carmine_ctx_blit 0xc2e0, carmine_ctx_scaled_blit 0xc920 and
  * its textured quad 0xbe40, libgf.so.1), as far as this file relies on it:
@@ -202,7 +202,7 @@ volatile uint32_t *l1q_test_gctr;
 #define Q_MARK_FILE l1q_test_mark
 int l1q_test_busy(void) { return l1_quad_preparing(); }
 #else
-#define Q_MARK_FILE CPL_L1SCALE_MARK
+#define Q_MARK_FILE CPL_STRETCH_MARK
 struct l1q_list { uint32_t *base; int *count, *room; };
 #endif
 
@@ -273,7 +273,7 @@ static void state_map(void)
     g_st = p;
 }
 
-/* The mark on the hard disk (CPL_L1SCALE_MARK): written when the engine was seen to hang, and only then. Nothing else can
+/* The mark on the hard disk (CPL_STRETCH_MARK): written when the engine was seen to hang, and only then. Nothing else can
  * leave one: no power loss, no crash. The engine is reset by a restart of the CIC, so the mark is good for one start of it,
  * in which the stretch stays off (a CIC that hung at each start would be of no use); it is deleted then, and the start
  * after that tries again. Anything else in that file is an older build's, or cut off: deleted, no matter. */

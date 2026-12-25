@@ -91,7 +91,7 @@ static struct {
     int front;                       /* buf[] index of the surface L1 was last given (flip thread while it runs); -1 none */
     int slot_buf[RGB_NBUF];          /* buf_bus[k] of the host block = buf[slot_buf[k]] */
     uint32_t cfg_seq, session, last_ack, stride;
-    struct l1_layout layout;         /* l1scale.on: as last configured */
+    struct l1_layout layout;         /* as last configured */
     int flip_prio;                   /* the flip thread's priority (its start line; in every flips line) */
     unsigned session_gen;
     long long t_start, t_stop, t_reconf, q_since;
@@ -195,7 +195,7 @@ struct flip_ctx {
     int stats;                       /* the timings only feed the per-50-flips line: none of them with logging off */
     long long last_l1_ms;            /* last l1_timer() run (throttled to <= 100 Hz) */
     long long last_activity_us;      /* last flip or "same" report (for adaptive idle poll) */
-    /* l1scale.on 4 (l1_quad.h) */
+    /* the stretch (l1_quad.h) */
     unsigned quad;                   /* the lines of the DSP's pictures; 0: they go to L1 as they are */
     int q_todo;                      /* Q_*: the picture below is not on the screen yet */
     int q_src, q_dst;
@@ -806,13 +806,10 @@ static void *flip_main(void *arg)
     for (;;) {
         int i;
         while (!R.active && !R.quit) {
-            int live = l1_cap_live();    /* reconfiguring with L1 on: the camera may want the capture unit meanwhile */
             R.thread_idle = 1;
-            if (live || R.reconf) {
+            if (R.reconf) {
                 pthread_mutex_unlock(&R.lock);
                 sleep_us(10000);
-                if (live)
-                    l1_timer();
                 reconf_end();
                 pthread_mutex_lock(&R.lock);
                 continue;
@@ -993,20 +990,10 @@ static void configure(void)
     c.width = RGB_W;
     c.height = RGB_H;
     c.stride = R.stride;
-    if (R.front >= 0 && R.layout.single >= 0)
-        R.front = R.layout.single;       /* until now all pictures went there: what L1 shows, whatever slot was last */
     slots_for(R.front, slot);
     for (i = 0; i < RGB_NBUF; i++)
         c.buf_bus[i] = R.buf[slot[i]].bus;
     l1_layout(&R.layout, 1);
-    if (R.layout.stride && R.layout.stride < R.stride) {
-        /* shorter rows; a wider picture is cut to them (one that came before its SPS was seen here) */
-        c.stride = R.layout.stride;
-        c.width = c.stride / 2u;
-    }
-    if (R.layout.single >= 0 && R.layout.single < RGB_NBUF)
-        for (i = 0; i < RGB_NBUF; i++)   /* the DSP counts them as three; what one lacks covers what the one surface lacks */
-            c.buf_bus[i] = R.buf[R.layout.single].bus;
     if (R.layout.quad) {
         c.fmt |= CPR_FMT_STRETCH;
         c.height = R.layout.quad;
@@ -1278,13 +1265,6 @@ static int route_poll(void)
                          l.quad);
                 else
                     LOGI(TAG, "quad: the picture goes to L1 as it is again: configuring again once the DSP is idle");
-                quiesce_begin(P_RECONF);
-                return R.flipped_any ? CPL_RGBST_SHOWING : CPL_RGBST_WAIT;
-            }
-            if ((l.stride && l.stride != R.layout.stride) || l.single != R.layout.single) {
-                LOGI(TAG, "capmode: the DSP is to write rows of %u bytes, %s: configuring again once it is idle",
-                     (unsigned)(l.stride ? l.stride : R.layout.stride),
-                     l.single >= 0 ? "all pictures into one surface" : "three surfaces");
                 quiesce_begin(P_RECONF);
                 return R.flipped_any ? CPL_RGBST_SHOWING : CPL_RGBST_WAIT;
             }

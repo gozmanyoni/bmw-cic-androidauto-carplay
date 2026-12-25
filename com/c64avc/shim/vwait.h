@@ -1,6 +1,6 @@
 /*
- * vwait: what the hand-over of pictures to vdd / tvo costs the decode task (measuring build only, -DC64_STAGE_TIMING),
- * and the decision of the CPLSET/tvofree.on experiment (shim.c h264_get_picture). Our own file (bmw-cic port).
+ * vwait: what the hand-over of pictures to vdd / tvo costs the decode task, and which pictures are withheld from it
+ * while the host asks for that (RGBOUT_HF_TVOFREE, shim.c h264_get_picture). Our own file (bmw-cic port).
  * C89 + stdint, no I/O: the PC test compiles it as it is.
  *
  * A "gap" runs from the end of a get-picture call that had a picture to the start of the next decode call: vdd's own

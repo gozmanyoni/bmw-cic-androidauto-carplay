@@ -1,8 +1,7 @@
 # CIC video hardware and the frame-rate ceiling
 
 Research notes (December 2026) on how fast CarPlay video can be shown on the CIC HIGH. Facts are marked with
-their source; anything else is an estimate. No in-car measurement backs these numbers yet — see
-"Measure first" below.
+their source; anything else is an estimate. What cars have shown since is under "Measured in cars".
 
 ## The path
 
@@ -45,8 +44,10 @@ streaming. Measured in cars:
 | the first with the stretch | 12.8 min | 5 |
 | r1225b, the CIC's PCI settings | 2.0 and 1.2 min | 1 and 0 |
 | r1225b, cache line size 32 bytes, latency timer 128 | 0.8 min | 1 |
+| r1226a, 800x320 | 4.3 min | 0 |
 
-So the stretch is not shown to be the cause, and those PCI settings are no cure. In the recorded hangs the frame counter
+The last line is no proof that the hangs are gone: at about 0.4 a minute, 4.3 minutes without one happen by luck in roughly 1 of
+6 drives. The stretch is not shown to be the cause, and those PCI settings are no cure. In the recorded hangs the frame counter
 still runs, a bulk receive is partly filled, and at least one bulk send is ready but not fetched. In the last one the
 controller had also written 512 bytes past a receive buffer's end. Disproved as causes: transfers of four packets or more
 (it hangs with 2048 bytes at most, too), and the data buffering that register `6C` of the ISP1564 controls (nothing
@@ -57,6 +58,18 @@ any of 7 hangs.
 - Full speed (12 Mbit/s): 1216 kB/s (of 1000 bytes) of bulk data at most by the USB specification; estimated 850 to 1050 KB/s here.
 - BMW's OHCI driver (`devu-ohci.so`, read from its code) moves up to 8 KB with one transfer descriptor. A longer receive is a
   chain of them, and a short packet does not end the chain, so receives there must stay within one.
+
+## Measured in cars
+
+| Picture | Offered | Decoded, in motion | Shown | Waiting for the decoder | Logs |
+|---|---|---|---|---|---|
+| 1280x480 | 25 | 21-23 a second | the same | up to 11 pictures, 155-586 ms late (67-85 ms when it keeps up) | four drives, 2026.12.16 and 2026.12.19 |
+| 800x320, stretched | 30 | as sent | 25.5-30.1, median 27.3 | at most 3; median 82 ms, at most 114 | r1226a, 4.3 min, 2 of about 6300 pictures dropped |
+| 720x240, stretched | 50 | 43-46 (median sent: 38 in r1224p, 46 in r1225b) | about 30 | up to 25 pictures at times; 90-330 ms late on average | r1224p, r1225b |
+
+The picture modes (`cpl/README.md`) come from these: 1280x480 at 20, 800x320 at 30, 720x240 at 30, too:
+the panel's 59.3 pictures a second leave no even step between 30 and 60. Neither 1280x480 at 20 nor 720x240 at 30 has been
+driven yet.
 
 ## Ceilings (estimates; fps is the slowest stage, because decode and output overlap)
 
@@ -78,10 +91,10 @@ Decoding is the binding limit at both sizes; PCI becomes the limit once decoding
    memory (MB86297A manual 8.4.3; only reduction happens before the capture writes to it), but its factors are in the
    capture unit's registers and the manual only describes it with L1 in capture mode. Neither normal
    mode nor capture mode with the capture off enlarged anything in a car. What works does without it: the DSP widens
-   each row to 1280, Carmine's 2D engine makes 480 lines of it by copying each to one or two lines, `CPLSET/l1scale.on`
-   with `4` in it and `res.txt` (`cpl/README.md`, "Full screen from a smaller picture"). In a car this showed 720x240 on
+   each row to 1280, Carmine's 2D engine makes 480 lines of it by copying each to one or two lines, the
+   picture modes Balanced and Smooth (`cpl/README.md`, "Full screen from a smaller picture"). In a car this showed 720x240 on
    the full screen at about 30 pictures/s; the copies take 5 to 6 ms (measured off the screen). The 15 ms while streaming that this text
-   gave before were mostly the wait for them, not the copies. For 800x320 they are estimated at 4.8 ms (as a filtered texture, 640x480 pixels of 32 bit
+   gave before were mostly the wait for them, not the copies. For 800x320 a picture took 7 to 10 ms on average in a car, waiting included, 42 at most (as a filtered texture, 640x480 pixels of 32 bit
    took 45 to 48 ms; a fill of the same size 3 to 4 ms). Without it a narrow picture is centred.
 3. **Faster PCI** (medium risk, only worth it once decode is faster): master-write straight from L2, raise the
    PCI transfer priority (TRCTL PRI/PALLOC, shared with BMW's IPC, so audio or video EDMA can starve), check the
@@ -96,7 +109,7 @@ Not worth it:
 
 ## Measure first
 
-With logging on and `fps` in `settings.txt` at 25, 30, 45 and 60, on a static menu and while panning the map, compare:
+With logging on, in each picture mode, on a static menu and while panning the map, compare:
 
 - frames from the phone (`timing screen`, `ap_screen.c`);
 - frames into the ring (`timing ring`, `video_dsp.c`);

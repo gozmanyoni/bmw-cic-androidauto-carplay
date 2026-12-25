@@ -26,15 +26,20 @@ CPL_MENU="settings.txt logs.on autostart.off"
 CPL_MENU_OLD="maxfps.txt drive.txt charge.txt offdelay.txt popups.on name.txt"
 # Switch files the stick sets. buttons.txt (button remappings) is only ever set from the stick, never removed.
 CPL_SET_ONLY="buttons.txt"
-# field50.on: the measurement mode (cpl_paths.h CPL_FIELD50_ON), in the list so that a stick without it takes it off.
-# tvofree.on: an experiment with the measuring DSP blob (cpl_paths.h CPL_TVOFREE_ON), likewise.
-# l1scale.on, res.txt: experiments, the stretch and the size offered to the phone (cpl_paths.h CPL_L1SCALE_ON,
-# CPL_RES_TXT), likewise: without them the full-size picture as ever.
-# usbfast.off: a stopped USB controller is not got going within the session (cpl_paths.h CPL_USBFAST_OFF), likewise.
-# usbsmall.off: USB IN transfers of 16384 bytes as before, not 2048 (cpl_paths.h CPL_USBSMALL_OFF), likewise.
-# usbfs.on: an experiment, USB at full speed for the cable (cpl_paths.h CPL_USBFS_ON), likewise.
-CPL_SWITCHES="nosvs.on field50.on tvofree.on l1scale.on res.txt usbfast.off usbsmall.off usbfs.on"
+# usbfs.on: an experiment, USB at full speed for the cable (cpl_paths.h CPL_USBFS_ON); a stick without it takes it off.
+CPL_SWITCHES="nosvs.on usbfs.on"
 [ -f "$USB/CPLSET/switches.list" ] && CPL_SWITCHES="$CPL_SWITCHES $(cat "$USB/CPLSET/switches.list")"
+# Switch files of the test builds. No code reads them any more: exactly these are removed from the car, and one still on the
+# stick is not installed. (maxfps.txt is in CPL_MENU_OLD: CarPlay makes a picture mode of it, then deletes it.)
+CPL_RETIRED="l1scale.on res.txt field50.on tvofree.on usbfast.off usbsmall.off"
+
+cpl_retired() {
+    for N in $CPL_RETIRED; do
+        [ ! -f "$USB/CPLSET/$N" ] || echo "SWITCH_RETIRED $N (on the stick: ignored, may be deleted)"
+        [ -f "$CDIR/$N" ] || continue
+        rm -f "${CDIR:?}/${N:?}" && echo "SWITCH_RETIRED $N (removed from the car)" || echo "SWITCH_FAILED $N"
+    done
+}
 
 # Before libcicplay.so goes in, which marks that this is no first install any more.
 cpl_first_settings() {
@@ -104,7 +109,7 @@ cpl_switches() {
             continue
             ;;
         esac
-        case " $CPL_MENU $CPL_MENU_OLD " in *" $N "*) continue ;; esac
+        case " $CPL_MENU $CPL_MENU_OLD $CPL_RETIRED " in *" $N "*) continue ;; esac
         if [ "$N" = nosvs.on ] && [ "$AUTO_NOSVS" = 1 ]; then
             continue
         elif [ -f "$USB/CPLSET/$N" ]; then
@@ -226,7 +231,6 @@ cpl_install() {
     else
         cpl_logs
     fi
-    cpl_devg
 
     # One level at a time: the CIC's mkdir -p walks up to /mnt, which fails there.
     for D in "$CDIR" "$CDIR/mfi" "$CDIR/icons" "$CDIR/fw"; do
@@ -266,6 +270,7 @@ cpl_install() {
     prog "70 SETTINGS"
     cpl_icons
     cpl_own_icon
+    cpl_retired
     cpl_switches
     prog "80 INSTALLING PLUGIN"
     CCHG=0
@@ -403,23 +408,6 @@ cpl_logs() {
         cp "$F" "$L/$B" && rm -f "$F" && echo "LOG_COPIED cpl/$B" || echo "LOG_COPY_FAILED cpl/$B"
     done
     flush
-}
-
-# With l1scale.on on the stick only: BMW's Carmine driver, once, to look up how it starts the capture (README). BMW's
-# file: for the stick's owner, not to be published. Read only on the car; a failure changes nothing else.
-cpl_devg() {
-    G=/lib/dll/devg-carmine.so
-    [ -f "$USB/CPLSET/l1scale.on" ] && [ -f "$G" ] && [ ! -f "$USB/CPLOGS/devg-carmine.so" ] || return 0
-    [ -d "$USB/CPLOGS" ] || mkdir "$USB/CPLOGS" || return 0
-    if cp "$G" "$USB/CPLOGS/devg.new" && "$V" verify "$USB/CPLOGS/devg.new" "$G" &&
-        mv -f "$USB/CPLOGS/devg.new" "$USB/CPLOGS/devg-carmine.so"; then
-        echo "DEVG_COPIED"
-    else
-        rm -f "$USB/CPLOGS/devg.new"
-        echo "DEVG_COPY_FAILED"
-    fi
-    flush
-    return 0
 }
 
 # What the head unit has room for (free flash and HDD, RAM, CPU, running

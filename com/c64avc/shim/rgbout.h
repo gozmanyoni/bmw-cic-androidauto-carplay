@@ -42,7 +42,7 @@
 #define RGBOUT_FMT_ORDER(f) (((f) >> 8) & 3u)
 #define RGBOUT_FMT_SWAPC   0x400u
 #define RGBOUT_FMT_LIM     0x1000u
-/* CarPlay's l1scale.on 4: a picture 720 or 800 wide (HUP_SRC_OK) and exactly the host's height is written HUP_DST_W (1280) wide
+/* CarPlay's stretch: a picture 720 or 800 wide (HUP_SRC_OK) and exactly the host's height is written HUP_DST_W (1280) wide
  * (hup.h), and says so in the ycc word (RGBOUT_YCC_STRETCH); any other picture as without the bit. Order 0 only. */
 #define RGBOUT_FMT_STRETCH 0x2000u
 #define RGBOUT_FMT_YCC_ANY (RGBOUT_FMT_YCC422 | 0x300u | RGBOUT_FMT_SWAPC | RGBOUT_FMT_LIM)
@@ -50,9 +50,8 @@
 #define RGBOUT_FMT_OK(f)   (!((f) & ~(RGBOUT_FMT_YCC_ANY | RGBOUT_FMT_STRETCH)) && ((f) & RGBOUT_FMT_YCC422) && \
                             !(((f) & RGBOUT_FMT_STRETCH) && RGBOUT_FMT_ORDER(f)))
 #define RGBOUT_BPP         2u            /* bytes per pixel of the output */
-/* Host block +0x34 flags (0x1..0x8, 0x100..0x400 are Android Auto's in its copy of this file). Read by the measuring
- * build (C64_STAGE_TIMING) only; the normal build ignores the word. */
-#define RGBOUT_HF_TVOFREE  0x1000u       /* CPLSET/tvofree.on: shim.c withholds pictures from vdd while tvo has enough */
+/* Host block +0x34 flags (0x1..0x8, 0x100..0x400 are Android Auto's in its copy of this file). */
+#define RGBOUT_HF_TVOFREE  0x1000u       /* shim.c withholds pictures from vdd while tvo has enough */
 /* DSP block +0x78 ycc: the YCbCr conversion of the picture of done_seq; 0 before any picture of the session */
 #define RGBOUT_YCC_VALID     0x80000000u
 #define RGBOUT_YCC_OUT_FULL  0x1u        /* output full range (else limited) */
@@ -153,7 +152,9 @@ void rgbout_pump(uint8_t *io, uint32_t io_bytes);
 #if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
 /* measuring build: htime counts spent in rgbout_pump since the shim last took them (it clears it) */
 extern uint32_t rgbout_tm_pump;
-/* measuring build, right after a rgbout_picture that returned 1 (from the host block it read): the host's flags
+#endif
+#ifdef _TMS320C6X
+/* Right after a rgbout_picture that returned 1 (from the host block it read): the host's flags
  * (RGBOUT_HF_*; 0 when the block is not a valid, enabled one of this session); 1: `sent` is ahead of `decoded` */
 uint32_t rgbout_host_flags(void);
 int rgbout_behind(void);

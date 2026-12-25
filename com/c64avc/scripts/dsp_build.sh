@@ -49,12 +49,12 @@ mkdir -p "$O/obj"
 # STAGET=1: the measuring build with the decoder's stage times in the log ("avc: tm" lines, src/c64avc_timing.h).
 # Give it its own BUILD directory.
 STAGEP=; [ "${STAGET:-0}" = 1 ] && STAGEP="-DC64_STAGE_TIMING --asm_define=C64_STAGE_TIMING"
-# Optimisations, each off unless its variable is 1 (all off: the decoder as before):
+# Optimisations, each on unless its variable is 0:
 # C64_OPT_SCAN=1: the Annex-B start code scan (c64avc_dec.c find_start_code) 64 bytes at a time with word loads.
 # C64_OPT_L1P=1: the L1P-friendly order of the .c64avc_hot functions (shim/blob/blob_c64avc.cmd).
 OPTP=; LOPTP=
-[ "${C64_OPT_SCAN:-0}" = 1 ] && OPTP="$OPTP -DC64_OPT_SCAN"
-[ "${C64_OPT_L1P:-0}" = 1 ] && LOPTP="$LOPTP --define=C64_OPT_L1P"
+[ "${C64_OPT_SCAN:-1}" = 1 ] && OPTP="$OPTP -DC64_OPT_SCAN"
+[ "${C64_OPT_L1P:-1}" = 1 ] && LOPTP="$LOPTP --define=C64_OPT_L1P"
 [ -z "$OPTP$LOPTP" ] || echo "dsp_build: optimisations:$OPTP$LOPTP"
 CF=(-mv6400 -O3 --gcc --abi=coffabi --mem_model:data=far --mem_model:const=far
     $STAGEP $OPTP -DNDEBUG $IMGP
@@ -74,7 +74,7 @@ SRCS=("$ROOT/src/c64avc_tables.c" "$ROOT/src/c64avc_bitstream.c" "$ROOT/src/c64a
 for f in "$ROOT"/src/c64x/*.sa "$ROOT"/src/c64x/*.asm "$ROOT"/src/c64x/*.c; do
     [ -f "$f" ] && SRCS+=("$f")
 done
-# 720 or 800 -> 1280 across for l1scale.on 4 (rgbout.h RGBOUT_FMT_STRETCH)
+# 720 or 800 -> 1280 across for the stretch (rgbout.h RGBOUT_FMT_STRETCH)
 SRCS+=("$ROOT/shim/c64x/hup.c")
 pids=(); fail=0
 for s in "${SRCS[@]}"; do

@@ -348,7 +348,7 @@ uint32_t cpr_session_begin(void)
     LOGI(TAG, "stream session 0x%08X (mailbox bus 0x%08X); DSP clock block control on, period %u ms",
          (unsigned)s, (unsigned)g_phys, (unsigned)CPC_PERIOD_MS);
     if (flags)
-        LOGI(TAG, "tvofree: host flags 0x%x, a STAGET DSP blob withholds pictures "
+        LOGI(TAG, "tvofree: host flags 0x%x, the DSP withholds pictures "
              "from tvo while it has enough (avc: vw lines); other blobs ignore it and decode at most 25 pictures/s", (unsigned)flags);
     return s;
 }

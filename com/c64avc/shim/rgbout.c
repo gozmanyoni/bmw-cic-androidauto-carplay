@@ -588,7 +588,7 @@ static int host_ok(const uint32_t *h)
     return h[H_MAGIC] == RGBOUT_HOST_MAGIC && h[H_VERSION] == RGBOUT_VERSION && h[H_SESSION] == R.session;
 }
 
-#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
+#ifdef _TMS320C6X
 uint32_t rgbout_host_flags(void)
 {
     return R.have && host_ok(R.hb) && R.hb[H_ENABLE] ? R.hb[H_FLAGS] : 0u;

@@ -1,5 +1,5 @@
-/* Full screen from a 720 or 800 px wide CarPlay picture by Carmine's 2D engine (CPLSET/l1scale.on 4; cpl/README.md "Full screen
- * from a smaller picture"). The capture unit has no part in it.
+/* Full screen from a 720 or 800 px wide CarPlay picture by Carmine's 2D engine (the picture modes Balanced and
+ * Smooth; cpl/README.md "Full screen from a smaller picture"). The capture unit has no part in it.
  *
  *   DSP      widens each row to 1280 (com/c64avc/shim/c64x/hup.h, CPR_FMT_STRETCH) and writes the picture into one of
  *            three source surfaces in VRAM: 1280 x h, 4096 bytes a row
@@ -58,9 +58,9 @@ struct l1q_api {
 };
 extern struct l1q_api g_l1qapi;
 
-/* HMI thread, at each set-up of the route with the switch at 4. 1: ready. 0: the worker is getting ready, or it cannot be had. */
+/* HMI thread, at each set-up of the route in a stretched mode. 1: ready. 0: the worker is getting ready, or it cannot be had. */
 int l1_quad_start(void);
-/* Any thread, before the first set-up, with the switch at 4: the worker gets ready. Returns at once. */
+/* Any thread, before the first set-up, in a stretched mode: the worker gets ready. Returns at once. */
 void l1_quad_early(void);
 /* It is at that, or about to be. */
 int l1_quad_preparing(void);
@@ -72,7 +72,7 @@ int l1_quad_takes(unsigned h);
 uint32_t l1_quad_src_bus(int i);
 /* Destination i: its handle and its place in VRAM (L1DA). */
 gf_handle l1_quad_dst(int i, uint32_t *da);
-/* HMI thread, at a set-up with the switch not at 4: deletes the mark that a hang left (cpl_paths.h CPL_L1SCALE_MARK). */
+/* HMI thread, at a set-up in another mode: deletes the mark that a hang left (cpl_paths.h CPL_STRETCH_MARK). */
 void l1_quad_unmark(void);
 /* HmiMain is ending, by a signal (from its handler) or by exit() (0): no more drawing, and up to 20 ms for the worker to
  * give libgf's lock back, unless it is the worker that crashed. */

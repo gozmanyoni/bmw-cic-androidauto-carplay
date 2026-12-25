@@ -1,6 +1,6 @@
 /*
- * hup: 720 or 800 -> 1280 pixels across, for the chip's stretch (rgbout fmt bit RGBOUT_FMT_STRETCH, CarPlay's l1scale.on
- * 4): the DSP widens each row, Carmine's 2D engine then only has to add rows. Our own file (bmw-cic port).
+ * hup: 720 or 800 -> 1280 pixels across, for the chip's stretch (rgbout fmt bit RGBOUT_FMT_STRETCH, CarPlay's
+ * stretch): the DSP widens each row, Carmine's 2D engine then only has to add rows. Our own file (bmw-cic port).
  *
  * In and out: packed YCbCr 4:2:2 in yuvpack's order 0 (C1 Y0 C2 Y1). Rows do not depend on each other. The definition
  * (hup_ref, integer only, the C64x version gives the same bytes), for sw input pixels, pixel centres on pixel centres:

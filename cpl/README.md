@@ -101,7 +101,7 @@ both can be installed side by side.
    car's UI and the Apple CarPlay entry brings CarPlay back. Music, calls and Siri use the car's audio.
    (TODO: steps 1 and 3 are read from the code, not yet confirmed in a car; corrections welcome.)
 4. **Auto-open** starts CarPlay by itself when an iPhone is connected (off by default).
-5. Driver's side, GPS, frame rate and the rest: [Settings](#settings-on-the-cic-settings-button). Another phone:
+5. Picture, driver's side, GPS and the rest: [Settings](#settings-on-the-cic-settings-button). Another phone:
    [Phones](#phones).
 
 ## Stick settings (`CPLSET/`)
@@ -118,16 +118,15 @@ after that the car's own stay, whatever the stick has. The other files are for e
 | `buttons.txt` | see [Button remapping](#button-remapping-cplsetbuttonstxt) |
 | `phone.png`, `phone.default` | your own icon on the Phones page, and back to the default: see [Your own icon](#your-own-icon-cplsetphonepng) |
 | `nosvs.on` | see [Troubleshooting](#troubleshooting) |
-| `field50.on` | measurement mode only, see [Display cadence measurement](#display-cadence-measurement-cplsetfield50on) |
-| `tvofree.on` | experiment only, see [Decoding without tvo's pace](#decoding-without-tvos-pace-cplsettvofreeon) |
-| `res.txt` | experiment only: picture size asked from the iPhone, see [Full screen from a smaller picture](#full-screen-from-a-smaller-picture-cplsetl1scaleon-restxt) |
-| `usbfast.off` | present: a stopped USB controller is not got going within the session (see [Logs](#logs)); the session ends and USB is recovered by the next Connect |
-| `usbsmall.off` | present: USB transfers from the iPhone of up to 16384 bytes, as before, instead of 2048 (see [Logs](#logs)) |
 | `usbfs.on` | experiment only: the cable's USB at 12 Mbit/s, see [USB at full speed](#usb-at-full-speed-cplsetusbfson) |
-| `l1scale.on` | experiment only, with `4` in it: stretches a smaller picture to the full screen, same section |
 
 An experiment's file removed from the stick is removed from the car at the next install; `buttons.txt` and `phone.png` are only ever set.
 A `switches.list` on the stick names further switch files it manages.
+
+The switch files of the test builds, `l1scale.on`, `res.txt`, `field50.on`, `tvofree.on`, `usbfast.off` and `usbsmall.off`, are
+no longer read by anything. An install removes exactly these six from the car and ignores them on a stick, also when an old
+`switches.list` names them; what `l1scale.on`, `res.txt` and `tvofree.on` did is now part of the
+[picture modes](#picture-modes).
 
 ## Logs
 
@@ -141,7 +140,8 @@ normally reads `00000000`.
 
 The CIC's USB controller can stop during a wired session. In cars that happened 6 times in about 13 minutes of streaming,
 5 times in 12.8 minutes with the first build that stretched the picture, and twice in 4 minutes with the one after it.
-What causes it is not known. These did not cure it: transfers of at most 2048 bytes (`usbsmall.off` goes back to 16384);
+What causes it is not known. One later drive of 4.3 minutes (r1226a, Balanced) had none; at the earlier rate that happens by
+luck about once in 6 such drives, so it proves nothing. These did not cure it: transfers of at most 2048 bytes;
 register `6C`, which does nothing here; and two PCI settings (cache line size 32 bytes, latency timer 128): one hang in 0.8
 minutes with them, one in 3.2 minutes with the CIC's own, too few to compare, but not a cure, so they are left as the CIC
 has them. In the hang with them the controller wrote 512 bytes past the end of a receive buffer.
@@ -154,7 +154,7 @@ If the controller stops (`USB hangs` in `cicplay.log`), CarPlay switches the con
 without ending the session. A hang that shows in the controller's registers and lists as all recorded ones did is acted on
 after about 0.4 seconds, any other after two. If it does not take up its work again, or no
 data moves within 2.5 seconds after it did, the session ends and CarPlay connects again. In cars such attempts have not got one of 7 hangs going again, so further steps within the session (halting the
-controller, resetting it) are no longer tried. `CPLSET/usbfast.off` leaves out this step, too.
+controller, resetting it) are no longer tried.
 
 If that does not help (`the USB link is dead`), the session ends and the next Connect, automatic
 or not, shows "Restarting USB..." while it switches the phone's port off and on, a second time for longer if needed
@@ -222,43 +222,11 @@ each of the three, and the P macroblocks since the line before that the assembly
 inter with more than one reference picture, `8x8` P_8x8, `intra` intra. `avc: nref` is logged when a stream's
 `num_ref_idx_l0_active` (of its P slices) is first seen and when it changes. (The numbers above are only an example.)
 
-Decoder optimisations still being measured are off unless their variable is `1` (each passed into the container by
+The decoder's two optimisations, driven in cars since r1224p, are on unless their variable is `0` (each passed into the container by
 `tools/qnx630/build.sh`, see `com/c64avc/scripts/dsp_build.sh`): `C64_OPT_SCAN` (faster start code scan of each
-picture), `C64_OPT_L1P` (an L1P-friendlier order of the L2 code). For example
-`STAGET=1 C64_OPT_SCAN=1 C64_OPT_L1P=1 tools/qnx630/build.sh cpl --out /cic-repo/build/opt-safe`.
+picture), `C64_OPT_L1P` (an L1P-friendlier order of the L2 code).
 
-### Display cadence measurement (`CPLSET/field50.on`)
-
-A measurement mode, not for driving: with an empty file `field50.on` in the stick's `CPLSET/` (installed like
-`nosvs.on`; a later stick without it takes it off again) and logging on, each Connect offers the iPhone a small
-720x272 display (view area and safe area the same, the physical size unchanged) at `maxFPS` 50 whatever the frame rate setting
-says. The picture is shown small, at the top of the screen and centred; the rows below it keep whatever was there.
-`cicplay.log` then has a `field50: MEASUREMENT MODE` line with the offer, the `/info displays` sent and the phone's
-screen `SETUP stream request (screen)`; the size the phone really sends is in the `video-dsp` `SPS:` line, its frame
-rate in the `timing ring` lines (frames per 5 s). L1's set-up logs Carmine's display timing registers once (`field50:
-Carmine display 0`, raw, and the fields if the register layout is the Fujitsu GDC one: refresh = dot clock /
-((HTP + 1) x (VTR + 1)); `VDP` 479 confirms the layout).
-
-With a measuring DSP blob (`STAGET=1`, above) `cicaalive.log` also gets, every 5 s while the DSP's stock display
-engine (tvo) changes the picture it shows on its video port:
-
-```
-avc: fld n250 t5000 p5003 g11 u0 b 0 200 0 0 50 0 0
-```
-
-`n` changes of tvo's current picture record (two per displayed picture, see below), `t` the window in ms, `p` polls (one per 1 ms tick), `g` the longest gap
-between two polls in 0.1 ms, `u` intervals not counted because a poll gap in them was over 3 ms, then the time between
-two changes in bins of ms: `<=14 15-18 19-22 23-30 31-36 37-45 >45`. `n` is not a count of fields: the record changes
-twice per displayed picture. The line above is from a car: 250 changes in 5 s are 25 pictures/s, on a 60 Hz field grid
-(16.7 ms), where the changes come 1, 1, 1, 1 and 2 fields apart (200 in `15-18`, 50 in `31-36`) and the pictures stay
-for 2-3-2-2-3 fields. The bins are accurate only
-to about ±3 ms, and exact only when `g` is about 15 or less. A still screen fills the `>45` bin because the phone only
-sends pictures when the screen changes, so measure with a moving screen (e.g. a moving map). On the current output
-route this measures the DSP's video-port display cadence, not what reaches the screen, whose rate is in the `timing
-ring` and flip lines. The `avc: output WxH into frame pitch P/P rows R, sizes Y/C/C` line (once per stream) gives vdd's
-frame size: `Y` / 720 = 576 rows is PAL, 480 NTSC.
-
-A measuring blob also logs, every 5 s of decoding, what handing the pictures to vdd (BMW's decoder task) and tvo costs:
+Every build logs, with logging on, every 5 s of decoding, what handing the pictures to vdd (BMW's decoder task) and tvo costs:
 
 ```
 avc: vw n125 avg29000 max42000 rdy6/7 held0 given125 q125/29000 e3 f0
@@ -266,89 +234,60 @@ avc: vw n125 avg29000 max42000 rdy6/7 held0 given125 q125/29000 e3 f0
 
 `n` gaps from the end of a get-picture call with a picture to the next decode call, their average and maximum in µs;
 `rdy` the lowest and highest number of pictures ready in tvo at both ends of the gaps; `held` pictures not reported to
-vdd (only with `tvofree.on`, below), `given` pictures reported; `q` how many of the gaps began with the next picture
+vdd (see [Picture modes](#picture-modes)), `given` pictures reported; `q` how many of the gaps began with the next picture
 already sent, and the average of those; `e` get-picture calls that had no picture; `f` pictures reported by the 25-hold
-valve (below; also in `given`). A gap also contains the wait for the phone's next picture, so `q` is closer to the wait
+valve (also in `given`). A gap also contains the wait for the phone's next picture, so `q` is closer to the wait
 for a free tvo frame than `avg`, but it is only an upper bound: a picture counts as sent when the SH4 puts it in the host
 ring, so `q` includes the rest of its way to the DSP. (The numbers are only an example.)
 
-### Decoding without tvo's pace (`CPLSET/tvofree.on`)
+### Picture modes
 
-An experiment, not for driving, and not yet tried in a car. CarPlay's picture goes to the screen over PCI, but the
-decoder still reports every picture to vdd, which queues an unused frame to tvo. tvo takes 25 a second; once its queue
-is full, the decoder waits for it, so the screen gets no more than 25 pictures/s. With an empty file `tvofree.on` in
-the stick's `CPLSET/` (a later stick without it takes it off again) **and** a measuring DSP blob (`STAGET=1`), a picture
-that went out over PCI is reported only while tvo has fewer than 3 ready. As a safety valve, after 25 withheld pictures
-in a row one is reported all the same (should tvo have stopped for good, these fill its queue in the end). Any other
-blob ignores the file. It is read at the start of each stream; `cicplay.log` then has a `tvofree: EXPERIMENT` line. Use
-it with `field50.on` and a moving picture, and compare with a run without it. The `avc: vw` line needs decoding to go
-on, so the withheld pictures are also logged at once, when their total in the stream reaches 1, 2, 4, 8, 16, 32, 64 and
-then every 256:
+Settings > **Picture**. Each mode is one row of a table in the code, `src/common/cpl_picture.h`, the only place with these numbers:
 
-```
-avc: vh 32 rdy3 id819134e8
-```
+| Mode | Size asked from the iPhone | Offered, pictures/s | On the screen | Seen in cars |
+|---|---|---|---|---|
+| Sharp | 1280x480 | 20 | as it is | offered 25, the decoder managed 21 to 23 in motion and fell up to 11 pictures (0.15 to 0.6 s) behind; at 20 not driven yet |
+| Balanced (default) | 800x320 | 30 | stretched | r1226a, 4.3 minutes: 25.5 to 30.1 shown, at most 3 waiting |
+| Smooth | 720x240 | 30 | stretched | offered 50: r1224p sent 38 and r1225b 46 a second (median), only 30 were shown, 90 to 330 ms late on average; at 30 not driven yet |
 
-the total, the pictures ready in tvo, and the ID (hex) of the picture that vdd is not told about.
+The panel shows 59.3 pictures a second, so below 60 only 30 (and 20) are even steps. Smooth offers no more than Balanced: it has
+0.7 times the pixels, which is the lightest to decode, for the steadiest 30 when much moves.
 
-- Works: `held` is above 0, the flips go above 40/s at 720x272, `rdy` stays at 3 or below after the first line, and the
-  backlog (`sent` - `decoded`) stays low. Do not judge by `q` alone.
-- Does not work: the picture freezes within seconds of motion, the `avc: vh` lines stop at a fixed total (vdd may keep
-  something for every picture it is not told about), `vonly.warn.stalled` in `cicaalive.log`, or `rgb.dsp.stalled` in
-  `cicplay.log`. vdd's own error messages mostly do not show at the normal DSP debug level, so their absence says nothing.
-- To recover, remove `tvofree.on` from the stick, plug it in, and reboot the unit. Removing the file alone takes effect
-  only at the next stream session.
+A mode is taken once, at the start of a connection, and holds until its end. Whatever is set meanwhile counts from the next one.
+Screen mirroring has a size of its own (at most 1040x480, 25 pictures/s) and is never stretched. `cicplay.log` has the line
+`picture mode of this session: ...`.
 
-### Full screen from a smaller picture (`CPLSET/l1scale.on`, `res.txt`)
+BMW's own video output takes 25 pictures a second, and the DSP waits for it once its queue is full. In Balanced and Smooth a
+picture that went to the screen over PCI is therefore reported to it only while it has fewer than 3 ready; after 25 not reported
+in a row one is reported all the same. The numbers are in the `avc: vw` lines, and in `avc: vh 32 rdy3 id819134e8`: the total not reported so far (at 1, 2, 4 .. 64, then
+every 256), the pictures ready, and the picture's ID.
 
-Experiments. A smaller picture is decoded and sent faster, but is shown small. `l1scale.on` tries to have it stretched to
-the full screen by the CIC's own hardware. Both files are installed
-like `nosvs.on`: a later stick without them takes them off again. Try them parked, with `logs.on`.
+### Full screen from a smaller picture
 
-**`res.txt`** holds one size, `WxH` or `WxH@FPS`, for example `720x272` or `896x336@50`: the display offered to the
-iPhone at the next Connect. Width 640 to 1280 in steps of 16, height 240 to 480 and even, FPS 10 to 60 (rounded down to a
-step of 5). Without `@FPS` a size below 1280x480 gets 50; the rate replaces the setting. Anything else in the file is
-ignored with a warning and the normal offer is made. The physical size stays the same, so sizes near the panel's 8:3
-(720x272, 768x288, 800x320 nearly, 896x336, 960x360, 1024x384) are not distorted when stretched. `field50.on` alone still means
-720x272 at 50; with `res.txt` too, that size is measured. Screen mirroring keeps its normal size. `cicplay.log` has a
-`display size:` line; the size the phone really sends is in the `video-dsp` `SPS:` line.
+The DSP makes each row of an 800x320 or 720x240 picture 1280 wide, the graphics chip's 2D engine then makes 480 rows of it. With
+240 rows each one is shown twice; with 320 every two become three, the middle one half of each. A picture of any other size is
+shown as it is, centred. Each picture is kept on the screen for two of its refreshes (59.3 a second), for an
+even motion; that costs about 17 ms of delay. In a car the chip took 7 to 10 ms a picture on average for 800x320, waiting included, 42 at most.
 
-**`l1scale.on`** holds one digit. It is read when CarPlay is opened, needs `res.txt` (or `field50.on`) to have any
-effect, and does not stretch screen mirroring.
+The picture is stretched from the first one on. What that needs, video memory and a drawing context, is made at Connect,
+before the phone is there: two small drawings on memory that is not on the screen. No drawing is shown before the chip has
+reported it done, and one that is late is shown when it is done.
 
-| Text | Meaning |
-|---|---|
-| `4` | the stretch by the sound and video processor (width) and the graphics chip's 2D engine (height), below. Tried in a car with `720x240`: it works, about 30 pictures/s; a picture takes the chip 5 to 6 ms. (The 15 ms on average that the log gave while streaming were mostly CarPlay's own waiting.) |
-| `1` | the first try with the chip's up-scaler. Tried in a car: the picture was not enlarged. Only to compare. |
-| `2` | retired: the up-scaler in the camera's mode. Tried in a car: centred, not enlarged. Now the same as `0`, with a line in the log. |
-| `0`, empty or anything else | off (the last two with a warning in `cicplay.log`) |
-
-**To test:** `4` in `CPLSET/l1scale.on`, `720x240` or, sharper, `800x320@30` in `CPLSET/res.txt`, `logs.on`. Only pictures
-720 wide and 240 to 288 high, and 800x320, are stretched; any other size is shown as without the file. With 240 lines each
-one is shown twice, evenly, and the least data is sent; with `720x272` 208 of the 272 lines are shown twice. With `800x320`
-every two lines become three, the middle one half of each. It has not been tried in a car yet. It has 1.48 times the pixels
-of `720x240`; the graphics chip is estimated to take 4.8 ms a picture. Without `@30` the phone is offered 50 pictures/s.
-Offered 30 or fewer, each picture is kept on the screen for two of its refreshes (59.3 a second), for an even motion; that
-costs about 17 ms of delay.
-
-With `4` the picture is stretched from the first one on. There is no self-test any more: builds up to r1226a drew test
-pictures for 3 seconds first, and found the same way right in the car each time. What the stretch needs, video memory and a
-drawing context, is made at Connect, before the phone is there: two small drawings on memory that is not on the screen, about
-20 ms in the model (`quad: ready after ... ms`). No drawing is shown before the chip has reported it done. The registers of
-the reversing camera's capture are not touched.
-
-Trouble that passes never brings the small picture: the last stretched one stays, and the drawing is tried again every 20 ms
-until it, or a newer one, works. The small picture is left for these cases, each with a line in `cicplay.log`:
+If a drawing does not work out, the last picture stays and the drawing, or a newer one, is tried again every 20 ms. That has a
+limit: without any drawing done for 3 seconds, or with three in a row that took more than 0.4 seconds, the picture is shown
+small and centred instead. These cases, each with a line in `cicplay.log`, lead to the small picture:
 
 | Case | Until |
 |---|---|
 | the graphics chip hangs: 3 s without an end of the drawing, not idle once, nothing taken from its queue in the last 2 s of them; or its queue is full and stands still for 2 s | the CIC's second start after that |
+| no drawing done for 3 s, whatever the reason; three in a row later than 0.4 s | CarPlay is opened again |
 | its surfaces, the drawing context or the chip's registers cannot be had | CarPlay is opened again |
 | the chip, idle, leaves nothing in any part of video memory at the start | CarPlay is opened again |
 | BMW's driver writes other commands than expected | CarPlay is opened again |
-| while pictures are shown, at least 10 tries in a row and 3 s: drawings refused, nothing drawn, or the driver's lists too short | CarPlay is opened again |
 | `h264blob.bin` does not widen the pictures (3 in a row): not of the same build | CarPlay is opened again |
 | the CIC's screen restarted twice in the middle of such a drawing | the CIC restarts |
+
+These limits have only been tested with a model of the chip on a computer.
 
 `cicplay.log` has:
 
@@ -358,7 +297,7 @@ until it, or a newer one, works. The small picture is left for these cases, each
 - `quad: ready after ... ms: pictures are stretched from the first one on`.
 - `quad: not ready yet: the set-up waits for it`: CarPlay was opened before that; the first picture waits, 3.5 s at most.
 - `quad: RESULT: OFF: ...` and `quad: GIVEN UP: ...`: the cases above.
-- `quad: ...: this picture is not drawn, the last one stays, tried again`: at most every 5 seconds, with the number of tries.
+- `quad: ...: this picture is not drawn yet, the last one stays`: at most every 5 seconds, with the number of tries.
 - `quad: not in memory zone 1: another one is tried`: the chip was idle but had left nothing there. Not a hang.
 - `quad: not done ... ms after it was sent` and the line after it: the chip's status, command error and count of list words,
   and what is in memory at the marker.
@@ -376,18 +315,15 @@ until it, or a newer one, works. The small picture is left for these cases, each
   and stretched, before the next picture could come.
 
 **If something goes wrong.** Should the graphics chip hang on such a drawing, the CIC's screen can freeze until the CIC
-restarts. Only when a hang has been seen, a small file is written to the hard disk, `/mnt/hbdebug/cpl/l1scale.test`, and
+restarts. **Sharp** never uses the chip that way. Only when a hang has been seen, a small file is written to the hard disk, `/mnt/hbdebug/cpl/l1scale.test`, and
 nothing more is given to the chip. At the CIC's next start the file is deleted and the picture stays small, so that CarPlay
 can be used even if the chip should hang each time; at the start after that the stretch is tried again. No other event leaves
 such a file: not a power loss or the ignition at any moment, not a crash. Files left by earlier builds, and one that was cut
-off, are deleted and do not count. A stick without `l1scale.on` (or with `0` in it) deletes the file when CarPlay is opened.
+off, are deleted and do not count. Opening CarPlay in **Sharp** deletes the file of a hang in an earlier start.
 
-If the CIC's screen restarts twice in the middle of such a drawing (each takes well under a millisecond), `4` does nothing
+If the CIC's screen restarts twice in the middle of such a drawing (each takes well under a millisecond), nothing is stretched
 until the CIC has restarted fully. Other crashes do not count. The log tells at the next start of CarPlay which it was:
 `quad: HmiMain ended before: ...`.
-
-To undo everything, remove the files from the stick, plug it in, then restart the CIC yourself (an install that only
-removes settings does not do it); the registers do not survive a restart.
 
 ## Uninstalling
 
@@ -485,12 +421,12 @@ switches on or off, and rows that show their value and open a page of BMW's radi
 
 | Row | In `/mnt/hbdebug/cpl` | Takes effect |
 | --- | --- | --- |
+| Picture: Sharp, Balanced (default), Smooth | `settings.txt`: `picture` 0, 1, 2, see [Picture modes](#picture-modes) | from the next connection |
 | Logging | `logs.on` (on) | `plugin.log` and `cicplay.log` at once, also during a session; the other logs from the next Connect |
 | Auto-open | `autostart.off` (off) | at once |
 | Dark mode | `dark.txt` | see [Dark mode](#dark-mode) |
 | Driver's side: Left, Right | `settings.txt`: `drive` 0, 1 | from the next connection |
 | Send car position to iPhone | `gps` 1 (default), 0: the iPhone is not told that the car has a position | from the next connection |
-| Frame rate: 10, 15, 20, 25 (default), 30 fps | `fps`, the highest offered to the iPhone (5..60 in steps of 5) | from the next connection |
 | Charging by cable: Off, 100, 500 (default) mA | `charge_ma` 0..500, the current offered to a wired iPhone; worth trying lower if the link drops after connecting | from the next connection |
 | Disconnect delay: 0 to 30 s, 5 by default | `offdelay_s`, from the car switched off to CarPlay's disconnect | at once |
 | CIC messages over CarPlay | `popups` 0 (default), 1, see [below](#cic-messages-over-carplay) | after a restart of the CIC |
@@ -499,8 +435,9 @@ switches on or off, and rows that show their value and open a page of BMW's radi
 `settings.txt` is written beside the old one and renamed, lines of other keys stay, and a missing or impossible value is
 the default. It also has `name`, the car's name on the iPhone (`BMW`; 1 to 31 ASCII characters), which no page changes yet.
 The files of earlier versions (`maxfps.txt`, `drive.txt`, `charge.txt`, `offdelay.txt`, `popups.on`, `name.txt`) are taken
-over at the first start and deleted once `settings.txt` has been read back with them. While an experiment's `res.txt` or
-`field50.on` is there, which bring a frame rate of their own, the Frame rate row says so instead of a number. The rows
+over at the first start and deleted once `settings.txt` has been read back with them. The
+frame rate of earlier versions (`maxfps.txt`, or `fps` in `settings.txt`) becomes a picture mode: below 25 Sharp, above 30
+Smooth, else Balanced. The rows
 and pages are in `cpl_settings_hmi.h`; CPPlugin.so hands actions 700 to 739 on without knowing them, so a new one needs
 no change on the flash.
 

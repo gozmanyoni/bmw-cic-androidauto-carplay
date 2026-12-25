@@ -75,7 +75,7 @@
 #define OUT_AGAIN_MS 250
 #define OUT_STOOD_MS 1000                /* a round takes 0.4 s at most: over that this process stood still */
 #define OUT_SURE_MS 2000
-/* The largest bulk IN transfer, NCM and usbmux, unless CPL_USBSMALL_OFF: also the smallest NTB size a host may ask for.
+/* The largest bulk IN transfer, NCM and usbmux: also the smallest NTB size a host may ask for.
  * One full-size frame makes an NTB of three full packets and a short one; the recorded hangs all came with a transfer of
  * four full packets or more. */
 #define CP_USB_SMALL_IN 2048
@@ -211,7 +211,7 @@ static volatile unsigned g_outs[2];         /* completed bulk OUT: NCM, usbmux (
 static int64_t g_out_since[2];              /* under g_mx: since when a write is out, as g_outs; 0: none */
 static int64_t g_stalled_at;                /* under g_mx: when a write that had been out for STALL_MS ended with an error */
 static unsigned g_hangs, g_moved;           /* under g_mx: hangs, and those that ended with data moving again */
-static size_t g_in_size;                    /* CP_USB_SMALL_IN or FS_IN, or 0 */
+static size_t g_in_size;                    /* CP_USB_SMALL_IN or FS_IN; 0 before the first session */
 static volatile uint32_t g_in_bytes[2], g_out_bytes[2];   /* NCM, usbmux; each by one thread at a time */
 static volatile int g_slow;                 /* the open phone runs at full speed: an OHCI has it, the EHCI shows nothing */
 
@@ -1712,7 +1712,7 @@ static int unstick(struct qdev *q, struct xfer *x, unsigned n)
 {
     uint32_t in0 = g_last_in, out0 = g_last_out;
     int64_t t0;
-    int nth, rc, off, el = 0, ok = 0, ended = 0, again, in_ms = -1, out_ms = -1;
+    int nth, rc, el = 0, ok = 0, ended = 0, again, in_ms = -1, out_ms = -1;
     struct unstick_look look;
     pthread_mutex_lock(&g_mx);
     if (g_unstick_on || g_unstick_n != n) {
@@ -1748,14 +1748,11 @@ static int unstick(struct qdev *q, struct xfer *x, unsigned n)
     look.x = x;
     look.in0 = in0;
     look.out0 = out0;
-    off = access(CPL_USBFAST_OFF, F_OK) == 0;
     t0 = now_ms();
     pthread_mutex_lock(&g_mx);
-    g_unstick_at = off ? 0 : t0;
+    g_unstick_at = t0;
     pthread_mutex_unlock(&g_mx);
-    if (off) {
-        cp_hangrec(CP_LOG_WARN, TAG, "left alone (" CPL_USBFAST_OFF "): on to the recovery by the port");
-    } else if ((rc = cp_ehci_fast_unwedge(unstick_moved, &look)) != 1) {
+    if ((rc = cp_ehci_fast_unwedge(unstick_moved, &look)) != 1) {
         cp_hangrec(CP_LOG_ERROR, TAG, "the controller %s%s", rc == 0 ? "does not get going" : "was left alone",
                    q->gone ? ": the iPhone is gone" : ": on to the recovery by the port");
     } else {
@@ -2578,9 +2575,8 @@ static struct cp_usb *finish_open(struct qdev *q, const struct cfg_info *f,
         goto fail;
     u->q = q;
     g_slow = f->mux_in.mps < 512;
-    g_in_size = g_slow ? FS_IN : access(CPL_USBSMALL_OFF, F_OK) == 0 ? 0 : CP_USB_SMALL_IN;
-    LOGI(TAG, "%s speed: bulk IN transfers of up to %d bytes%s", g_slow ? "full" : "high",
-         g_in_size ? (int)g_in_size : 16384, g_in_size ? "" : " (" CPL_USBSMALL_OFF ")");
+    g_in_size = g_slow ? FS_IN : CP_USB_SMALL_IN;
+    LOGI(TAG, "%s speed: bulk IN transfers of up to %d bytes", g_slow ? "full" : "high", (int)g_in_size);
     g_outs[0] = g_outs[1] = 0;
     g_in_log[0].n = 0;                   /* else the last session's, if NCM does not start */
     pthread_mutex_lock(&g_mx);

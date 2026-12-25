@@ -40,7 +40,7 @@
 #define L1R_DCM1 (0x100u / 4)         /* layer enables; devg-carmine's bit for gf layer n is 1 << (23 - n): L1E bit 17 */
 #define L1_DCM1_L1E (1u << 17)
 #define L1R_DCM2 (0x104u / 4)       /* bit 0 RUM (registers apply at a vsync), bit 1 RUF (apply at the next one) */
-#define L1R_L1EM (0x120u / 4)       /* bits 25-24 VMAG (l1_scale.h); bits 12-0 CAOFS (capture offset, must stay 0) */
+#define L1R_L1EM (0x120u / 4)       /* bits 25-24 VMAG (0 here); bits 12-0 CAOFS (capture offset, must stay 0) */
 #define L1EM_CAOFS_MASK 0x1fffu
 #define L1R_L1WP (0x124u / 4)
 #define L1R_L1WS (0x128u / 4)
@@ -163,19 +163,15 @@ void l1_assert(const char *why);
  * as before. The window is not written here: l1_flip writes it with each picture's surface, in the same register
  * update, from the width the DSP reports with that picture (CPR_YCC_W). This width stands in only when the DSP does
  * not report one. Takes no lock and never waits.
- * With CPLSET/l1scale.on (CPL_L1SCALE_ON) a picture smaller than the panel is not shown in such a window but stretched to
- * the full screen by Carmine's up-scaler, which needs the height h too. 0, 0: not known. */
+ * The stretch (l1_quad.h) needs the height h too. 0, 0: not known. */
 void l1_set_size(unsigned w, unsigned h);
 /* Before the stream is opened: 1 for screen mirroring's, whose picture has the phone's shape and is never stretched. No
  * lock either. */
 void l1_set_mirror(int on);
-/* l1scale.on 2 (l1_capmode.h): how the DSP is to write the surfaces. stride: their row length, 0: no wish (the surfaces'
- * own); single: >= 0: all pictures into that surface, -1: all three in turn. commit (rgb_route.c configure(), the DSP
- * idle and the flip thread paused): this is what the DSP does from the next flip on. */
+/* Where the DSP is to write the pictures. commit (rgb_route.c configure(), the DSP idle and the flip thread paused): this
+ * is what it does from the next flip on. */
 struct l1_layout {
-    uint32_t stride;
-    int single;
-    unsigned quad;                  /* l1scale.on 4: > 0: 1280 x this into l1_quad.h's source surfaces, not into L1's */
+    unsigned quad;                  /* > 0: 1280 x this into l1_quad.h's source surfaces, 0: as they are into L1's */
 };
 void l1_layout(struct l1_layout *l, int commit);
 /* cicplay's worker, at each Connect, before the phone or the plugin hears of the display: if its mode is a stretched one
@@ -185,11 +181,6 @@ void l1_quad_offer(unsigned w, unsigned h, unsigned fps);
 int l1_quad_paced(void);
 /* 1: the picture to come is to be stretched, and that is not ready yet. */
 int l1_quad_pending(void);
-/* 1: L1 shows our surface through the capture unit: l1_timer has to go on looking whether BMW wants that. */
-int l1_cap_live(void);
-/* As early as possible in a process: puts the capture unit's registers back if an earlier process was killed with ours
- * in them. Nothing without its record (cpl_paths.h CPL_L1CAP_SAVE). */
-void l1_cap_repair(const char *when);
 /* HmiMain's show lists on display 0 so far (through the hook; the plugin's own, by dlsym, are not counted). The
  * plugin re-shows its list only when this count changes, since blindly re-showing blanks L1 each time. */
 unsigned long l1_hmi_shows(void);
@@ -227,8 +218,6 @@ void l1_test_reset(void);
 extern void (*l1_test_ruf_hook)(void);
 /* Host tests: display 0's register page (L1_REG_SPAN bytes) instead of BAR3 + L1_REG_DISP0; NULL: none (set-up refused). */
 void l1_test_regs(volatile uint32_t *page);
-/* Host tests: capture unit 0's register page (NULL: mapping fails) and the clock enable register's value. */
-void l1_test_cap(volatile uint32_t *page, uint32_t cken);
 #endif
 
 #endif

@@ -43,10 +43,10 @@
 #define CPR_FMT_ORDER(o) (((uint32_t)(o) & 3u) << 8)
 #define CPR_FMT_SWAPC    0x400u
 #define CPR_FMT_LIM      0x1000u
-/* l1scale.on 4 (l1_quad.h): the DSP writes a picture 720 or 800 wide and exactly height high 1280 wide, and says so in its ycc
+/* The stretch (l1_quad.h): the DSP writes a picture 720 or 800 wide and exactly height high 1280 wide, and says so in its ycc
  * word (CPR_YCC_STRETCH); any other picture as without the bit. Order 0 only. */
 #define CPR_FMT_STRETCH  0x2000u
-/* Host block +0x34 (CPR_H_FLAGS): the CPL_TVOFREE_ON experiment (the DSP's RGBOUT_HF_TVOFREE). */
+/* Host block +0x34 (CPR_H_FLAGS): the picture mode's tvofree (cpl_picture.h; the DSP's RGBOUT_HF_TVOFREE). */
 #define CPR_HF_TVOFREE   0x1000u
 /* DSP block +0x78 (CPR_D_YCC), the YCbCr parameters of the picture of done_seq: */
 #define CPR_YCC_VALID    0x80000000u

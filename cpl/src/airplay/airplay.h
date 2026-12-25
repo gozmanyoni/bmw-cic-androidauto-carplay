@@ -104,9 +104,6 @@ struct airplay_config {
      * support only (no touch feature, no touchscreen HID device). Apple's spec: the display features decide the UI
      * iOS presents. Without it: touchscreen primary, knob and high-fidelity touch. */
     bool knob_primary;
-    /* Measurement runs: log the main screen's SETUP stream request and /info's display list at INFO (normally
-     * DEBUG / not at all). Default false. */
-    bool log_video_setup;
     /* Offer microphone input formats and accept airplay_mic_send(). */
     bool microphone;
     /* 44100 or 48000 (default): the rate offered for entertainment audio. */

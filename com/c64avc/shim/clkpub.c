@@ -64,11 +64,7 @@ void clkpub_host_set(uint32_t addr, uint32_t value)
 #pragma DATA_ALIGN(blk, 128)
 #pragma DATA_ALIGN(stack, 8)
 static uint32_t ctl[32], ctl2[32], blk[32];
-#ifdef C64_STAGE_TIMING
-static uint8_t stack[4096];                 /* measuring build: the task also logs the "avc: fld" line */
-#else
 static uint8_t stack[2048];
-#endif
 #else
 static uint32_t ctl[32] __attribute__((aligned(128))), ctl2[32] __attribute__((aligned(128)));
 static uint32_t blk[32] __attribute__((aligned(128)));
@@ -88,62 +84,6 @@ uint32_t clkpub_period(void) { return K.period ? K.period : CLKPUB_PERIOD_MS; }
 /* htime counts -> microseconds (62.5 counts per us, inferred) */
 static uint32_t ht_us(uint32_t t) { return t / 125u * 2u + (t % 125u) * 2u / 125u; }
 
-#if defined(_TMS320C6X) && defined(C64_STAGE_TIMING)
-/* Measuring build: the task wakes every tick (1 ms) instead of every period, samples tvo's current-display record
- * (pointer and its PTS, the words fill() snapshots, with interrupts off for the reads as there) into fldstat.h's
- * counters, logs them every 5 s while the picture changes, and runs clkpub_pass once per period as before. No new
- * task, no interrupt, no hook in the stock firmware: only more wake-ups of this one (priority 14). */
-#include "fldstat.h"
-typedef uint32_t (*htime_fn)(void);
-#define HTIME() (((htime_fn)IMG_HTIME)())
-static fldstat_t FS;
-
-static void fld_sample(uint32_t dt_us)
-{
-    uint32_t key, cur, pts;
-    key = HWI_OFF();
-    cur = RDW(IMG_TVO_CUR_DISPLAY);
-    pts = cur >= 0x80000000u && cur < 0x82000000u ? RDW(cur + 0x40u) : 0xffffffffu;
-    HWI_RESTORE(key);
-    fld_poll(&FS, dt_us, cur, pts);
-    if (!fld_window_done(&FS))
-        return;
-    /* n changes, t window ms, p polls, g longest poll gap 0.1 ms, u intervals not binned; bins (ms):
-     * <=14 15-18 19-22 23-30 31-36 37-45 >45. Under 75 characters. */
-    if (FS.n)
-        LOG((L, "avc: fld n%d t%d p%d g%d u%d b %d %d %d %d %d %d %d", FS.n, FS.since_win / 1000u, FS.polls,
-             FS.gap_max / 100u, FS.u, FS.b[0], FS.b[1], FS.b[2], FS.b[3], FS.b[4], FS.b[5], FS.b[6]));
-    fld_window_reset(&FS);
-}
-
-static void clk_task(void)
-{
-    uint32_t last, now, d, dt, since = 0, wakes = 0;
-    fld_init(&FS);
-    last = HTIME();
-    for (;;) {
-        pcim_sleep(1u);
-        now = HTIME();
-        /* htime is read without a lock and can step back by up to one tick (as in pcim.c's ht_since): count 0 then
-         * and keep last, so the next interval is measured from the later reading and nothing is counted twice */
-        d = now - last;
-        if (d >= 0x80000000u)
-            dt = 0;
-        else {
-            dt = ht_us(d);
-            last = now;
-        }
-        fld_sample(dt);
-        since += dt;
-        /* also by wake-ups, so the clock block is published even if htime stops advancing */
-        if (since >= clkpub_period() * 1000u || ++wakes >= clkpub_period()) {
-            since = 0;
-            wakes = 0;
-            clkpub_pass();
-        }
-    }
-}
-#else
 static void clk_task(void)
 {
     for (;;) {
@@ -151,7 +91,6 @@ static void clk_task(void)
         clkpub_pass();
     }
 }
-#endif
 
 void clkpub_session(uint32_t session, uint32_t mbox)
 {

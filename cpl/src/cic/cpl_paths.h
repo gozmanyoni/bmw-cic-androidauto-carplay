@@ -273,23 +273,11 @@
 #define CPL_WIDE_WIDTH 1280
 #define CPL_WIDE_MM_W 209
 #define CPL_WIDE_MM_H 78
-#define CPL_L1SCALE_ON CPL_DIR "/l1scale.on"
 /* On the hard disk, written only when the graphics chip was seen to hang on
  * such a drawing: the stretch stays off in the CIC's next start, which deletes
  * it (l1_quad.c). Also deleted, at a later start of the CIC, when CarPlay is
  * opened without the stretch, and when it is an older build's. */
-#define CPL_L1SCALE_MARK CPL_DIR "/l1scale.test"
-/* RAM: the capture unit's registers from before that mode 2, while it has them:
- * put back at the next start if HmiMain was killed meanwhile. */
-#define CPL_L1CAP_SAVE "/dev/shmem/cpl.l1cap"
-/* Exists: a stopped USB controller is not got going within the session
- * (usb_recover_qnx.h, cp_ehci_fast_unwedge); the session ends and the next
- * Connect recovers USB. Looked at on each hang. */
-#define CPL_USBFAST_OFF CPL_DIR "/usbfast.off"
-/* Exists: no small USB IN transfers (NTBs and usbmux reads of 2048 bytes,
- * CP_USB_SMALL_IN in usb_qnx.c), but of 16384 as before. Read at each wired
- * connect. */
-#define CPL_USBSMALL_OFF CPL_DIR "/usbsmall.off"
+#define CPL_STRETCH_MARK CPL_DIR "/l1scale.test"
 /* Exists: an experiment, USB at full speed (12 Mbit/s) for the cable: at a
  * wired connect the iPhone's port goes from the EHCI to its OHCI companion
  * (usb_recover_qnx.h, cp_ehci_to_companion), and back at the session's end.

@@ -1,0 +1,18 @@
+# CarPlay for the CIC: changes
+
+## 2026.12.25 (r1227)
+
+- Settings > **Picture**: Sharp (full size, fewer pictures), Balanced (the default) and Smooth (softer, lightest to decode,
+  steadiest motion) take the place of the frame rate. A frame rate chosen before is turned into the nearest mode. It counts from the next connection.
+- Balanced and Smooth fill the screen by the CIC's own hardware, from the first picture on. If that does not work, the
+  picture is shown small and centred instead.
+- Settings has its own pages, with everything in one file, `settings.txt`.
+- The switch files of the test builds are gone, from the code and, by the next install, from the car: `l1scale.on`, `res.txt`,
+  `field50.on`, `tvofree.on`, `usbfast.off`, `usbsmall.off`.
+
+Not proven in a car yet:
+
+- Sharp at its new rate of 20, and Smooth at its new rate of 30.
+- That the USB hangs are gone. The last test drive had none, but 4.3 minutes are too few to tell.
+- `usbfs.on` (USB at 12 Mbit/s), an experiment, off unless the file is on the stick.
+- The way back to the small picture: only tested on a computer.
