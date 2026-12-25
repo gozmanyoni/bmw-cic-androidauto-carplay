@@ -1,0 +1,66 @@
+# Compiles CarPlay (cpl/) for the CIC and runs the tests that need no car.
+#
+# The compiler is the public GCC 13 toolchain of cpl/README.md, "Optional GCC 13 build for SH4": QNX's own SDK cannot be
+# used here. The H.264 decoder blobs (com/c64avc) need TI's compiler, so the stick made here has no decoder and a
+# placeholder icon: it shows that the code builds, is not for a car, and is therefore not uploaded.
+name: Build
+
+on:
+  push:
+    branches: [main-cpl]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cpl:
+    name: CarPlay (GCC 13, no decoder)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container: ghcr.io/ubis/qnx6-sh4-toolchain@sha256:84d34bde358ae10334d38c4f8dbef62e87d48dbfb03b9d2bb9088d48e932ad7a
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1    # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - name: Build
+        env:
+          CPL_UBIS: '1'
+          ICONS_DIR: /tmp/ci-icons
+        run: |
+          mkdir -p "$ICONS_DIR"
+          python3 cpl/tools/phone_icon.py "$ICONS_DIR/placeholder.png"
+          python3 cpl/tools/build.py --no-blob --out /tmp/cpl-ci-output
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1    # v7.0.1
+        with:
+          submodules: true
+          fetch-depth: 0    # test_about.py compares the credits with the git authors
+          persist-credentials: false
+      - name: Install test dependencies
+        run: |
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install cryptography
+      - name: Run tests
+        run: |
+          failed=0
+          for t in cpl/tools/test_*.py aa/tools/test_*.py; do
+            # needs a stock DSP image from a CIC, which is BMW's and not in the repo
+            [ "$t" = aa/tools/test_hd_profiles.py ] && continue
+            echo "::group::$t"
+            /tmp/venv/bin/python "$t" && ok=1 || ok=0
+            echo "::endgroup::"
+            [ "$ok" = 1 ] || { echo "::error file=$t::$t failed"; failed=1; }
+          done
+          exit $failed
