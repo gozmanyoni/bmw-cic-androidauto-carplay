@@ -2227,6 +2227,7 @@ static void *worker(void *arg)
         iap2 = iap2_wired_start(usb.carkit, &wc, mfi, &icb, &s);
         if (!iap2) {
             LOGE(TAG, "iAP2 (wired) did not start");
+            cp_usb_qnx_not_the_link("iAP2 did not start");
             snprintf(g_result, sizeof(g_result), "%s", CPL_MSG_RESULT_IAP2);
             status(CPL_MSG_IAP2_ERROR);
             goto stop;

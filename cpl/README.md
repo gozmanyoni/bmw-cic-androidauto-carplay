@@ -147,8 +147,8 @@ seconds.
 
 If the controller stops (`USB hangs` in `cicplay.log`), CarPlay switches the controller's list of transfers off and on once,
 without ending the session. A hang that shows in the controller's registers and lists as all recorded ones did is acted on
-after about 0.4 seconds, any other after two. If no data moves 0.3 seconds later, the session ends and CarPlay connects
-again. In cars such attempts have not got one of 7 hangs going again, so further steps within the session (halting the
+after about 0.4 seconds, any other after two. If it does not take up its work again, or no
+data moves within 2.5 seconds after it did, the session ends and CarPlay connects again. In cars such attempts have not got one of 7 hangs going again, so further steps within the session (halting the
 controller, resetting it) are no longer tried. `CPLSET/usbfast.off` leaves out this step, too.
 
 If that does not help (`the USB link is dead`), the session ends and the next Connect, automatic
@@ -184,7 +184,10 @@ So expect a softer or slower picture in motion. Whether iOS runs CarPlay at this
 
 - At each wired Connect, once the phone is back in CarPlay mode and before anything else is opened. The port is only handed over
   if it is the one port in use: nothing may be plugged into the car's other USB port, which is never touched.
-- If the phone is not back in 10 seconds, or CarPlay does not come up: high speed again, until the CIC's screen restarts.
+- If the phone is not back in 10 seconds, transfers fail before CarPlay is up, or the phone does not connect to AirPlay: high
+  speed again, until the CIC's screen restarts. After a failure with no reason seen, full speed is tried once more at the next
+  Connect. "Don't Trust" on the phone, or a phone that waits to be unlocked, does not count.
+- `io-usb` is never restarted for a phone at full speed, and only its own port's power is ever switched.
 - At the session's end the port goes back, and the phone shows up once more at high speed. If the CIC's screen restarts in
   between, that is done at the next Connect (or when Auto-open looks for a phone); unplugging the phone does it, too.
 - The recovery from hangs above does not apply; a transfer that stands still for 5 seconds ends the session.

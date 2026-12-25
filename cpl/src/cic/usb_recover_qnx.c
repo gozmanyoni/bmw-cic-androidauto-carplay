@@ -1574,6 +1574,20 @@ int cp_ehci_companion_has(int port)
     return has;
 }
 
+int cp_ehci_port_lost(int port)
+{
+    volatile uint32_t *r;
+    unsigned op = 0;
+    int pci, lost = -1;
+    if (port < 0 || !(r = ehci_open(&pci, &op)))
+        return -1;
+    if ((unsigned)port < ehci_ports(r))
+        lost = (PORT_RD(&r[op + PORTSC + port]) & (PORT_CONNECTED | PORT_ENABLED | PORT_OWNER | PORT_RESET)) ==
+               PORT_CONNECTED;
+    ehci_close(r, pci);
+    return lost;
+}
+
 int cp_ehci_port_back(int port)
 {
     volatile uint32_t *r, *p;
@@ -1905,6 +1919,12 @@ int cp_ehci_to_companion(int *port)
 }
 
 int cp_ehci_companion_has(int port)
+{
+    (void)port;
+    return -1;
+}
+
+int cp_ehci_port_lost(int port)
 {
     (void)port;
     return -1;

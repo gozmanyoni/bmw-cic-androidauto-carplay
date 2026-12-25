@@ -60,6 +60,9 @@ int cp_ehci_to_companion(int *port);
 /* Who has the port: 1 = the companion, with something on it, 2 = the companion, with nothing on it (yet), 0 = the EHCI,
  * -1 = not known. */
 int cp_ehci_companion_has(int port);
+/* 1 = something is connected to the EHCI's port that io-usb has not taken up (not enabled), 0 = not so, -1 = not known.
+ * What io-usb has enabled is not waiting: it may be another device by now. */
+int cp_ehci_port_lost(int port);
 /* Takes the port back (the phone then comes back at high speed): 0, also if the EHCI had it already, or -1. */
 int cp_ehci_port_back(int port);
 /* The port an earlier process gave to the companion and did not take back (it was killed; the note is in RAM), else -1. */

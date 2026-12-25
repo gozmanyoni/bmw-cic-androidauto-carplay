@@ -42,12 +42,16 @@ void cp_usb_qnx_on_restart(void (*hook)(int up));
 
 /* Full speed (cpl_paths.h CPL_USBFS_ON): the opened phone's USB runs at 12 Mbit/s, not at high speed. */
 int cp_usb_qnx_slow(void);
-/* CarPlay is there on the opened phone. Without this call a session that we put at full speed counts as failed, unless
- * the phone was unplugged or the open's cancelled() says so: high speed from then on, until HmiMain restarts. */
+/* CarPlay is there on the opened phone. A session that we put at full speed and that ends without this call, not unplugged
+ * nor cancelled (the open's cancelled()), ends full speed until HmiMain restarts if transfers failed or after
+ * cp_usb_qnx_no_carplay(); for no reason seen here only the second time in a row. */
 void cp_usb_qnx_came_up(void);
 /* CarPlay did not come up in time. At full speed cp_usb_qnx_hung() is then 2 after the session: Connect again. */
 void cp_usb_qnx_no_carplay(void);
-/* 1, once, after such a failed session. */
+/* CarPlay will not come up, for a reason that has nothing to do with USB's speed (why, a literal): such a session does not
+ * count, unless transfers failed, too. Before it is closed. */
+void cp_usb_qnx_not_the_link(const char *why);
+/* 1, once, after such a failed session (not after cp_usb_qnx_not_the_link's); the next open is then at high speed. */
 int cp_usb_qnx_slow_failed(void);
 
 /* Since the last cp_usb_qnx_open() had its phone. */
