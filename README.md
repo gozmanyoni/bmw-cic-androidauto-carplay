@@ -9,8 +9,8 @@ used with the iDrive controller and the car's own speakers. No extra screen or v
 
 This fork works mainly on CarPlay: a smoother full-screen picture, recovery when USB stops, and settings on the CIC's screen.
 
-**Current CarPlay version: 2026.12.25** ([what changed](cpl/CHANGELOG.md)). It is about to have its first drive; there is no
-result yet. See [Tested on](#tested-on).
+**Current CarPlay version: 2026.12.26** ([what changed](cpl/CHANGELOG.md)). It differs from 2026.12.25, now on its first drive,
+only in its Settings menu; there is no result yet. See [Tested on](#tested-on).
 
 > [!WARNING]
 > This is unofficial software for a car's head unit. You install it **at your own risk**. Set things up while parked.
@@ -87,7 +87,7 @@ This fork has been driven on **one unit**, always with an iPhone on a **USB cabl
 
 | Build | Picture | Result in the car |
 |---|---|---|
-| **2026.12.25** | all three modes | **No result yet** |
+| **2026.12.25** | all three modes | On its first drive now, **no result yet**. 2026.12.26 differs only in its Settings menu. |
 | r1226a, the one before | 800x320, 30 offered | One session of 4.3 minutes: 25.5 to 30.1 pictures a second, 0 USB hangs |
 | r1224p, r1225b | 720x240, 50 offered | About 30 pictures a second shown; USB hangs |
 | 2026.12.16, 2026.12.19 | 1280x480, 25 offered | 21 to 23 pictures a second in motion, at times 0.15 to 0.6 seconds late |
@@ -160,7 +160,7 @@ Leave `MIC_OVER_MOST` as it matches your car's microphone: `aktiv` if it is conn
 ## Help
 
 Read the [FAQ](FAQ.md) first, then [CarPlay troubleshooting](cpl/README.md#troubleshooting). For a report, turn on
-**Logging** and collect [what the FAQ lists](FAQ.md#what-do-i-put-in-an-issue). Never share `fs0.img` or your `MFI/` files:
+**Settings > Advanced > Logging** and collect [what the FAQ lists](FAQ.md#what-do-i-put-in-an-issue). Never share `fs0.img` or your `MFI/` files:
 they hold private data.
 
 ## For developers

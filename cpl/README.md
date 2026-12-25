@@ -404,28 +404,37 @@ touches; if it cannot be written, the mark stays on the choice before.
 
 The CarPlay page has four buttons, Connect, Disconnect, Phones and **Settings**, then a blank line and the status line
 ("Waiting" while there is nothing else to say). Settings' rows are BMW's own checkboxes, which a push
-switches on or off, and rows that show their value and open a page of BMW's radio buttons. Back goes to the CarPlay page:
+switches on or off, and rows that show their value and open a page of BMW's radio buttons. Back goes to the page before.
 
-| Row | In `/mnt/hbdebug/cpl` | Takes effect |
+| Settings | In `/mnt/hbdebug/cpl` | Takes effect |
 | --- | --- | --- |
 | Picture: Sharp, Balanced (default), Smooth | `settings.txt`: `picture` 0, 1, 2, see [Picture modes](#picture-modes) | restarts CarPlay |
-| Logging | `logs.on` (on) | `plugin.log` and `cicplay.log` at once, also during a session; the other logs from the next Connect |
 | Auto-open | `autostart.off` (off) | at once |
 | Dark mode | `dark.txt` | see [Dark mode](#dark-mode) |
+| Advanced | opens the page below | |
+| About | the version, where to get this for free, everyone who worked on it (see [Credits](#credits)) | |
+
+![The Advanced page (emulator)](docs/img/advanced.png)
+
+| Advanced | In `/mnt/hbdebug/cpl` | Takes effect |
+| --- | --- | --- |
 | Driver's side: Left, Right | `settings.txt`: `drive` 0, 1 | restarts CarPlay |
 | Send car position to iPhone | `gps` 1 (default), 0: the iPhone is not told that the car has a position | restarts CarPlay |
-| Charging by cable: Off, 100, 500 (default) mA | `charge_ma` 0..500, the current offered to a wired iPhone; worth trying lower if the link drops after connecting | restarts CarPlay |
 | Disconnect delay: 0 to 30 s, 5 by default | `offdelay_s`, from the car switched off to CarPlay's disconnect | at once |
-| CIC messages over CarPlay | `popups` 0 (default), 1, see [below](#cic-messages-over-carplay) | after a restart of the CIC |
+| Show car warnings over CarPlay | `popups` 0 (default), 1, see [below](#car-warnings-over-carplay) | after a restart of the CIC |
+| Logging | `logs.on` (on) | `plugin.log` and `cicplay.log` at once, also during a session; the other logs from the next Connect |
 | Reconnect now (Connect without a session) | | ends the session and connects the same phone again, if something seems stuck |
-| About | the version, where to get this for free, everyone who worked on it (see [Credits](#credits)) | |
+
+**Not in the menu:** `charge_ma` in `settings.txt`, the current in mA offered to an iPhone on the cable, 0 to 500 (default 500).
+Only for troubleshooting: 100 or 0 is worth trying if the link drops right after connecting. A value set by an earlier
+version stays and works; `cicplay.log` says when it is not the default. A change counts from the next Connect.
 
 "Restarts CarPlay": the iPhone is told these at its start, so with a session running CarPlay ends in good order and
 connects again by itself, once, 5 s after the last press on these pages (without a session the choice is only saved, and a
 value set back to what it was restarts nothing). It waits for the end of a call or of Siri, and does not
 start while the car is switched off. In a wireless session with an iPhone on USB, too, it waits until that one is unplugged. You stay on the page, and its
-line says how far it is: "CarPlay restarts in a moment", "CarPlay is restarting...", "CarPlay is connected again", or
-what went wrong; Connect then works as always. If CarPlay was not on the screen it comes back in the background: music
+line, the same one on Settings and Advanced, says how far it is: "CarPlay restarts in a moment", "CarPlay is restarting...",
+"CarPlay is connected again", or what went wrong; Connect then works as always. If CarPlay was not on the screen it comes back in the background: music
 goes on after **Open**.
 
 `settings.txt` is written beside the old one and renamed, lines of other keys stay, and a missing or impossible value is
@@ -449,10 +458,10 @@ pages, so the knob passes over them. The page's title is its hmiState's `textMod
 `text`. The texts and ticks come from libcicplay.so, which the Settings button loads as Connect does; should HmiMain lack
 that `updateModel`, a row that is on has a `*` before its name.
 
-## CIC messages over CarPlay
+## Car warnings over CarPlay
 
-**Settings > CIC messages over CarPlay** lets the CIC's own popups (Check Control messages, "Ignition switched on!", an
-incoming call) show over CarPlay. Off by default; a change applies after the CIC has restarted. While it is on and a
+**Settings > Advanced > Show car warnings over CarPlay** lets the CIC's own popups (Check Control messages,
+"Ignition switched on!", an incoming call) show over CarPlay. Off by default; a change applies after the CIC has restarted. While it is on and a
 CarPlay session is on screen:
 
 - HmiMain's menu layer stays shown above the CarPlay picture, so its popups draw over it.
