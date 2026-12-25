@@ -30,7 +30,8 @@ int main(int argc, char **argv)
         both(nm, w * h, "pixel", D, w * h * 2, [&](Sim &m) { u32 t = m.call(sym("yuvpack_xform"), {(u32)full, (u32)m709, (u32)lim, SUM + 64}); memset(m.p(SUM, 16), 0, 16); m.call(sym("yuvpack_rows_sum"), {Y + 1, UV + 2, w, w, w, h, D, w * 2, t, 0, SUM}); });
         both("  its sums", 1e18, "-", SUM, 16, [](Sim &) {});
     }
-    both("hscale 1280 -> 720 luma row", 720, "pixel", D, 720, [&](Sim &m) { m.call(sym("hscale_init"), {T, 1280, 720}); m.cyc += 0; m.call(sym("hscale_row_y"), {Y, D, T}); });
+    both("hscale 1280 -> 720 table + luma row", 720, "pixel", D, 720, [&](Sim &m) { m.call(sym("hscale_init"), {T, 1280, 720}); m.cyc += 0; m.call(sym("hscale_row_y"), {Y, D, T}); });
+    both("hscale luma row again", 720, "pixel", D, 720, [&](Sim &m) { m.call(sym("hscale_row_y"), {Y, D, T}); });
     both("hscale chroma row", 720, "pixel", D, 4096, [&](Sim &m) { m.call(sym("hscale_row_uv"), {UV, D, D + 2048, T}); });
     for (u32 sw : {720u, 800u}) {
         both(sw == 720 ? "hup_tile 720 (first call: tables)" : "hup_tile 800 (first call: tables)", 256, "pixel", D, 512, [&](Sim &m) { m.call(sym("hup_tile"), {sw, 1, Y, D}); });

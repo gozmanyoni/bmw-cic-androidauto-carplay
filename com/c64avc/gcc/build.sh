@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PROTOTYPE: builds the H.264 blob with GCC and GNU binutils instead of TI's tools. NOT for a car: see README.md here.
+# PROTOTYPE: builds the H.264 blob with GCC and GNU binutils instead of TI's tools. NOT tested in a car: see README.md here.
 # The TI build (scripts/dsp_build.sh) is not touched and stays the one the stick uses.
 #
 #   docker build -t c6x-gcc com/c64avc/gcc
@@ -7,6 +7,7 @@
 #
 # KERNELS_ASM=DIR takes the four files whose loops need software pipelining (yuvpack, hup, hscale, c64avc_mc) as
 # assembly from DIR instead: cl6x -k writes them (TI build: $BUILD/dsp*-c64avc/obj). An experiment, see README.md.
+# C_LOOPS=1 leaves out the hand-written loops of kernels/ and compiles their C, for comparison.
 # Output: /out/{blob.elf, blob.bin, blob.map, obj/}. IMAGE as in scripts/dsp_build.sh.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -37,13 +38,14 @@ one() {     # source -> object
     fi
     case "$s" in
     *.asm) python3 "$ROOT/gcc/ti2gas.py" "$s" "$O/$b.s" && "${P}as" "${AF[@]}" "$O/$b.s" -o "$O/$b.o" ;;
-    *.c)   python3 "$ROOT/gcc/ti2gcc.py" "$s" "$O/$b.c" && 
+    *.c)   python3 "$ROOT/gcc/ti2gcc.py" $([ -n "${KERNELS_ASM:-}${C_LOOPS:-}" ] || echo -k) "$s" "$O/$b.c" && 
            # at -O2 GCC's code is too big for L2: the deblocking by 1.2 KB, the rest by 64 bytes
            "${P}gcc" "${CF[@]}" $([[ $b =~ ^c64avc_(deblk|cabac)$ ]] && echo -Os) -c "$O/$b.c" -o "$O/$b.o" ;;
     esac
 }
 python3 "$ROOT/gcc/ti2gcc.py" "$ROOT/src/c64avc_internal.h" "$O/c64avc_internal.h"
 pids=()
+[ -n "${KERNELS_ASM:-}${C_LOOPS:-}" ] || "${P}as" "${AF[@]}" "$ROOT/gcc/kernels/kernels.s" -o "$O/kernels.o"
 for s in "$ROOT"/src/*.c "$ROOT"/src/c64x/*.asm "$ROOT"/shim/*.c "$ROOT"/shim/c64x/*.c "$ROOT"/shim/blob/*.c \
          "$ROOT"/gcc/libc_gcc.c; do
     [ "$(basename "$s")" = c64avc_timing.c ] && continue

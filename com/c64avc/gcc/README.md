@@ -1,20 +1,43 @@
 # Can the H.264 blob be built with GCC instead of TI's compiler?
 
-A feasibility study with a working prototype. **The prototype is not for a car.** The TI build
+A feasibility study that became a working build. **It has not run in a car.** The TI build
 (`../scripts/dsp_build.sh`) is unchanged and is still the one the stick uses.
 
 ## Answer
 
-| Route | Verdict |
-|---|---|
-| GCC + binutils only | **No-go for the car today.** It builds, links and decodes bit-exactly, but the picture conversion costs 5 to 11 times the cycles and weighted prediction doubles the decoder's. |
-| GCC + binutils, four loop-heavy files kept as assembly ("hybrid") | **Conditional go.** 5 to 13 % more core cycles per frame than TI. Needs those four files as committed assembly, and a test in the car. |
-| Prebuilt TI blobs reused by CI | **Use this until the hybrid has run in a car.** |
-
-The blocker is one thing: GCC software-pipelines loops only for the C64x+ and later, never for the plain C64x of the
-DM642. Everything else (syntax, ABI, addresses, helper routines) is solved in this directory.
+**Yes, without anything from TI.** GCC and binutils build the blob, and the loops GCC cannot pipeline are in `kernels/`,
+written by us. In the simulator the result is bit-exact and about as fast as TI's build: between 12-14 % more core cycles
+per frame (intra only; no weighted prediction) and 23-30 % fewer (weighted prediction). What is missing is a test in the
+car. Until then CI should reuse prebuilt TI blobs.
 
 "Cycles" here are core cycles from a simulator without caches or memory waits. Real speed can only be shown in the car.
+
+## The hand-written loops
+
+GCC software-pipelines loops only for the C64x+ and later, never for the plain C64x of the DM642. Compiled from C, the
+picture conversion took 5 to 11 times TI's cycles and weighted prediction doubled the decoder's. So those loops are assembly:
+
+| File in `kernels/` | What |
+|---|---|
+| `gen_la.py` | the loop bodies: which C64x instructions, written by hand from our C, without registers, units or order |
+| `sched.cpp` | our scheduler: overlaps the iterations and picks cycles, units and registers |
+| `kernels.s` | its output, 25 loops, committed. `make.sh` makes it again (about half a minute) |
+| `glue.py` | puts them into the copies of the C that this build compiles |
+| `check.py` | checks `kernels.s` against the DSP's resource rules, independently of the scheduler |
+
+The C stays the definition. `glue.py` holds a hash of the C each loop was written from, so the build stops when somebody
+changes that C and not the loop. No TI compiler output is used.
+
+| Loop | Cycles per iteration: TI | here |
+|---|---|---|
+| repack (`rp_*`), 16 pixels | 6 | 6 |
+| full to limited range (`fl_*`), 16 pixels | 10 | 9 |
+| BT.709 matrix (`gx_*`), 16 pixels | 15 | 15 or 16 |
+| `hup` | 10 | 10 |
+| `hscale` luma, chroma | 3, 4 | 3, 3 |
+| weighted prediction | 6 (a pixel), 7 (a CbCr pair) | 7 (16 bytes), 4 (8 or 4 bytes) |
+
+A loop runs with interrupts off, for at most about 1,700 cycles; TI's build allows itself 2,000.
 
 ## The five questions
 
@@ -33,7 +56,7 @@ struct offset checks the assembly relies on. What they needed:
 | `DATA_ALIGN`, `DATA_SECTION`, `CODE_SECTION`, `FUNC_CANNOT_INLINE` | `ti2gcc.py` turns them into attributes in a copy |
 | `CSR = x` | a function (`ti2gcc.py`) |
 | `MUST_ITERATE` and other loop hints | ignored |
-| interrupt threshold (`-mi2000`) | no counterpart. GCC's worst interrupt latency was not measured |
+| interrupt threshold (`-mi2000`) | the loops of `kernels/` are bounded by their callers. The latency of GCC's own code was not measured |
 | far calls | `-mlong-calls` in C; `build.sh` makes veneers for the 8 functions the assembly calls out of reach (TI's linker makes such trampolines itself) |
 
 **3. Do the 12 assembly files assemble?** One does as it is; the other 11 give about 1,055 errors, all syntax or operand
@@ -60,40 +83,46 @@ Calls into the car's image were checked by reading the code only: no stock DSP i
 | | TI | GCC |
 |---|---|---|
 | blob | 1,085,728 bytes | 1,085,632 bytes |
-| code in SDRAM | 167,520 | 161,152 |
+| code in SDRAM | 167,520 | 191,200 |
 | code in L2 | 46,944 | 45,472 (with `-Os` for two files, else it does not fit) |
 
 All five images link, and pass `wordswap.py`, `blob_patch.py` and the format checks of `cpl/tools/build.py`.
 
-Decoding, in the simulator. All three blobs are **bit-exact with FFmpeg on all seven clips**. Million core cycles per frame:
+Decoding, in the simulator. All blobs are **bit-exact with FFmpeg on all seven clips**. Million core cycles per frame:
 
-| Clip | TI | GCC | hybrid |
+| Clip | TI | GCC with `kernels/` | GCC, C only |
 |---|---|---|---|
-| main 800x480, weighted prediction | 10.42 | 20.73 | 10.93 |
-| high 800x480, no weighted prediction | 4.91 | 5.62 | 5.55 |
-| high 1280x720 | 23.98 | 47.34 | 25.81 |
-| high 800x480, 4 slices | 10.48 | 20.67 | 10.98 |
-| intra only 800x480 | 12.09 | 13.57 | 13.57 |
-| weighted prediction, 3 references | 8.41 | 18.78 | 9.11 |
-| 720x404 (cropped) | 6.64 | 14.73 | 7.15 |
+| main 800x480, weighted prediction | 10.42 | 7.57 | 20.73 |
+| high 800x480, no weighted prediction | 4.91 | 5.62 | 5.62 |
+| high 1280x720 | 23.98 | 18.52 | 47.34 |
+| high 800x480, 4 slices | 10.48 | 7.73 | 20.67 |
+| intra only 800x480 | 12.09 | 13.56 | 13.57 |
+| weighted prediction, 3 references | 8.41 | 5.91 | 18.78 |
+| 720x404 (cropped) | 6.64 | 4.65 | 14.73 |
 
-Picture conversion and library loops, GCC's cycles over TI's (the hybrid is at x1.0 except for the last two rows):
+Picture conversion and library loops, cycles over TI's:
 
-| Loop | GCC |
-|---|---|
-| `yuvpack_rows` | x5.3 (repack), x9.6 (full to limited range), x11.1 (BT.709) |
-| `hscale` chroma, `hup_tile` | x7, x7.6 |
-| `memset`, `memcpy` | x6.3, x1.9 (also in the hybrid) |
+| Loop | with `kernels/` | C only |
+|---|---|---|
+| `yuvpack_rows` | x1.0 | x5.3 (repack) to x11.1 (BT.709) |
+| `hscale` luma, chroma row | x1.1, x0.9 | chroma x7 |
+| `hup_tile` | x1.1 | x7.6 |
+| `memset`, `memcpy` (1,500 bytes) | x1.4, x1.2 | x6.3, x1.9 |
+| the scalers' tables, once per picture size | x1.9 to x2.6 | not measured apart |
 
-With interrupts injected about every 7 and every 97 cycles, all three still decode four clips correctly. Stack use
-on the decode path is at most 1,688 bytes (TI), 1,712 (GCC), 1,728 (hybrid).
+`sim/loops.cpp` compares the loops with the compiled C on 2,400 cases a run: every byte order and conversion, broken widths,
+runs shorter than the overlap, weights and offsets at their limits. Six runs, three of them with interrupts every 7, 31 and
+97 cycles, show no difference; five faults put into `kernels.s` on purpose were all caught.
+
+With interrupts injected about every 7 and every 97 cycles, the blobs still decode four clips
+correctly. Stack use on the decode path is at most 1,688 bytes (TI), 1,752 (GCC with `kernels/`).
 
 ## A bug in TI's output, found on the way
 
 The first pixel of a row from `hscale_row_y` (Wide mode's scaler, `../shim/c64x/hscale.c`) is wrong in the **TI** blob.
 cl6x turns the clamp `if (i < 0) i = 0` in `one_ref` into an unsigned compare, so index -1 reads the last pixel of the
 row. In the test, 1280 to 720, pixel 0 was 208 where `hscale_row_ref` on the PC gives 197; GCC's blob gives 197. It is
-one column at the left edge. It is not fixed here, and a hybrid that takes cl6x's `hscale.asm` inherits it.
+one column at the left edge. Not fixed on this branch; commit 89e3d92 (`claude/elegant-kare-a69be6`) fixes it for the TI build.
 
 ## Not tested
 
@@ -103,19 +132,15 @@ one column at the left edge. It is not fixed here, and a hybrid that takes cl6x'
   compiled and linked, never run. The simulator calls the decoder and the conversion kernels directly.
 - How much of the decoder the seven synthetic x264 clips reach. No CarPlay recording was tried.
 - The simulator was written for this study. Its agreement with FFmpeg on the TI blob is the only check of it.
+- The hand-written loops on a DSP. The simulator and `check.py` know the DSP's rules only as we read them in its manual.
 - The `Dockerfile` on x86_64: built on arm64 only; the x86_64 packages exist.
 
-## What is left for the hybrid
+## What is left
 
-1. Get `yuvpack`, `hup`, `hscale` and `c64avc_mc` (weighted prediction) as assembly in the repository: written by hand, or
-   cl6x's `-k` output of our own GPL sources. **Check TI's licence before committing compiler output.** `memset` and
-   `memcpy` are worth the same treatment. The alternative is a patched GCC with more built-ins, which still would not
-   pipeline loops and would need its own compiler build.
-2. A rule for keeping that assembly in step with its C source, since CI could not regenerate it.
-3. Run the shim's entry points and the output path in the simulator or on the emulator.
-4. Bound the longest stretch with interrupts off.
-5. Fedora may remove old package builds, so keep a built tools image rather than installing at each CI run.
-6. A car test: frame times, long playback, and each supported DSP image that can be reached.
+1. A car test: frame times, long playback, and each supported DSP image that can be reached.
+2. Run the shim's entry points and the output path in the simulator or on the emulator.
+3. Bound the longest stretch with interrupts off in GCC's own code.
+4. Fedora may remove old package builds, so keep a built tools image rather than installing at each CI run.
 
 ## Running it
 
@@ -127,7 +152,8 @@ c++ -std=c++17 -O2 -w com/c64avc/gcc/sim/{decode,c64sim}.cpp -o "$OUT/decode"
 "$OUT/decode" "$OUT/sim" clip.264 clip.yuv          # clip.yuv: ffmpeg -i clip.264 -pix_fmt yuv420p clip.yuv
 ```
 
-- Hybrid: add `-e KERNELS_ASM=DIR`, where `DIR` holds cl6x's `-k` output from a TI build (`obj/` there).
+- `-e C_LOOPS=1` leaves out `kernels/`. `sim/loops.cpp` compares such a blob with a normal one.
+- `-e KERNELS_ASM=DIR` takes four files from cl6x's `-k` output instead, for comparing. Do not publish that blob.
 - `sim/prepare.py ti DIR OUT` prepares a TI blob; `sim/kernels.cpp` compares the conversion loops of two prepared blobs.
 - Clips: H.264 without B frames, e.g. `ffmpeg -f lavfi -i testsrc2=size=800x480 -frames:v 12 -c:v libx264 -bf 0
   -pix_fmt yuv420p clip.264`.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Copy a C source of the decoder or the shim with TI's pragmas and register writes put into GCC's form.
 
-usage: ti2gcc.py IN.c OUT.c        (line numbers stay, a #line names the original)
+usage: ti2gcc.py [-k] IN.c OUT.c        (line numbers stay, a #line names the original)
 
   #pragma DATA_ALIGN(x, n)         __attribute__((aligned(n))) on x's definition
   #pragma DATA_SECTION(x, "s")     __attribute__((section("s")))
@@ -11,11 +11,19 @@ usage: ti2gcc.py IN.c OUT.c        (line numbers stay, a #line names the origina
   CSR = x;  CSR |= x;              c6x_set_csr(...)
 MUST_ITERATE, UNROLL and FUNCTION_OPTIONS have no counterpart that matters here: GCC ignores them.
 """
+import os
 import re
 import sys
 
-src, dst = sys.argv[1:]
+sys.dont_write_bytecode = True
+
+kernels = sys.argv[1] == '-k'          # use the hand-written loops of kernels/
+src, dst = sys.argv[1 + kernels:]
 text = open(src, encoding='utf-8').read()
+if kernels:
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kernels'))
+    import glue
+    text = glue.apply(os.path.basename(src), text)
 FUNC, DATA = {}, {}
 
 
