@@ -201,6 +201,7 @@ struct flip_ctx {
     int q_src, q_dst;
     int q_again;                     /* it did not get drawn at the poll before */
     uint32_t q_ycc;
+    int q_late;                      /* a picture went to the engine since the last one was shown */
     unsigned q_plain;                /* pictures in a row that the DSP did not widen */
     long long q_shown_us;            /* when the last stretched one came on the screen */
 };
@@ -400,6 +401,7 @@ static void flip_begin(struct flip_ctx *c)
     c->applied = 0;
     c->q_todo = Q_NONE;
     c->q_plain = 0;
+    c->q_late = 0;
     c->stats = CP_LOG_ON(CP_LOG_INFO);
     c->s.t0 = c->s.last_poll = now_us();
     c->last_activity_us = c->s.t0;
@@ -479,6 +481,7 @@ static int quad_rest(struct flip_ctx *c)
     c->last_activity_us = now_us();
     sent = cpr_sent(&ssn);
     live_mark(c->mb, c->last_activity_us / 1000, sent);
+    c->q_late = 0;
     return 0;
 }
 
@@ -540,7 +543,8 @@ static int flip_poll(struct flip_ctx *c)
         }
     }
     /* Also while the engine draws, or may yet: the picture is shown however late, and no later one is acknowledged, or the
-     * DSP would write into the source being read. */
+     * DSP would write into the source being read. Only a drawing given up for good may still read a source that the DSP writes
+     * again; it is never shown. */
     if ((c->q_todo == Q_FLIP || (c->q_todo == Q_DRAW && l1_quad_drawing())) && (rc = quad_rest(c)) != 0)
         return rc < 0 ? -1 : 0;
     if (seq == c->last_ack) {
@@ -633,9 +637,15 @@ static int flip_poll(struct flip_ctx *c)
         c->q_again = 0;
         if (!R.quad_came)
             R.quad_came = 1;
+        /* The first one after a still screen: the DSP is alive, so its stall is counted from here, and an engine that does not
+         * draw is l1_quad_draw's to end (Q_NONE_MS). Only once until a picture is shown, so no stall goes unseen. */
+        if (!c->q_late && R.flipped_any)
+            live_mark(mb, now_ms(), sent);
+        c->q_late = 1;
         rc = quad_step(c);
         if (rc)
             return rc < 0 ? -1 : 0;
+        c->q_late = 0;
         t2 = now_us();
         goto flipped;
     }
