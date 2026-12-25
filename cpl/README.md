@@ -118,8 +118,7 @@ both can be installed side by side.
 | `res.txt` | experiment only: picture size asked from the iPhone, see [Full screen from a smaller picture](#full-screen-from-a-smaller-picture-cplsetl1scaleon-restxt) |
 | `usbfast.off` | present: a stopped USB controller is not got going within the session (see [Logs](#logs)); the session ends and USB is recovered by the next Connect |
 | `usbsmall.off` | present: USB transfers from the iPhone of up to 16384 bytes, as before, instead of 2048 (see [Logs](#logs)) |
-| `usbpci.off` | present: the USB controller's two PCI settings stay as the CIC sets them (same section) |
-| `usbpci.txt` | `test` or `stock`: these settings in every session, instead of in turns (same section) |
+| `usbfs.on` | experiment only: the cable's USB at 12 Mbit/s, see [USB at full speed](#usb-at-full-speed-cplsetusbfson) |
 | `l1scale.on` | experiment only, with `4` in it: stretches a smaller picture to the full screen, same section |
 
 A setting removed from the stick is removed from the car at the next install (except `name.txt`, `drive.txt` and
@@ -135,27 +134,22 @@ If a wired iPhone does not show up, look at the `usb-recover` lines `EHCI wait:`
 `cicplay.log`, and judge port 0: `OCA1` / `OVER-CURRENT` or `PP0` there means that the port tripped or lost power. Port 1
 normally reads `00000000`.
 
-The CIC's USB controller can stop during a wired session. With the build that first stretched the picture that happened 5
-times in 12.8 minutes of streaming, before it 6 times in about 13 minutes. What causes it is not known. Earlier versions
-of this text said that every hang came with a transfer of four full USB packets or more, and a build turned off the
-controller's data buffering with its register `6C`: both were wrong. The hangs went on with transfers of at most 2048
-bytes (`usbsmall.off` goes back to 16384), and that register does nothing here, so it is no longer written.
+The CIC's USB controller can stop during a wired session. In cars that happened 6 times in about 13 minutes of streaming,
+5 times in 12.8 minutes with the first build that stretched the picture, and twice in 4 minutes with the one after it.
+What causes it is not known. These did not cure it: transfers of at most 2048 bytes (`usbsmall.off` goes back to 16384);
+register `6C`, which does nothing here; and two PCI settings (cache line size 32 bytes, latency timer 128): one hang in 0.8
+minutes with them, one in 3.2 minutes with the CIC's own, too few to compare, but not a cure, so they are left as the CIC
+has them. In the hang with them the controller wrote 512 bytes past the end of a receive buffer.
 
-What is tried now are two PCI settings of the USB controller, in turns: one wired session with the CIC's own (cache line
-size 0, latency timer 32), the next with a cache line size of 32 bytes and a latency timer of 128, which let it move data
-over PCI in longer pieces. They go back at the session's end. `usbpci.off` leaves them alone, `usbpci.txt` chooses one.
-`cicplay.log` has a line `EHCI: PCI mode ...` at the session's start. The line `USB session end:` (and `so far:` every 5
-minutes) has the mode, the transfers per second, the CPU load, the minutes of streaming and the number of hangs. It takes
-many sessions of both kinds to tell whether it helps.
+The line `USB session end:` in `cicplay.log` (and `so far:` every 5 minutes) has the speed, the data and the transfers per
+second, the CPU load, the minutes of streaming and the number of hangs. `USB at ... speed:` has the KB/s in and out every 5
+seconds.
 
-If the controller stops (`USB hangs` in `cicplay.log`), CarPlay first tries to get it going without ending the session. A
-hang that shows in the controller's registers and lists as all recorded ones did is acted on after about 0.4 seconds,
-any other after two. There are three steps, each only if the one before did not make data move: the controller's list of
-transfers is switched off and on; the controller is halted and started; it is reset without its ports, with the bus
-silent for well under 3 ms so that the iPhone stays connected. The log then says `USB moves again`, after which step, how
-long the bus was silent, and whether the iPhone was reported removed afterwards. It is tried at most 6 times in a session
-and not within 5 seconds of the last time. `CPLSET/usbfast.off` switches it off. In a car the older version, with fewer
-steps and after two seconds, got none of 5 hangs going again; this one has only been tested on a computer.
+If the controller stops (`USB hangs` in `cicplay.log`), CarPlay switches the controller's list of transfers off and on once,
+without ending the session. A hang that shows in the controller's registers and lists as all recorded ones did is acted on
+after about 0.4 seconds, any other after two. If no data moves 0.3 seconds later, the session ends and CarPlay connects
+again. In cars such attempts have not got one of 7 hangs going again, so further steps within the session (halting the
+controller, resetting it) are no longer tried. `CPLSET/usbfast.off` leaves out this step, too.
 
 If that does not help (`the USB link is dead`), the session ends and the next Connect, automatic
 or not, shows "Restarting USB..." while it switches the phone's port off and on, a second time for longer if needed
@@ -176,8 +170,30 @@ its picture for 5 minutes, however it ended.
 
 Each USB hang is also recorded in `logs/usbhang.log` (and `usbhang.old`, 24 KB each at most), whether logging is on or
 not, and collected with the logs: the state of the controller and its queues, its PCI configuration, sizes and times of the
-last transfers, where in memory its receive buffers were, whether the controller wrote past the end of one, no names,
-serial numbers or network addresses.
+last transfers, where in memory its receive buffers were, which 512-byte blocks of each the controller had written (`w` written, `-` not;
+those after `|` are past the buffer's end) and whether it was submitted. No contents, names, serial numbers or network
+addresses.
+
+### USB at full speed (`CPLSET/usbfs.on`)
+
+An experiment, off without the file, not yet tried in a car. The hangs are the high-speed controller's (EHCI). With this empty
+file on the stick CarPlay hands the iPhone's port to the same chip's other controller (OHCI), and the phone comes back at 12
+Mbit/s. That is little: at most 1216 kB/s by the USB specification, an estimated 850 to 1050 KB/s here, for picture and sound
+together, where high-speed sessions in a car took 670 KB/s on average and over 1100 KB/s at times, about 200 of it sound.
+So expect a softer or slower picture in motion. Whether iOS runs CarPlay at this speed is not known.
+
+- At each wired Connect, once the phone is back in CarPlay mode and before anything else is opened. The port is only handed over
+  if it is the one port in use: nothing may be plugged into the car's other USB port, which is never touched.
+- If the phone is not back in 10 seconds, or CarPlay does not come up: high speed again, until the CIC's screen restarts.
+- At the session's end the port goes back, and the phone shows up once more at high speed. If the CIC's screen restarts in
+  between, that is done at the next Connect (or when Auto-open looks for a phone); unplugging the phone does it, too.
+- The recovery from hangs above does not apply; a transfer that stands still for 5 seconds ends the session.
+- The sound stays uncompressed (LPCM): compressed sound (AAC-LC) has only been written for wireless, and no log from a car
+  shows it working.
+
+`cicplay.log`: `full speed: EHCI port 0 (PORTSC ...) goes to OHCI 0 ...`, `Port Owner set`, `the companion has the port`, `the
+iPhone is at full speed`, then `USB at full speed: ... KB/s`; else `full speed: the port is left alone: ...` or `full speed does
+not work here (...)`, with the reason.
 
 ### Decoder stage times
 
@@ -285,7 +301,7 @@ like `nosvs.on`: a later stick without them takes them off again. Try them parke
 iPhone at the next Connect. Width 640 to 1280 in steps of 16, height 240 to 480 and even, FPS 10 to 60 (rounded down to a
 step of 5). Without `@FPS` a size below 1280x480 gets 50; the rate replaces `maxfps.txt`. Anything else in the file is
 ignored with a warning and the normal offer is made. The physical size stays the same, so sizes near the panel's 8:3
-(720x272, 768x288, 896x336, 960x360, 1024x384) are not distorted when stretched. `field50.on` alone still means
+(720x272, 768x288, 800x320 nearly, 896x336, 960x360, 1024x384) are not distorted when stretched. `field50.on` alone still means
 720x272 at 50; with `res.txt` too, that size is measured. Screen mirroring keeps its normal size. `cicplay.log` has a
 `display size:` line; the size the phone really sends is in the `video-dsp` `SPS:` line.
 
@@ -294,20 +310,26 @@ effect, and does not stretch screen mirroring.
 
 | Text | Meaning |
 |---|---|
-| `4` | the stretch by the sound and video processor (width) and the graphics chip's 2D engine (height), below. Tried in a car with `720x240`: it works, about 30 pictures/s; a picture takes the chip 5 to 6 ms in the self-test, about 15 ms on average while streaming. |
+| `4` | the stretch by the sound and video processor (width) and the graphics chip's 2D engine (height), below. Tried in a car with `720x240`: it works, about 30 pictures/s; a picture takes the chip 5 to 6 ms in the self-test. (The 15 ms on average that the log gave while streaming were mostly CarPlay's own waiting.) |
 | `1` | the first try with the chip's up-scaler. Tried in a car: the picture was not enlarged. Only to compare. |
 | `2` | retired: the up-scaler in the camera's mode. Tried in a car: centred, not enlarged. Now the same as `0`, with a line in the log. |
 | `0`, empty or anything else | off (the last two with a warning in `cicplay.log`) |
 
-**To test:** `4` in `CPLSET/l1scale.on`, `720x240` in `CPLSET/res.txt`, `logs.on`. Only pictures 720 wide and 240 to 288
-high are stretched; any other size is shown as without the file. With 240 lines each one is shown twice, evenly, and the
-least data is sent; with `720x272` 208 of the 272 lines are shown twice.
+**To test:** `4` in `CPLSET/l1scale.on`, `720x240` or, sharper, `800x320@30` in `CPLSET/res.txt`, `logs.on`. Only pictures
+720 wide and 240 to 288 high, and 800x320, are stretched; any other size is shown as without the file. With 240 lines each
+one is shown twice, evenly, and the least data is sent; with `720x272` 208 of the 272 lines are shown twice. With `800x320`
+every two lines become three, the middle one half of each. It has not been tried in a car yet. It has 1.48 times the pixels
+of `720x240`; the graphics chip is estimated to take 4.8 ms a picture. Without `@30` the phone is offered 50 pictures/s.
+Offered 30 or fewer, each picture is kept on the screen for two of its refreshes (59.3 a second), for an even motion; that
+costs about 17 ms of delay.
 
-With `4`, CarPlay starts with the small picture the first time. Meanwhile a self-test runs on memory that is not on the
-screen: it has the graphics chip draw a test pattern of the picture's height by copying lines, compares the bytes and
-measures the times. In the car the older test, five ways for two heights, took 6 to 10 seconds; this one leaves out most
-of that. If the result is right and fast enough (26 ms; up to 14 ms it holds up nothing), the picture is configured again
-(it stands still for about half a second) and then fills the screen. When CarPlay is opened again, the result still
+With `4`, a self-test runs first, on memory that is not on the screen: it has the graphics chip draw a test pattern of the
+picture's height by copying lines, compares the bytes and measures the times. In a car it took 3 seconds. It begins at
+Connect, before the phone is there. If it is not done when the first picture comes, that picture is held back for up
+to 3.5 seconds, with CarPlay's page and its status text shown and the
+sound playing meanwhile; after that CarPlay starts with the small picture. If the
+result is right and fast enough (26 ms; up to 14 ms it holds up nothing), the picture fills the screen; a small one is configured again
+for that (it stands still for about half a second). When CarPlay is opened again, the result still
 counts and the picture is stretched from the start: until the CIC's screen restarts, the stretch is given up, or the
 picture has another height.
 The registers of the reversing camera's capture are not touched.

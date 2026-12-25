@@ -36,13 +36,27 @@ iPhone H.264 ──► SH7785 (SH-4A, 594 MHz, QNX)  PCI host + arbiter
 
 ## USB (the wired iPhone)
 
-The controller is an NXP ISP1562 (PCI 1131:1562), driven by BMW's `io-usb`. It stops during streaming: 5 times in 12.8
-minutes with the stretch, 6 times in about 13 minutes before it, so the stretch is not shown to be the cause. In the
-recorded hangs its frame counter still runs, a bulk receive is partly filled, and at least one bulk send is ready but not
-fetched. Disproved as causes: transfers of four packets or more (it hangs with 2048 bytes at most, too), and the data
-buffering that register `6C` of the ISP1564 controls (nothing changed). The first recovery, two seconds after the hang,
-helped in none of 5. Whether its PCI settings (cache line size 0, latency timer 32 as the CIC leaves them) matter is
-being tested (`cpl/README.md`, "Logs").
+The controller is an NXP ISP1562 (PCI 1131:1562, an EHCI and two OHCIs), driven by BMW's `io-usb`. The EHCI stops during
+streaming. Measured in cars:
+
+| Build | Streaming | Hangs |
+|---|---|---|
+| before the stretch | about 13 min | 6 |
+| the first with the stretch | 12.8 min | 5 |
+| r1225b, the CIC's PCI settings | 2.0 and 1.2 min | 1 and 0 |
+| r1225b, cache line size 32 bytes, latency timer 128 | 0.8 min | 1 |
+
+So the stretch is not shown to be the cause, and those PCI settings are no cure. In the recorded hangs the frame counter
+still runs, a bulk receive is partly filled, and at least one bulk send is ready but not fetched. In the last one the
+controller had also written 512 bytes past a receive buffer's end. Disproved as causes: transfers of four packets or more
+(it hangs with 2048 bytes at most, too), and the data buffering that register `6C` of the ISP1564 controls (nothing
+changed). Attempts to get it going without the port (its lists off and on, halt, reset without the ports) moved no data in
+any of 7 hangs.
+
+- High speed, r1225b: 671 KB/s in on average over 50 windows of 5 seconds, one in ten above 1004, at most 1133.
+- Full speed (12 Mbit/s): 1216 kB/s (of 1000 bytes) of bulk data at most by the USB specification; estimated 850 to 1050 KB/s here.
+- BMW's OHCI driver (`devu-ohci.so`, read from its code) moves up to 8 KB with one transfer descriptor. A longer receive is a
+  chain of them, and a short packet does not end the chain, so receives there must stay within one.
 
 ## Ceilings (estimates; fps is the slowest stage, because decode and output overlap)
 
@@ -66,8 +80,8 @@ Decoding is the binding limit at both sizes; PCI becomes the limit once decoding
    mode nor capture mode with the capture off enlarged anything in a car. What works does without it: the DSP widens
    each row to 1280, Carmine's 2D engine makes 480 lines of it by copying each to one or two lines, `CPLSET/l1scale.on`
    with `4` in it and `res.txt` (`cpl/README.md`, "Full screen from a smaller picture"). In a car this showed 720x240 on
-   the full screen at about 30 pictures/s; the copies take 5 to 6 ms, about 15 with the car's other
-   traffic while streaming (as a filtered texture, 640x480 pixels of 32 bit
+   the full screen at about 30 pictures/s; the copies take 5 to 6 ms in the self-test. The 15 ms while streaming that this text
+   gave before were mostly the wait for them, not the copies. For 800x320 they are estimated at 4.8 ms (as a filtered texture, 640x480 pixels of 32 bit
    took 45 to 48 ms; a fill of the same size 3 to 4 ms). Without it a narrow picture is centred.
 3. **Faster PCI** (medium risk, only worth it once decode is faster): master-write straight from L2, raise the
    PCI transfer priority (TRCTL PRI/PALLOC, shared with BMW's IPC, so audio or video EDMA can starve), check the
