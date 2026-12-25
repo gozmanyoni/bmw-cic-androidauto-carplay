@@ -5853,7 +5853,7 @@ static unsigned set_auto_why(char* b, unsigned n, unsigned cap) {
 }
 static void set_values_send(void* app);
 static void set_values_read();
-static const char* set_note();
+static unsigned set_note(char* b, unsigned cap);
 static void set_send(void* app) {
     char b[200];
     b[cpl_word_put(b, 0, sizeof b, CPL_W_BTN_SETTINGS, g_lang)] = 0;
