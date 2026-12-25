@@ -1598,6 +1598,14 @@ out:
     return rc;
 }
 
+void l1_restart(void)
+{
+    pthread_mutex_lock(&g_l1m);
+    if (L1S.mode_on)
+        scale_setup_locked();
+    pthread_mutex_unlock(&g_l1m);
+}
+
 void l1_surfaces_free(void)
 {
     pthread_mutex_lock(&g_l1m);

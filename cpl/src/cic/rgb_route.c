@@ -120,6 +120,8 @@ static struct {
     /* cicplay_rgb_screen_wait (cicplay's worker): CarPlay's screen stream is being asked back after screen
      * mirroring; screen_back: it came back, the HMI thread starts the first-picture time again. */
     volatile int screen_wait, screen_back;
+    volatile int quad_came;          /* 1: the DSP's first picture of this configuration went to the engine; 2: seen here. The
+                                      * first-picture time counts from then on: l1_quad.c has its own limit, a shorter one */
 } R;
 
 static long long now_us(void)
@@ -423,7 +425,7 @@ static void quad_pace(struct flip_ctx *c)
         sleep_us(1000);
 }
 
-/* l1scale.on 4: the picture in source q_src, as far as it goes now: stretched by the engine (a few ms, bounded), then the
+/* The stretch: the picture in source q_src, as far as it goes now: stretched by the engine (a few ms, bounded), then the
  * result flipped to. 0 on the screen; 1 not (yet): q_todo says what is left to do; -1 the route failed. */
 static int quad_step(struct flip_ctx *c)
 {
@@ -537,7 +539,9 @@ static int flip_poll(struct flip_ctx *c)
             l1_timer();
         }
     }
-    if (c->q_todo == Q_FLIP && (rc = quad_rest(c)) != 0)
+    /* Also while the engine draws, or may yet: the picture is shown however late, and no later one is acknowledged, or the
+     * DSP would write into the source being read. */
+    if ((c->q_todo == Q_FLIP || (c->q_todo == Q_DRAW && l1_quad_drawing())) && (rc = quad_rest(c)) != 0)
         return rc < 0 ? -1 : 0;
     if (seq == c->last_ack) {
         unsigned long prev_sames = s->sames;
@@ -627,6 +631,8 @@ static int flip_poll(struct flip_ctx *c)
         c->q_ycc = ycc;
         c->q_todo = Q_DRAW;
         c->q_again = 0;
+        if (!R.quad_came)
+            R.quad_came = 1;
         rc = quad_step(c);
         if (rc)
             return rc < 0 ? -1 : 0;
@@ -1024,6 +1030,7 @@ static void configure(void)
     R.bl_high_since = 0;
     R.sent_at_flip = cpr_sent(NULL);
     R.first_kfs = 0;
+    R.quad_came = 0;
     pthread_mutex_unlock(&R.lock);
     cpr_host_configure(&c);
     R.t_start = now_ms();
@@ -1169,6 +1176,7 @@ static int route_start(void)
          * the front buffer holds the last display's. */
         R.t_reconf = R.t_stop;
         R.flipped_any = 0;
+        l1_restart();
         hold_begin();
         phase_set(P_RECONF);
         LOGI(TAG, "start during a stop: L1 surfaces reused once the DSP is idle");
@@ -1178,9 +1186,10 @@ static int route_start(void)
     }
     if (thread_ensure() != 0)
         return -4;
-    if (R.have)
+    if (R.have) {
         LOGI(TAG, "start: L1 surfaces still there from the last session (parked): reused");
-    else if (surfaces_setup() != 0)
+        l1_restart();
+    } else if (surfaces_setup() != 0)
         return -5;
     hold_begin();
     if (R.hold_from || !thread_is_idle()) {      /* the second cannot happen from P_IDLE; checked anyway */
@@ -1233,6 +1242,11 @@ static int route_poll(void)
                 R.first_kf_ms = 0;
                 R.first_kfs = 0;
             }
+        }
+        if (R.quad_came == 1) {
+            R.quad_came = 2;
+            if (!R.flipped_any)
+                R.t_start = now;
         }
         /* While the phone is asked for CarPlay's screen stream again (screen_wait) it has no stream to send a
          * picture on: no give-up and no key frame asks until it is back, or the asking has ended without it (then

@@ -104,6 +104,9 @@ enum { L1ST_OFF = 0, L1ST_READY = 1, L1ST_TAKEN = 2, L1ST_BLOCKED = 3, L1ST_PAUS
 int l1_setup(struct l1_surface s[L1_NSURF], const char **code);
 /* HMI thread, once the DSP is idle after a stop (hands back first if needed). */
 void l1_surfaces_free(void);
+/* The route starts with the surfaces of the last display: what of l1_setup() depends on the session's picture mode, and a
+ * stretch that was given up is tried again. */
+void l1_restart(void);
 /* The host block's fmt word for this route (0x10 | order << 8 | swapc << 10 | lim << 12): order L1_ORDER, no
  * swap, lim always set (BT.601 limited output), so fmt 0x1010. Order 0 (bytes Cb Y0 Cr Y1, Carmine manual §7.3.4)
  * gives true colours on both CarPlay and the reversing camera because gf_layer_set_surfaces is never called and

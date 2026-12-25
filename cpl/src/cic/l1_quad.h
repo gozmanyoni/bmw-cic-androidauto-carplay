@@ -9,9 +9,10 @@
  *
  * Four bytes Cb Y0 Cr Y1 go as one ARGB8888 pixel: right as long as the stretch is vertical only and the engine passes or
  * mixes each byte by itself. It is on from the first picture on: the surfaces and the drawing context are made at the
- * Connect. What does not work out for a while leaves the last picture on the screen, and is tried again. The picture is shown
- * small as without the switch only if the engine hangs, the surfaces cannot be had, or the driver or the DSP is not the one
- * this was made for (a "quad: RESULT: OFF" or "GIVEN UP" line in the log).
+ * Connect. A picture that is not done at once leaves the last one on the screen, and is shown when it is, however late. If none
+ * gets done for 3 s, the engine hangs, the surfaces cannot be had, or the driver or the DSP is not the one this was made for,
+ * the picture is shown small and unstretched from then on (a "quad: GIVEN UP" or "RESULT: OFF" line in the log): until
+ * CarPlay is opened again, or the CIC restarts.
  *
  * Threads: a worker of its own makes every libgf call, on its own device handle: gf_draw_begin waits for a lock that all
  * processes drawing with libgf share. Nobody else waits for it without a limit. The other way round: while the worker holds
@@ -81,6 +82,8 @@ void l1_quad_emergency(int sig);
  * engine is done with it. Else nothing is to be shown: 1 this one did not get done, to be tried again, 2 it cannot be had any
  * more (l1_quad_ready 0). again: the same picture as at the last call, which gave 1. */
 int l1_quad_draw(int src, unsigned h, int again, int *dst);
+/* Flip thread: after a 1, whether that picture is still being drawn. Then no later one may be acknowledged to the DSP. */
+int l1_quad_drawing(void);
 /* Flip thread, right before L1 is given that destination: the next drawing goes to the other one. None may be ordered
  * until l1_flip says that it is applied. */
 void l1_quad_front(int dst);
