@@ -26,12 +26,11 @@ CPL_MENU="settings.txt logs.on autostart.off"
 CPL_MENU_OLD="maxfps.txt drive.txt charge.txt offdelay.txt popups.on name.txt"
 # Switch files the stick sets. buttons.txt (button remappings) is only ever set from the stick, never removed.
 CPL_SET_ONLY="buttons.txt"
-# usbfs.on: an experiment, USB at full speed for the cable (cpl_paths.h CPL_USBFS_ON); a stick without it takes it off.
-CPL_SWITCHES="nosvs.on usbfs.on"
+CPL_SWITCHES="nosvs.on"
 [ -f "$USB/CPLSET/switches.list" ] && CPL_SWITCHES="$CPL_SWITCHES $(cat "$USB/CPLSET/switches.list")"
 # Switch files of the test builds. No code reads them any more: exactly these are removed from the car, and one still on the
 # stick is not installed. (maxfps.txt is in CPL_MENU_OLD: CarPlay makes a picture mode of it, then deletes it.)
-CPL_RETIRED="l1scale.on res.txt field50.on tvofree.on usbfast.off usbsmall.off"
+CPL_RETIRED="l1scale.on res.txt field50.on tvofree.on usbfast.off usbsmall.off usbfs.on"
 
 cpl_retired() {
     for N in $CPL_RETIRED; do

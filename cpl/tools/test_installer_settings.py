@@ -75,25 +75,26 @@ with tempfile.TemporaryDirectory() as tmp:
     (stick / "switches.list").write_text("maxfps.txt\nautostart.off\n")
     (stick / "drive.txt").write_text("1\n")
     (stick / "maxfps.txt").write_text("10\n")
-    retired = ("l1scale.on", "res.txt", "field50.on", "tvofree.on", "usbfast.off", "usbsmall.off")
+    retired = ("l1scale.on", "res.txt", "field50.on", "tvofree.on", "usbfast.off", "usbsmall.off", "usbfs.on")
     for name in retired:
         (car / name).write_text("4\n")
         (stick / name).write_text("4\n")
     (stick / "switches.list").write_text("maxfps.txt\nautostart.off\nl1scale.on\nres.txt\n")
-    (car / "usbfs.on").write_text("")
+    (car / "nosvs.on").write_text("")
     kept = ("l1scale.test", "dark.txt", "somebody.else", "mfi/identity.pk8", "state/x", "icons/a.png", "logs/cicplay.log")
     for name in kept:
         (car / name).parent.mkdir(exist_ok=True)
         (car / name).write_text("mine")
     assert "SETTINGS_KEPT" in install(car, usb)
     assert (car / "settings.txt").read_text() == "drive=0\nfps=30\n"
-    for name in ("autostart.off", "logs.on", "drive.txt", "maxfps.txt", "usbfs.on") + retired:
+    for name in ("autostart.off", "logs.on", "drive.txt", "maxfps.txt", "nosvs.on") + retired:
         assert not (car / name).exists(), name
     for name in kept:
         assert (car / name).read_text() == "mine", name
-    (stick / "usbfs.on").write_text("")
+    (stick / "nosvs.on").write_text("")
     install(car, usb)
-    assert (car / "usbfs.on").exists()
+    assert (car / "nosvs.on").exists() and not (car / "usbfs.on").exists()
+    (stick / "nosvs.on").unlink()
 
     # the test car: what the takeover needs stays for CarPlay, and the buttons
     for name, text in (("maxfps.txt", "25\n"), ("drive.txt", "1\n"), ("name.txt", "BMW\n"), ("buttons.txt", "own\n"), ("res.txt", "800x320@30\n")):

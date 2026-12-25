@@ -33,7 +33,6 @@ struct wired_link {
     struct cp_usb_ncm *ncm;
     struct iphone_wired phone;
     struct cp_net *net;
-    int asked;          /* the phone wants its user: it answers */
 };
 
 /* cicplay.c: non-zero once Disconnect asked the session to stop. Lets
@@ -49,9 +48,7 @@ static int cancelled_cb(void *user)
 
 static void state_cb(enum iphone_wired_state st, void *user)
 {
-    struct wired_link *l = user;
-    if (st != IPHONE_WIRED_PAIRING)
-        l->asked = 1;
+    (void)user;
     switch (st) {
     case IPHONE_WIRED_PAIRING:
         cicplay_set_status(CPL_MSG_PAIRING_START);
@@ -98,7 +95,6 @@ int usb_iphone_open(const char *udid, const char *state_dir, int timeout_ms, str
     wc.label = LOCKDOWN_LABEL;
     wc.cancelled = cancelled_cb;
     wc.on_state = state_cb;
-    wc.user = l;
     /* The phone is here: pairing gets its own budget. The first time it makes
      * two RSA-2048 keys on the SH4 and waits for the user to tap "Trust",
      * which does not fit in what is left of timeout_ms. Disconnect still
@@ -110,9 +106,6 @@ int usb_iphone_open(const char *udid, const char *state_dir, int timeout_ms, str
     if (rc != 0) {
         if (rc == IPHONE_WIRED_ERR_DENIED)
             ret = USB_IPHONE_ERR_DENIED;
-        if (rc == IPHONE_WIRED_ERR_DENIED || l->asked)
-            cp_usb_qnx_not_the_link(rc == IPHONE_WIRED_ERR_DENIED ? "\"Don't Trust\" on the iPhone" :
-                                                                    "the iPhone waited for its user");
         goto fail_usb;
     }
     snprintf(out->udid, sizeof(out->udid), "%s", l->phone.udid);

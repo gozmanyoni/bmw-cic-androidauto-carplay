@@ -118,9 +118,8 @@ after that the car's own stay, whatever the stick has. The other files are for e
 | `buttons.txt` | see [Button remapping](#button-remapping-cplsetbuttonstxt) |
 | `phone.png`, `phone.default` | your own icon on the Phones page, and back to the default: see [Your own icon](#your-own-icon-cplsetphonepng) |
 | `nosvs.on` | see [Troubleshooting](#troubleshooting) |
-| `usbfs.on` | experiment only: the cable's USB at 12 Mbit/s, see [USB at full speed](#usb-at-full-speed-cplsetusbfson) |
 
-An experiment's file removed from the stick is removed from the car at the next install; `buttons.txt` and `phone.png` are only ever set.
+A switch file removed from the stick (`nosvs.on`) is removed from the car at the next install; `buttons.txt` and `phone.png` are only ever set.
 A `switches.list` on the stick names further switch files it manages.
 
 The switch files of the test builds, `l1scale.on`, `res.txt`, `field50.on`, `tvofree.on`, `usbfast.off` and `usbsmall.off`, are
@@ -178,30 +177,6 @@ not, and collected with the logs: the state of the controller and its queues, it
 last transfers, where in memory its receive buffers were, which 512-byte blocks of each the controller had written (`w` written, `-` not;
 those after `|` are past the buffer's end) and whether it was submitted. No contents, names, serial numbers or network
 addresses.
-
-### USB at full speed (`CPLSET/usbfs.on`)
-
-An experiment, off without the file, not yet tried in a car. The hangs are the high-speed controller's (EHCI). With this empty
-file on the stick CarPlay hands the iPhone's port to the same chip's other controller (OHCI), and the phone comes back at 12
-Mbit/s. That is little: at most 1216 kB/s by the USB specification, an estimated 850 to 1050 KB/s here, for picture and sound
-together, where high-speed sessions in a car took 670 KB/s on average and over 1100 KB/s at times, about 200 of it sound.
-So expect a softer or slower picture in motion. Whether iOS runs CarPlay at this speed is not known.
-
-- At each wired Connect, once the phone is back in CarPlay mode and before anything else is opened. The port is only handed over
-  if it is the one port in use: nothing may be plugged into the car's other USB port, which is never touched.
-- If the phone is not back in 10 seconds, transfers fail before CarPlay is up, or the phone does not connect to AirPlay: high
-  speed again, until the CIC's screen restarts. After a failure with no reason seen, full speed is tried once more at the next
-  Connect. "Don't Trust" on the phone, or a phone that waits to be unlocked, does not count.
-- `io-usb` is never restarted for a phone at full speed, and only its own port's power is ever switched.
-- At the session's end the port goes back, and the phone shows up once more at high speed. If the CIC's screen restarts in
-  between, that is done at the next Connect (or when Auto-open looks for a phone); unplugging the phone does it, too.
-- The recovery from hangs above does not apply; a transfer that stands still for 5 seconds ends the session.
-- The sound stays uncompressed (LPCM): compressed sound (AAC-LC) has only been written for wireless, and no log from a car
-  shows it working.
-
-`cicplay.log`: `full speed: EHCI port 0 (PORTSC ...) goes to OHCI 0 ...`, `Port Owner set`, `the companion has the port`, `the
-iPhone is at full speed`, then `USB at full speed: ... KB/s`; else `full speed: the port is left alone: ...` or `full speed does
-not work here (...)`, with the reason.
 
 ### Decoder stage times
 

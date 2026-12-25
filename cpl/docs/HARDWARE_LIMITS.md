@@ -55,9 +55,9 @@ changed). Attempts to get it going without the port (its lists off and on, halt,
 any of 7 hangs.
 
 - High speed, r1225b: 671 KB/s in on average over 50 windows of 5 seconds, one in ten above 1004, at most 1133.
-- Full speed (12 Mbit/s): 1216 kB/s (of 1000 bytes) of bulk data at most by the USB specification; estimated 850 to 1050 KB/s here.
-- BMW's OHCI driver (`devu-ohci.so`, read from its code) moves up to 8 KB with one transfer descriptor. A longer receive is a
-  chain of them, and a short packet does not end the chain, so receives there must stay within one.
+- Should the hangs return, an idea that was written but never driven: hand the iPhone's port to the chip's other controller
+  (OHCI), which does not have the fault, at 12 Mbit/s. That is 1216 kB/s at most, an estimated 850 to 1050 KB/s here, so less
+  picture. The code is in the history, at commit be29317 (`usbfs.on`).
 
 ## Measured in cars
 

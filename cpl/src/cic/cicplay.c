@@ -2116,10 +2116,6 @@ static void *worker(void *arg)
         status(cp_usb_qnx_dead() ? CPL_MSG_USB_RESTARTING : CPL_MSG_CONNECT_USB);
         cp_usb_qnx_on_restart(on_usb_restart);
         int urc = usb_iphone_open(NULL, CPL_STATE_DIR, 30000, &usb);
-        if (urc == -1 && !g_stop && cp_usb_qnx_slow_failed()) {
-            LOGW(TAG, "once more, at high speed");
-            urc = usb_iphone_open(NULL, CPL_STATE_DIR, 30000, &usb);
-        }
         if (urc < 0) {
             int denied = urc == USB_IPHONE_ERR_DENIED, lost = denied ? 0 : cp_usb_qnx_lost();
             const char *down = lost == 2 ? CPL_MSG_RESULT_USB_REPLUG : CPL_MSG_RESULT_USB_DOWN;
@@ -2151,7 +2147,6 @@ static void *worker(void *arg)
         iap2 = iap2_wired_start(usb.carkit, &wc, mfi, &icb, &s);
         if (!iap2) {
             LOGE(TAG, "iAP2 (wired) did not start");
-            cp_usb_qnx_not_the_link("iAP2 did not start");
             snprintf(g_result, sizeof(g_result), "%s", CPL_MSG_RESULT_IAP2);
             status(CPL_MSG_IAP2_ERROR);
             goto stop;
@@ -2273,8 +2268,6 @@ static void *worker(void *arg)
                                 : CPL_MSG_RESULT_NO_AIRPLAY_USB);
             pthread_mutex_unlock(&g_lock);
             status(CPL_MSG_IPHONE_NO_CONNECT);
-            if (usb_open && !came)
-                cp_usb_qnx_no_carplay();
             break;
         }
         int night_now = g_night;
@@ -2311,8 +2304,6 @@ static void *worker(void *arg)
         screen_back_watch(airplay);
         if (g_state == AIRPLAY_STATE_ACTIVE) {
             struct cpu_mark cpu_b;
-            if (usb_open)
-                cp_usb_qnx_came_up();
             cpu_read(&cpu_b);
             if (cpu_b.at_ns - cpu_a.at_ns >= CPU_WINDOW_MS * 1000000LL) {
                 cpu_log(&cpu_a, &cpu_b);

@@ -278,15 +278,6 @@
  * it (l1_quad.c). Also deleted, at a later start of the CIC, when CarPlay is
  * opened without the stretch, and when it is an older build's. */
 #define CPL_STRETCH_MARK CPL_DIR "/l1scale.test"
-/* Exists: an experiment, USB at full speed (12 Mbit/s) for the cable: at a
- * wired connect the iPhone's port goes from the EHCI to its OHCI companion
- * (usb_recover_qnx.h, cp_ehci_to_companion), and back at the session's end.
- * Looked at at each wired connect. If CarPlay does not come up that way: high
- * speed until HmiMain restarts. */
-#define CPL_USBFS_ON CPL_DIR "/usbfs.on"
-/* RAM: the number of the port while the companion has it, for the next start
- * if HmiMain was killed meanwhile. */
-#define CPL_USBFS_RAM "/dev/shmem/cpl.usbfs"
 /* outputLatencyMicros declared in /info for the media streams (100 "media",
  * 102). 0 as DiPlay and Apple's receiver SDK stub declare, although the DRA300
  * path adds its 200 ms FIFO, up to 147 ms with the DSP (pull) and the DSP's own
