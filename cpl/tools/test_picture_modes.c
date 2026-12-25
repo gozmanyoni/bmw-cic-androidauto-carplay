@@ -212,9 +212,9 @@ static uint32_t *vram;
 static struct surf { unsigned off, len, w, h, stride, fmt; int zone; } g_surf[64];
 static unsigned g_zone_mb[8] = {0, 20, 12, 0, 0, 0, 17, 0};     /* free, as seen in a car */
 static int g_zone;
-static enum { ENG_OK, ENG_HANGS, ENG_OTHER_DRIVER } g_eng;
+static enum { ENG_OK, ENG_HANGS, ENG_OTHER_DRIVER, ENG_LOSES } g_eng;
 static uint32_t g_list[4096], g_regs[0x400], g_l1regs[0x1000];
-static int g_count, g_room = 4000, g_ctx;
+static int g_count, g_room = 4000, g_ctx, g_flushes;
 static uint32_t g_color;
 
 static int gf_make(gf_handle *out, int w, int h, unsigned fmt, unsigned bpp)
@@ -253,6 +253,14 @@ static void f_info(gf_handle h, void *info)
     o->paddr_lo = VRAM_CPU + s->off;
 }
 static void f_free(gf_handle h) { ((struct surf *)h)->len = 0; }
+/* The stretch's surfaces that are there. */
+static int quad_surfs(void)
+{
+    int i, n = 0;
+    for (i = 0; i < 64; i++)
+        n += g_surf[i].len && g_surf[i].fmt == Q_ARGB8888;
+    return n;
+}
 static int f_zone(gf_handle d, int z) { (void)d; g_zone = z; return 0; }
 static int f_dev(gf_handle *d, const char *n, void *i) { (void)n; (void)i; *d = &g_zone; return 0; }
 static int f_mem(gf_handle d, void *i) { (void)d; (void)i; return 0; }
@@ -304,8 +312,10 @@ static int f_flush(gf_handle c)
     int i = 0, blend = 0, alf = 0xff;
     unsigned x, y;
     (void)c;
-    if (g_eng == ENG_HANGS) {
-        g_regs[0] = 40u << 15 | 1u;              /* words in its queue, busy, and none taken any more */
+    g_flushes++;
+    if (g_eng == ENG_HANGS || g_eng == ENG_LOSES) {
+        if (g_eng == ENG_HANGS)
+            g_regs[0] = 40u << 15 | 1u;          /* words in its queue, busy, and none taken any more */
         g_count = 0;
         g_room = 4000;
         return 0;
@@ -534,6 +544,7 @@ static void test_stretch(int m)
 static void test_small(int m, int why)
 {
     unsigned w = (unsigned)kCplPicture[m].w, h = (unsigned)kCplPicture[m].h;
+    int flushes;
     car();
     if (why == 0)
         g_zone_mb[1] = g_zone_mb[6] = 2;         /* no room */
@@ -541,10 +552,14 @@ static void test_small(int m, int why)
         g_eng = ENG_OTHER_DRIVER;
     else if (why == 2)
         g_l1qapi.blit2 = NULL;                   /* libgf cannot be loaded */
-    else
+    else if (why == 3)
         g_dsp_old = 1;
+    else
+        g_eng = ENG_LOSES;                       /* idle, and nothing is drawn: each zone is tried */
     connect_mode(m, w, h);
-    CHECK(run(2500) == CPL_RGBST_SHOWING);
+    CHECK(run(why == 4 ? 8000 : 2500) == CPL_RGBST_SHOWING);
+    CHECK(!l1_quad_preparing() && quad_surfs() == (why == 3 ? 5 : 0));     /* of no use: given back */
+    flushes = g_flushes;
     CHECK(cpr_mailbox()[CPR_H_FMT] == 0x1010u && cpr_mailbox()[CPR_H_FLAGS] == 0);       /* no DSP image: no tvofree */
     CHECK(access(l1q_test_mark, F_OK) != 0);
     shows(0, w, h);
@@ -554,6 +569,21 @@ static void test_small(int m, int why)
     l1_set_size(w, h);
     CHECK(run(1000) == CPL_RGBST_SHOWING);
     shows(0, 1280, 480);
+    if (why == 1 || why == 4) {                  /* and not tried again when CarPlay is opened again */
+        CHECK(!l1_quad_start() && !l1_quad_preparing() && !l1_quad_takes((unsigned)kCplPicture[m].h));
+        CHECK(run(500) == CPL_RGBST_SHOWING && g_flushes == flushes && quad_surfs() == 0);
+    }
+}
+
+/* The engine hangs before the first picture: it may still write, so its surfaces stay. */
+static void test_hang_early(void)
+{
+    car();
+    g_eng = ENG_HANGS;
+    connect_mode(CPL_PIC_BALANCED, 800, 320);
+    CHECK(run(5500) == CPL_RGBST_SHOWING);
+    shows(0, 800, 320);
+    CHECK(access(l1q_test_mark, F_OK) == 0 && quad_surfs() == 5);
 }
 
 /* The engine hangs while pictures are shown: small after 3 s, off in the CIC's next start, tried again after that. */
@@ -566,7 +596,7 @@ static void test_hang(void)
     g_eng = ENG_HANGS;
     CHECK(run(5500) == CPL_RGBST_SHOWING);
     shows(0, 800, 320);
-    CHECK(access(l1q_test_mark, F_OK) == 0 && g_st->off);
+    CHECK(access(l1q_test_mark, F_OK) == 0 && g_st->off && quad_surfs() == 5);
     l1_quad_unmark();                            /* another mode now: kept for the next start */
     CHECK(access(l1q_test_mark, F_OK) == 0);
 }
@@ -637,6 +667,7 @@ int main(int argc, char **argv)
     else if (!strcmp(t, "stretch")) test_stretch(m);
     else if (!strcmp(t, "small")) test_small(m, why);
     else if (!strcmp(t, "hang")) test_hang();
+    else if (!strcmp(t, "hang_early")) test_hang_early();
     else if (!strcmp(t, "after_hang")) test_after_hang(m);
     else if (!strcmp(t, "mirror")) test_mirror();
     else if (!strcmp(t, "render") && argc == 6) render(argv + 2);

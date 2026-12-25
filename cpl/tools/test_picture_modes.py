@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 HERE = ROOT / 'tools'
 
 CASES = [('hup',), ('vwait',), ('plan',), ('choice',), ('default',), ('stretch', '1'), ('stretch', '2'),
-         *((('small', m, why)) for m in '12' for why in '0123'), ('mirror',)]
+         *((('small', m, why)) for m in '12' for why in '01234'), ('mirror',)]
 
 
 def main():
@@ -42,6 +42,9 @@ def main():
             fresh()
             (Path(d) / 'dsp.img').unlink(missing_ok=True)
             good.append(run(*case))
+        fresh()
+        good.append(run('hang_early'))
+        (Path(d) / 'quad.mark').unlink(missing_ok=True)
         for case in (('hang',), ('after_hang', '1'), ('after_hang', '2')):
             fresh()
             good.append(run(*case))
