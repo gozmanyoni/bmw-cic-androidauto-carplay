@@ -91,7 +91,7 @@ static int io_usb_pid(void)
         char path[40];
         union {
             procfs_debuginfo i;
-            char room[1100];
+            char room[1104];
         } u;
         if (pid <= 1)
             continue;
@@ -178,7 +178,7 @@ static int read_cmd(int pid, struct iousb_cmd *c)
 {
     union {
         procfs_debuginfo i;
-        char room[1100];
+        char room[1104];
     } u;
     procfs_info info;
     char as[40];

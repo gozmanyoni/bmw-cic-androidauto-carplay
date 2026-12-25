@@ -93,7 +93,7 @@ static int second_pid(u32 *base) {
     char path[40];
     union {
       procfs_debuginfo i;
-      char room[1100];
+      char room[1104];
     } u;
     if (p <= 1)
       continue;

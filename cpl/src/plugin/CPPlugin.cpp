@@ -67,7 +67,11 @@ int unlink(const char*);
 int rename(const char*, const char*);
 int mkdir(const char*, int);
 int access(const char*, int);
+#ifdef CPL_UBIS
+#include <stdint.h>
+#else
 struct timespec { long tv_sec; long tv_nsec; };
+#endif
 int clock_gettime(int, struct timespec*);
 int nanosleep(const struct timespec*, struct timespec*);
 unsigned int sleep(unsigned int);
