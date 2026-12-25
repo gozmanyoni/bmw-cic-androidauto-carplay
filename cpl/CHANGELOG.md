@@ -1,5 +1,19 @@
 # CarPlay for the CIC: changes
 
+## 2026.12.26 (r1228)
+
+Only the Settings menu differs from 2026.12.25.
+
+- **Settings** is short now: Picture, Auto-open, Dark mode, Advanced, About.
+- **Advanced** is new, with the rest: Driver's side, Send car position to iPhone, Disconnect delay, Show car warnings over
+  CarPlay, Logging, Reconnect now.
+- "CIC messages over CarPlay" is called **Show car warnings over CarPlay**. It is still off by default and still takes effect
+  after a restart of the CIC.
+- **Charging by cable** is out of the menu. A value chosen before stays and works; for troubleshooting it is `charge_ma` in
+  `settings.txt`, and `cicplay.log` says when it is not the default of 500.
+
+Not tried in a car yet.
+
 ## 2026.12.25 (r1227)
 
 **Free software, made by the community, for the community. If you paid for this, you have been ripped off.** Get it free at
