@@ -206,6 +206,13 @@ def exe(name):
 
 class Tool:
     def __init__(self):
+        self.ubis = os.environ.get('CPL_UBIS') == '1'
+        if self.ubis:
+            self.bin = Path('/opt/qnx6-sh4/bin')
+            self.env = os.environ.copy()
+            self.gcc = Path(self.run('ntosh-gcc-3.3.5', ['-print-libgcc-file-name']).strip())
+            self.libc = self.bin.parent / 'sysroot/usr/lib/libc.so.2'
+            return
         if 'QNX_HOST' not in os.environ or 'QNX_TARGET' not in os.environ:
             raise SystemExit('set QNX_HOST and QNX_TARGET to the QNX 6.3.0 SP3 toolchain')
         self.host = Path(os.environ['QNX_HOST'])
@@ -217,6 +224,12 @@ class Tool:
         self.env['PATH'] = str(self.bin) + os.pathsep + self.env['PATH']
 
     def run(self, tool, args):
+        if self.ubis:
+            tool = tool.replace('ntosh-', 'qnx6-sh4-').removesuffix('-3.3.5')
+            if tool == 'qnx6-sh4-g++':
+                args = ['-std=gnu++98', '-fno-threadsafe-statics', '-DCPL_UBIS'] + args
+            if 'src/cic/usb_recover_qnx.c' in args:
+                args = ['-include', 'src/cic/ubis_qnx.h'] + args
         cmd = [str(self.bin / exe(tool))] + [str(a) for a in args]
         for _ in range(10):  # the old cygwin toolchain fails transiently on fork
             r = subprocess.run(cmd, env=self.env, cwd=ROOT, capture_output=True, text=True)
@@ -267,6 +280,8 @@ SFUNCS = ('__sdivsi3_i4', '__udivsi3_i4', '__sdivsi3', '__udivsi3', '__movstr', 
 
 
 def libgcc_sfuncs(t, b):
+    if t.ubis:
+        return [t.gcc]
     lib = t.host / 'usr/lib/gcc-lib/sh-unknown-nto-qnx6.3.0/3.3.5/pic/libgcc.a'
     d = b / 'obj/libgcc'
     d.mkdir(parents=True, exist_ok=True)
@@ -423,10 +438,12 @@ def build_plugin(t, b):
         if p['soname'] == 'libc.so.2':
             continue
         libs.append(stub_lib(t, stubs, p['soname'], set(p['symbols'])))
-    libs += [t.target / 'shle/lib/libc.so.2',
+    libs += [t.gcc, t.libc] if t.ubis else [t.target / 'shle/lib/libc.so.2',
              t.host / 'usr/lib/gcc-lib/sh-unknown-nto-qnx6.3.0/3.3.5/pic/libgcc.a']
     out = b / 'CPPlugin.so'
-    t.run('ntosh-ld', ['-EL', '-shared', '-soname', 'CPPlugin.so', '-z', 'defs', '-o', out, o] + libs)
+    # QNX 6.3 maps 4 KiB pages. GNU SH ld defaults to 128 bytes, causing dlopen to fail.
+    alignment = ['-z', 'max-page-size=4096'] if t.ubis else []
+    t.run('ntosh-ld', ['-EL', '-shared', '-soname', 'CPPlugin.so', '-z', 'defs', '-o', out, o] + alignment + libs)
     # As libcicplay.so: HmiMain's loader needs only the dynamic symbols (pluginAppInfo and the imports).
     t.run('ntosh-strip', ['--strip-unneeded', out])
     # libc.so.2 exports the sfuncs and comes before libgcc.a, so an import would bind to HmiMain's PLT stub on B1107-501-1121A.
