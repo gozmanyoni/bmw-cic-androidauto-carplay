@@ -49,7 +49,6 @@
 #include "cp_log.h"
 #include "cpl_paths.h"
 #include "l1_layer.h"
-#include "cpl_res.h"
 #include "l1_quad.h"
 #include "l1_scale.h"
 #include "rgb_mailbox.h"
@@ -188,6 +187,9 @@ static struct {
     } sc;
     int quad;                        /* l1scale.on 4 at the set-up */
     unsigned quad_h;                 /* what the DSP was last configured for (l1_layout) */
+    uint32_t offer_wh;               /* the size offered to the phone: w << 16 | h, 0 not known */
+    volatile unsigned offer_fps;     /* and the rate */
+    unsigned quad_exp;               /* the height expected at the set-up, 0 not known */
     int ruf_late;                    /* the last RUF wait ended without the hardware applying the registers */
     unsigned long rflips, rflip_gf, reg_fixes, ruf_timeouts, stats_rflips, late_flips;
     double ruf_max_ms;
@@ -520,22 +522,19 @@ static int scale_switch(void)
     return m < 0 ? 0 : m;
 }
 
-/* The height of the pictures to come if they are L1Q_PIC_W wide, as the stream or the size offered to the phone says; 0: not
- * known. */
+/* A picture of w x h (the lowest bits do not count, nor what is above 16) is one that l1_quad.h stretches. */
+static int quad_fits(unsigned w, unsigned h)
+{
+    unsigned q = l1_quad_width(h & 0xfffeu);
+    return q && (w & 0xfffeu) == q;
+}
+
+/* The height of the pictures to come if they are of a size that l1_quad.h takes, as the stream or the size offered to the
+ * phone says; 0: not known, or of another size. */
 static unsigned quad_expect(void)
 {
-    uint32_t wh = L1S.sps_wh;
-    struct cpl_res r;
-    char text[32];
-    FILE *f;
-    int ok;
-    if (wh)
-        return (wh >> 16 & ~1u) == L1Q_PIC_W ? wh & 0xfffeu : 0;
-    if (!(f = fopen(CPL_RES_TXT, "r")))
-        return 0;
-    ok = cpl_res_parse(text, (int)fread(text, 1, sizeof text, f), (int)sizeof text, &r) == 0;
-    fclose(f);
-    return ok && r.w == (int)L1Q_PIC_W ? (unsigned)r.h : 0;
+    uint32_t wh = L1S.sps_wh ? L1S.sps_wh : L1S.offer_wh;
+    return quad_fits(wh >> 16, wh) ? wh & 0xfffeu : 0;
 }
 
 /* Set-up: the switch, and the capture's registers in the log (with field50.on alone: only that). Never fails the
@@ -548,11 +547,11 @@ static void scale_setup_locked(void)
     L1S.quad = sw == 4;
     L1S.quad_h = 0;
     if (L1S.quad) {
-        LOGI(TAG, "stretch: " CPL_L1SCALE_ON ": 4: a %u px wide CarPlay picture is to be widened by the DSP and stretched to "
-                  "%d lines by Carmine's 2D engine, if its self-test passes (quad: lines)", L1Q_PIC_W, L1_H);
-        sw = (int)quad_expect();
-        if (l1_quad_start((unsigned)sw))
-            L1S.quad_h = (unsigned)sw;   /* from the first picture on, also before its SPS (l1_layout) */
+        LOGI(TAG, "stretch: " CPL_L1SCALE_ON ": 4: a CarPlay picture 720 px wide with %u to %u lines, or 800x%u, is to be "
+                  "widened by the DSP and stretched to %d lines by Carmine's 2D engine, if its self-test passes (quad: lines)", L1Q_H_MIN, L1Q_H_720, L1Q_H_MAX, L1_H);
+        L1S.quad_exp = quad_expect();
+        if (l1_quad_start(L1S.quad_exp))
+            L1S.quad_h = L1S.quad_exp;   /* from the first picture on, also before its SPS (l1_layout) */
         return;
     }
     l1_quad_unmark();
@@ -1946,6 +1945,29 @@ void l1_set_size(unsigned w, unsigned h)
 
 void l1_set_mirror(int on) { L1S.mirror = on; }
 
+void l1_quad_offer(unsigned w, unsigned h, unsigned fps)
+{
+    pthread_mutex_lock(&g_l1m);
+    L1S.offer_wh = (uint32_t)w << 16 | (h & 0xffffu);
+    L1S.offer_fps = fps;
+    if (quad_fits(w, h) && scale_switch() == 4) {
+        handlers_install();              /* before the test: l1_quad_emergency() */
+        l1_quad_early(h);
+    }
+    pthread_mutex_unlock(&g_l1m);
+}
+
+int l1_quad_paced(void) { return L1S.offer_fps && L1S.offer_fps <= 30; }
+
+int l1_quad_pending(void)
+{
+    int r;
+    pthread_mutex_lock(&g_l1m);
+    r = L1S.quad && !L1S.mirror && quad_expect() && l1_quad_testing();
+    pthread_mutex_unlock(&g_l1m);
+    return r;
+}
+
 void l1_layout(struct l1_layout *l, int commit)
 {
     uint32_t wh = L1S.sps_wh;
@@ -1957,8 +1979,10 @@ void l1_layout(struct l1_layout *l, int commit)
     if (L1S.quad) {
         unsigned w = (wh >> 16) & ~1u, h = wh & 0xfffeu;
         if (!wh) {
-            l->quad = l1_quad_ready() ? L1S.quad_h : 0;    /* a new stream before its SPS: as it is */
-        } else if (!L1S.mirror && w == L1Q_PIC_W) {
+            /* a new stream before its SPS: as it is; none yet: as expected, if the test has passed since the set-up */
+            unsigned q = L1S.quad_h ? L1S.quad_h : L1S.nopic && !L1S.mirror ? L1S.quad_exp : 0;
+            l->quad = l1_quad_takes(q) ? q : 0;
+        } else if (!L1S.mirror && quad_fits(w, h)) {
             if (l1_quad_takes(h))
                 l->quad = h;
             else if (!L1S.quad_h && L1S.front < L1_NSURF && !L1S.ruf_late)

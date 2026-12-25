@@ -2008,6 +2008,7 @@ static void *worker(void *arg)
                  ac.width_px, ac.height_px, ac.view_areas[0].width, ac.view_areas[0].height, ac.width_mm, ac.height_mm,
                  ac.max_fps);
     }
+    l1_quad_offer((unsigned)ac.width_px, (unsigned)ac.height_px, (unsigned)ac.max_fps);
     /* iDrive, no touchscreen: declare the display knob-only (no touch) so iOS uses knob-navigation UI
      * (declaring touch alongside knob causes directional pushes to pan maps instead of moving focus). */
     ac.knob_primary = true;

@@ -1,7 +1,7 @@
-/* Full screen from a 720-wide CarPlay picture by Carmine's 2D engine (CPLSET/l1scale.on 4; cpl/README.md "Full screen
+/* Full screen from a 720 or 800 px wide CarPlay picture by Carmine's 2D engine (CPLSET/l1scale.on 4; cpl/README.md "Full screen
  * from a smaller picture"). The capture unit has no part in it.
  *
- *   DSP      widens each row 720 -> 1280 (com/c64avc/shim/c64x/hup.h, CPR_FMT_STRETCH) and writes the picture into one of
+ *   DSP      widens each row to 1280 (com/c64avc/shim/c64x/hup.h, CPR_FMT_STRETCH) and writes the picture into one of
  *            three source surfaces in VRAM: 1280 x h, 4096 bytes a row
  *   engine   makes 480 lines of h, from there into one of two 1280x480 surfaces: rectangles copied with every other line
  *            left out (l1_quad.c)
@@ -27,9 +27,15 @@
 #define L1Q_NSRC 3
 #define L1Q_NDST 2
 #define L1Q_STRIDE 4096u            /* of the source surfaces */
-#define L1Q_PIC_W 720u              /* the only picture width taken; the heights: */
+/* The pictures taken: 720 px wide and of an even height from L1Q_H_MIN to L1Q_H_720, or 800x320. */
 #define L1Q_H_MIN 240u
-#define L1Q_H_MAX 288u
+#define L1Q_H_720 288u
+#define L1Q_H_MAX 320u
+/* The width of pictures of h lines, 0: none is taken. */
+static inline unsigned l1_quad_width(unsigned h)
+{
+    return h == L1Q_H_MAX ? 800u : h >= L1Q_H_MIN && h <= L1Q_H_720 && h % 2 == 0 ? 720u : 0u;
+}
 
 /* The car's calls (dlsym'd; the host test fills them). Arguments as libgf's bodies read them. */
 struct l1q_api {
@@ -54,6 +60,11 @@ extern struct l1q_api g_l1qapi;
 /* HMI thread, at each set-up of the route with the switch at 4, the DSP idle. h: the height expected of the pictures, 0 not
  * known. 1: ready at once, by an earlier test. 0: a self-test runs on the worker, or waits for l1_quad_want(). */
 int l1_quad_start(unsigned h);
+/* Any thread, before the first set-up: the phone is offered pictures of h lines, the switch is at 4. Starts the self-test
+ * unless there has been one in this HmiMain: then the DSP may be writing where a test does. Returns at once. */
+void l1_quad_early(unsigned h);
+/* A self-test runs, or is about to. */
+int l1_quad_testing(void);
 /* The pictures are h lines high, and the DSP does not write into the source surfaces: a self-test if the last one was for
  * others and nothing has been given up. Returns at once. */
 void l1_quad_want(unsigned h);

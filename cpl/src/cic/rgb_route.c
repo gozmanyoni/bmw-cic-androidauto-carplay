@@ -65,6 +65,8 @@ struct rgb_timing {
     unsigned slow_flip_ms;   /* l1_flip (gf_layer_update) taking longer is counted (and the first ones logged) */
     unsigned first_kf_ms;    /* configured, no picture yet: ask the phone for a key frame again this often */
 };
+/* How long a first picture is held back while the stretch is being tested (hold()): the test takes 3 s in the car. */
+#define RGB_HOLD_MS 3500
 static struct rgb_timing g_t = {8000, 250, 3000, 1000, 5, 4000, 10, 10, 2000, 5000, 40, 1000};
 
 enum { P_IDLE, P_RUN, P_RECONF, P_STOP, P_FAILED };
@@ -93,6 +95,7 @@ static struct {
     int flip_prio;                   /* the flip thread's priority (its start line; in every flips line) */
     unsigned session_gen;
     long long t_start, t_stop, t_reconf, q_since;
+    long long hold_from;             /* the display started, no picture yet, the stretch is being tested; 0 no hold */
     uint32_t q_seq;
     int parked_told;
     /* flip thread */
@@ -197,6 +200,7 @@ struct flip_ctx {
     int q_again;                     /* it did not get drawn at the poll before */
     uint32_t q_ycc;
     unsigned q_plain;                /* pictures in a row that the DSP did not widen */
+    long long q_shown_us;            /* when the last stretched one came on the screen */
 };
 enum { Q_NONE, Q_DRAW, Q_FLIP };
 
@@ -405,6 +409,18 @@ static void flip_begin(struct flip_ctx *c)
     c->s.bl_state = -1;
 }
 
+/* 30 pictures/s on a display of 59.3 Hz: shown at the first vsync each, they stay for 1, 2 or 3 of them, as they happen to come.
+ * So one that would come only one vsync after the last is held until that is over. Not if the next one is done already:
+ * then it would only fall behind. */
+#define QUAD_VSYNC_US 17000              /* a little over one, 16.9 ms */
+static void quad_pace(struct flip_ctx *c)
+{
+    if (!l1_quad_paced())
+        return;
+    while (R.active && now_us() - c->q_shown_us < QUAD_VSYNC_US && c->mb[CPR_D_DONE_SEQ] == c->last_ack)
+        sleep_us(1000);
+}
+
 /* l1scale.on 4: the picture in source q_src, as far as it goes now: stretched by the engine (a few ms, bounded), then the
  * result flipped to. 0 on the screen; 1 not (yet): q_todo says what is left to do; -1 the route failed. */
 static int quad_step(struct flip_ctx *c)
@@ -418,6 +434,7 @@ static int quad_step(struct flip_ctx *c)
         if (rc != 0)
             return 1;
         c->q_todo = Q_FLIP;
+        quad_pace(c);
     }
     l1_quad_front(c->q_dst);
     c->front = -1;                       /* none of R.buf[] from here on; until then L1 may still show one */
@@ -441,6 +458,7 @@ static int quad_step(struct flip_ctx *c)
     }
     c->fails = 0;
     c->q_todo = Q_NONE;
+    c->q_shown_us = now_us();
     return 0;
 }
 
@@ -1070,6 +1088,29 @@ static int quiesced(long long now)
     return thread_is_idle() && st == 0 && now - R.q_since >= (long long)g_t.idle_ms;
 }
 
+/* At a display's start, if whether the picture can be stretched is still being tested: not configured yet, so that the first
+ * picture is not a small one. The phase is P_RECONF meanwhile and the plugin is told to wait, as it is for a first picture
+ * anyway: the HMI, with CarPlay's page and its status text, stays on the screen, and the sound plays. */
+static void hold_begin(void)
+{
+    R.hold_from = l1_quad_pending() ? now_ms() : 0;
+    if (R.hold_from)
+        LOGI(TAG, "quad: the first picture waits for the self-test, at most %d ms", RGB_HOLD_MS);
+}
+
+/* 1: not yet. */
+static int hold(long long now)
+{
+    if (!R.hold_from)
+        return 0;
+    if (l1_quad_pending() && now - R.hold_from < RGB_HOLD_MS)
+        return 1;
+    LOGI(TAG, "quad: the first picture has waited %lld ms: %s", now - R.hold_from,
+         l1_quad_pending() ? "the self-test still runs: shown small until it is over" : "the self-test is over");
+    R.hold_from = 0;
+    return 0;
+}
+
 /* Flip thread, idle, every 10 ms while P_RECONF lasts: configures as soon as the DSP is idle. With enable 0 there is no new
  * picture, so this does not wait for the plugin's next tick (250 ms, over a second under load). configure() may run here:
  * it writes the mailbox, reads l1_layer.c's state and asks for a key frame, all behind mutexes, and calls neither libgf nor
@@ -1078,7 +1119,7 @@ static void reconf_end(void)
 {
     if (!R.reconf || pthread_mutex_trylock(&R.plock) != 0)
         return;
-    if (R.phase == P_RECONF && quiesced(now_ms())) {
+    if (R.phase == P_RECONF && quiesced(now_ms()) && !hold(now_ms())) {
         long long ms = now_ms() - R.t_reconf;
         configure();
         phase_set(P_RUN);
@@ -1126,6 +1167,7 @@ static int route_start(void)
          * the front buffer holds the last display's. */
         R.t_reconf = R.t_stop;
         R.flipped_any = 0;
+        hold_begin();
         phase_set(P_RECONF);
         LOGI(TAG, "start during a stop: L1 surfaces reused once the DSP is idle");
         return 0;
@@ -1138,7 +1180,8 @@ static int route_start(void)
         LOGI(TAG, "start: L1 surfaces still there from the last session (parked): reused");
     else if (surfaces_setup() != 0)
         return -5;
-    if (!thread_is_idle()) {             /* cannot happen from P_IDLE; checked anyway */
+    hold_begin();
+    if (R.hold_from || !thread_is_idle()) {      /* the second cannot happen from P_IDLE; checked anyway */
         quiesce_begin(P_RECONF);
         return 0;
     }
@@ -1296,7 +1339,7 @@ static int route_poll(void)
     case P_RECONF:
         /* WAIT: a display started during a stop must not be shown before its own first
          * picture; a display already shown stays shown (the plugin acts on SHOWING once). */
-        if (quiesced(now)) {
+        if (quiesced(now) && !hold(now)) {
             configure();
             phase_set(P_RUN);
         }
@@ -1416,6 +1459,7 @@ void cicplay_rgb_stop(void)
     pthread_mutex_lock(&R.plock);
     if (R.phase == P_RUN || R.phase == P_RECONF || R.phase == P_FAILED) {
         int from = R.phase;
+        R.hold_from = 0;
         quiesce_begin(P_STOP);
         R.t_stop = R.q_since;
         LOGI(TAG, "stop: L1 handed back, enable 0 (from %s); surfaces freed once the DSP is idle",
