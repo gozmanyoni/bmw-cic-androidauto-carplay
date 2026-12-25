@@ -61,14 +61,12 @@
 #define CPL_MSG_S_SHARP_IS "Sharp: finest detail, least fluid"
 #define CPL_MSG_S_BALANCED_IS "Balanced: softer, more fluid"
 #define CPL_MSG_S_SMOOTH_IS "Smooth: softer, steadiest motion"
-#define CPL_MSG_S_CHARGE_ROW "Charging by cable: "
-#define CPL_MSG_S_CHARGE "Charging by cable"
-#define CPL_MSG_S_OFF "Off"
+#define CPL_MSG_S_ADVANCED "Advanced"
 #define CPL_MSG_S_DELAY_ROW "Disconnect delay: "
 #define CPL_MSG_S_DELAY "Disconnect delay"
 #define CPL_MSG_S_DELAY_NOTE "After the car is switched off"
 #define CPL_MSG_S_GPS "Send car position to iPhone"
-#define CPL_MSG_S_POPUPS "CIC messages over CarPlay"
+#define CPL_MSG_S_POPUPS "Show car warnings over CarPlay"
 #define CPL_MSG_S_AGAIN "Reconnect now"
 /* a change that needs a new session (cpl_settings_hmi.h): the notes on its way */
 #define CPL_MSG_S_WILL "A change restarts CarPlay"
@@ -77,8 +75,7 @@
 #define CPL_MSG_S_RESTARTS "CarPlay is restarting..."
 #define CPL_MSG_S_BACK "CarPlay is connected again"
 #define CPL_MSG_S_NEXT "Press Disconnect, then Connect" /* where this HmiMain cannot be asked to connect */
-#define CPL_MSG_S_RESTART "Messages: after a restart of the CIC"
-#define CPL_MSG_S_NOW "Now: "
+#define CPL_MSG_S_RESTART "Car warnings: after a CIC restart"
 #define CPL_MSG_S_VERSION "Version " /* + CPL_VERSION, where there is no note to show */
 
 /* The About page (cpl_about_hmi.h). A word to the users, no condition of any licence. */

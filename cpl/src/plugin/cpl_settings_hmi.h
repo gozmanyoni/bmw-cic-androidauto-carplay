@@ -3,10 +3,10 @@
  *
  * CPPlugin.so hands every action id CPL_ACTION_FIRST.. to hmi_on_action without knowing it, so a new row or page needs
  * CPPlugin.xml and this file only. The ids follow from the action's:
- *   700..706 a row of Settings, its text a + 40; the ticks of GPS and of the pop-ups 760, 761
+ *   700..706 a row of Settings or Advanced, its text a + 40; the ticks of GPS and of the pop-ups 760, 761
  *   710..    a radio button, its text a + 60, its tick a + 90
- *   page k (kSetPage): event 830 + k opens it, its title 750 + k, the line under the buttons 754 + k */
-enum { SV_DRIVE = 700, SV_GPS, SV_PICTURE, SV_CHARGE, SV_DELAY, SV_POPUPS, SV_AGAIN,
+ *   page k (kSetPage, then Advanced): event 830 + k opens it, its title 750 + k, the line under its rows 754 + k */
+enum { SV_DRIVE = 700, SV_GPS, SV_PICTURE, SV_ADVANCED, SV_DELAY, SV_POPUPS, SV_AGAIN,
        SV_OPTION = 710, SV_ROW_TEXT = 40, SV_OPT_TEXT = 60, SV_OPT_TICK = 90,
        SV_T_GPS = 760, SV_T_POPUPS = 761, SV_TITLE = 750, SV_NOTE = 754, SV_EVENT = 830 };
 
@@ -14,16 +14,14 @@ static const short kSetDrive[] = {0, 1};
 static const short kSetPicture[] = {CPL_PIC_SHARP, CPL_PIC_BALANCED, CPL_PIC_SMOOTH};
 static const char* const kPicName[CPL_PICS] = {CPL_MSG_S_SHARP, CPL_MSG_S_BALANCED, CPL_MSG_S_SMOOTH};
 static const char* const kPicIs[CPL_PICS] = {CPL_MSG_S_SHARP_IS, CPL_MSG_S_BALANCED_IS, CPL_MSG_S_SMOOTH_IS};
-static const short kSetCharge[] = {0, 100, 500};
 static const short kSetDelay[] = {0, 5, 10, 15, 20, 25, 30};
 struct SetPage { int row, key, first, n; const short* v; const char *text, *title, *unit, *note; };   /* note 0: its value needs a new session */
 static const SetPage kSetPage[] = {
     {SV_DRIVE, CPL_SET_DRIVE, 710, 2, kSetDrive, CPL_MSG_S_DRIVE_ROW, CPL_MSG_S_DRIVE, 0, 0},
     {SV_PICTURE, CPL_SET_PICTURE, 712, CPL_PICS, kSetPicture, CPL_MSG_S_PIC_ROW, CPL_MSG_S_PIC, 0, 0},
-    {SV_CHARGE, CPL_SET_CHARGE, 717, 3, kSetCharge, CPL_MSG_S_CHARGE_ROW, CPL_MSG_S_CHARGE, " mA", 0},
     {SV_DELAY, CPL_SET_OFF_DELAY, 720, 7, kSetDelay, CPL_MSG_S_DELAY_ROW, CPL_MSG_S_DELAY, " s", CPL_MSG_S_DELAY_NOTE},
 };
-enum { SET_PAGES = sizeof kSetPage / sizeof kSetPage[0] };
+enum { SET_PAGES = sizeof kSetPage / sizeof kSetPage[0], SET_ADVANCED = SET_PAGES };   /* Advanced: rows, no radio buttons */
 
 static volatile int g_sv[CPL_SET_KEYS];      /* as saved, for the rows */
 
@@ -32,7 +30,6 @@ static void set_values_read() { for (int k = 0; k < CPL_SET_KEYS; ++k) g_sv[k] =
 static unsigned set_value_text(char* b, unsigned n, unsigned cap, const SetPage& p, int v, int button) {
     if (p.key == CPL_SET_PICTURE) return tr_append(b, n, cap, (button ? kPicIs : kPicName)[v]);
     if (p.key == CPL_SET_DRIVE) return tr_append(b, n, cap, v ? CPL_MSG_S_RIGHT : CPL_MSG_S_LEFT);
-    if (p.key == CPL_SET_CHARGE && !v) return tr_append(b, n, cap, CPL_MSG_S_OFF);
     char t[16]; t[put_int(t, 0, v)] = 0;
     return put_cap(b, put_cap(b, n, cap, t), cap, p.unit);
 }
@@ -47,6 +44,8 @@ static void set_values_send(void* app) {
     b[tr_append(b, n, sizeof b, CPL_MSG_S_GPS)] = 0; ui(app, SV_GPS + SV_ROW_TEXT, b);
     n = set_tick(app, SV_T_POPUPS, g_sv[CPL_SET_POPUPS], b, sizeof b);
     b[tr_append(b, n, sizeof b, CPL_MSG_S_POPUPS)] = 0; ui(app, SV_POPUPS + SV_ROW_TEXT, b);
+    b[tr_append(b, 0, sizeof b, CPL_MSG_S_ADVANCED)] = 0;
+    ui(app, SV_ADVANCED + SV_ROW_TEXT, b); ui(app, SV_TITLE + SET_ADVANCED, b);
     if (g_cp_polling) n = tr_append(b, 0, sizeof b, CPL_MSG_S_AGAIN);
     else n = cpl_word_put(b, 0, sizeof b, CPL_W_BTN_CONNECT, g_lang);
     b[n] = 0; ui(app, SV_AGAIN + SV_ROW_TEXT, b);
@@ -57,7 +56,7 @@ static void set_values_send(void* app) {
  * now" (hmi_switch_phone: an orderly end, then Connect) and leaves the user on the page. The auto-open thread decides
  * (set_apply_tick, once a second), the HMI thread does it (JOB_SETTINGS). ---- */
 enum { SET_QUIET_MS = 5000, SET_CONNECTING_MS = 30000, SET_RESTART_MS = 90000 };
-static const short kSetSession[] = {CPL_SET_DRIVE, CPL_SET_PICTURE, CPL_SET_CHARGE, CPL_SET_GPS};
+static const short kSetSession[] = {CPL_SET_DRIVE, CPL_SET_PICTURE, CPL_SET_GPS};
 enum { SET_SESSION_KEYS = sizeof kSetSession / sizeof kSetSession[0] };
 static volatile int g_set_began[SET_SESSION_KEYS];   /* what the session began with */
 static volatile int g_set_dirty = 0;                 /* one was changed here since then */
@@ -130,26 +129,24 @@ static unsigned set_state_text(char* b, unsigned cap) {
          : tr_append(b, 0, cap, st == SET_SOON ? CPL_MSG_S_SOON : st == SET_CALL ? CPL_MSG_S_CALL : st == SET_RESTART ? CPL_MSG_S_RESTARTS
                               : st == SET_CABLE ? CPL_MSG_SWITCH_CABLE : st == SET_BACK ? CPL_MSG_S_BACK : CPL_MSG_S_NEXT);
 }
-/* The line under Settings' rows, when nothing went wrong: how far a change is, else the version. */
+/* The line under Settings' and Advanced's rows, when nothing went wrong: how far a change is, else the version. */
 static unsigned set_note(char* b, unsigned cap) {
-    unsigned n = set_state_text(b, cap);
+    int cic = g_sv[CPL_SET_POPUPS] != g_popups;   /* waits for the CIC's restart: more than that CarPlay is back */
+    unsigned n = cic && g_set_st == SET_BACK && !set_pending() ? 0 : set_state_text(b, cap);
     if (n) return n;
-    if (g_sv[CPL_SET_POPUPS] != g_popups) return tr_append(b, 0, cap, CPL_MSG_S_RESTART);
+    if (cic) return tr_append(b, 0, cap, CPL_MSG_S_RESTART);
     return put_cap(b, tr_append(b, 0, cap, CPL_MSG_S_VERSION), cap, CPL_VERSION);
 }
 /* The line under the radio buttons of the page opened last. */
 static void set_page_note(void* app) {
-    int k = g_set_open, listed = 0;
+    int k = g_set_open;
     if (k < 0) return;
     const SetPage& p = kSetPage[k];
-    int v = g_sv[p.key];
-    char b[200]; unsigned n = 0;
-    for (int i = 0; i < p.n; ++i) if (p.v[i] == v) listed = 1;
+    char b[200]; unsigned n;
     if (g_set_failed) n = cpl_set_put(b, 0, sizeof b, CPL_S_NOT_SAVED, g_lang);
-    else if (p.note && listed) n = tr_append(b, 0, sizeof b, p.note);
+    else if (p.note) n = tr_append(b, 0, sizeof b, p.note);
     else {
-        if (!p.note) n = set_state_text(b, sizeof b);
-        if (!n && !listed) n = set_value_text(b, tr_append(b, 0, sizeof b, CPL_MSG_S_NOW), sizeof b, p, v, 0);   /* an older file's */
+        n = set_state_text(b, sizeof b);
         if (!n && g_cp_polling) n = tr_append(b, 0, sizeof b, CPL_MSG_S_WILL);
     }
     b[n] = 0; ui(app, SV_NOTE + k, b);
@@ -182,6 +179,7 @@ static void hmi_on_action(void* app, int a) {
     set_touched();
     if (a == SV_GPS) { set_value(app, CPL_SET_GPS, !g_sv[CPL_SET_GPS]); return; }
     if (a == SV_POPUPS) { set_value(app, CPL_SET_POPUPS, !g_sv[CPL_SET_POPUPS]); return; }
+    if (a == SV_ADVANCED) { g_set_failed = 0; set_show(app); host_trigger(app, SV_EVENT + SET_ADVANCED); return; }
     if (a == AB_ROW) { about_show(app); host_trigger(app, AB_EVENT); return; }
     if (a == SV_AGAIN) {
         if (!g_cp_polling) hmi_on_connect(app);

@@ -159,9 +159,6 @@
       <raDataModel id="774" />
       <raDataModel id="775" />
       <raDataModel id="776" />
-      <raDataModel id="777" />
-      <raDataModel id="778" />
-      <raDataModel id="779" />
       <raDataModel id="780" />
       <raDataModel id="781" />
       <raDataModel id="782" />
@@ -178,9 +175,6 @@
       <raBoolModel id="804" value="FALSE" />
       <raBoolModel id="805" value="FALSE" />
       <raBoolModel id="806" value="FALSE" />
-      <raBoolModel id="807" value="FALSE" />
-      <raBoolModel id="808" value="FALSE" />
-      <raBoolModel id="809" value="FALSE" />
       <raBoolModel id="810" value="FALSE" />
       <raBoolModel id="811" value="FALSE" />
       <raBoolModel id="812" value="FALSE" />
@@ -264,13 +258,7 @@
           <button id="842" action="702" text="Picture" model="742" />
           <checkbox id="603" action="522" model="561" textModel="552" />
           <button id="605" action="525" text="Dark mode" model="554" />
-          <button id="840" action="700" text="Driver's side" model="740" />
-          <checkbox id="841" action="701" model="760" textModel="741" />
-          <button id="843" action="703" text="Charging by cable" model="743" />
-          <button id="844" action="704" text="Disconnect delay" model="744" />
-          <checkbox id="845" action="705" model="761" textModel="745" />
-          <checkbox id="602" action="521" model="560" textModel="551" />
-          <button id="846" action="706" text="Reconnect now" model="746" />
+          <button id="843" action="703" text="Advanced" model="743" />
           <button id="847" action="707" text="About" model="747" />
           <label id="604" text="" model="553">
             <properties><property id="2" value="false" /></properties>
@@ -396,18 +384,7 @@
           </label>
         </components>
       </hmiState>
-      <hmiState id="902" text="Charging by cable" textModel="752">
-        <components>
-          <radiobutton id="917" action="717" model="807" textModel="777" />
-          <radiobutton id="918" action="718" model="808" textModel="778" />
-          <radiobutton id="919" action="719" model="809" textModel="779" />
-          <separator id="932" />
-          <label id="937" text="" model="756">
-            <properties><property id="2" value="false" /></properties>
-          </label>
-        </components>
-      </hmiState>
-      <hmiState id="903" text="Disconnect delay" textModel="753">
+      <hmiState id="902" text="Disconnect delay" textModel="752">
         <components>
           <radiobutton id="920" action="720" model="810" textModel="780" />
           <radiobutton id="921" action="721" model="811" textModel="781" />
@@ -416,7 +393,20 @@
           <radiobutton id="924" action="724" model="814" textModel="784" />
           <radiobutton id="925" action="725" model="815" textModel="785" />
           <radiobutton id="926" action="726" model="816" textModel="786" />
-          <separator id="933" />
+          <separator id="932" />
+          <label id="937" text="" model="756">
+            <properties><property id="2" value="false" /></properties>
+          </label>
+        </components>
+      </hmiState>
+      <hmiState id="903" text="Advanced" textModel="753">
+        <components>
+          <button id="840" action="700" text="Driver's side" model="740" />
+          <checkbox id="841" action="701" model="760" textModel="741" />
+          <button id="844" action="704" text="Disconnect delay" model="744" />
+          <checkbox id="845" action="705" model="761" textModel="745" />
+          <checkbox id="602" action="521" model="560" textModel="551" />
+          <button id="846" action="706" text="Reconnect now" model="746" />
           <label id="938" text="" model="757">
             <properties><property id="2" value="false" /></properties>
           </label>

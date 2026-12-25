@@ -5867,7 +5867,7 @@ static int ao_set(int on) {
     return 1;
 }
 /* ---------------- Settings button and its page (CPPlugin.xml 520..525, 550..561, 600..605) ---------------- */
-/* Main page: Settings (action 520) opens page 600 with its actionEvent (triggerEvent, as page 410 is): Logging (521)
+/* Main page: Settings (action 520) opens page 600 with its actionEvent (triggerEvent, as page 410 is): Logging (521, on its Advanced page)
  * and Auto-open (522), one press on or off, Dark mode (525, "Dark mode: <choice>"), which opens the "Dark mode" page,
  * and a note that is only there when a change could not be saved. Logging's and Auto-open's rows are
  * BMW's checkboxes: model is a raBoolModel, the tick, textModel the text. HmiMain does not move the tick on a press, it
@@ -5876,6 +5876,7 @@ static int ao_set(int on) {
 enum {
     SET_ACTIONS = 4,                                                           /* 520..522, then 525 (CPPlugin.so's 3) */
     SET_M_TITLE = 550, SET_M_LOGS = 551, SET_M_AUTO = 552, SET_M_NOTE = 553, SET_M_DARK = 554,   /* texts */
+    SET_M_NOTE_ADV = 757,                                                      /* the note once more, on the Advanced page */
     SET_T_LOGS = 560, SET_T_AUTO = 561,                                        /* ticks */
     SET_EV_PAGE = 524                                                          /* actionEvent 524 -> hmiAction 523 -> page 600 */
 };
@@ -5919,6 +5920,7 @@ static void set_send(void* app) {
     set_values_send(app);
     b[g_set_failed ? cpl_set_put(b, 0, sizeof b, CPL_S_NOT_SAVED, g_lang) : set_note(b, sizeof b)] = 0;
     ui(app, SET_M_NOTE, b);
+    ui(app, SET_M_NOTE_ADV, b);
     set_page_note(app);
     dark_line();
 }

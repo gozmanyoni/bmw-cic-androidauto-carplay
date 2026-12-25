@@ -2113,7 +2113,8 @@ static void *worker(void *arg)
         status(CPL_MSG_WL_WAITING);
     } else {
         int charge_ma = cpl_settings_get(CPL_SET_CHARGE);
-        LOGI(TAG, "charging current: %d mA", charge_ma);   /* before the phone is there: logged even if none comes */
+        LOGI(TAG, "charging current: %d mA%s", charge_ma,   /* before the phone is there: logged even if none comes */
+             charge_ma != kCplSetDefs[CPL_SET_CHARGE].def ? " (charge_ma in settings.txt, not the default)" : "");
         status(cp_usb_qnx_dead() ? CPL_MSG_USB_RESTARTING : CPL_MSG_CONNECT_USB);
         cp_usb_qnx_on_restart(on_usb_restart);
         int urc = usb_iphone_open(NULL, CPL_STATE_DIR, 30000, &usb);

@@ -136,7 +136,7 @@ static void auto_restart() {
         pick(713); seconds(20); assert(!starts && !ends && page_is(CPL_MSG_S_WILL));       /* the value it has already */
         pick(714); assert(note_is(CPL_MSG_S_SOON) && page_is(CPL_MSG_S_SOON)); second(); pick(713); seconds(20); assert(!starts && !ends && g_set_st == SET_NONE);   /* there and back */
         /* several in a row: one */
-        pick(714); seconds(3); pick(710); seconds(3); pick(SV_GPS); seconds(3); pick(719); seconds(4); assert(!ends);
+        pick(714); seconds(3); pick(710); seconds(3); pick(SV_GPS); seconds(3); pick(710); seconds(4); assert(!ends);
         g_event = 0; seconds(2); assert(ends == 1 && g_set_st == SET_RESTART && note_is(CPL_MSG_S_RESTARTS) && page_is(CPL_MSG_S_RESTARTS) && button("Connect"));
         seconds(3); assert(!starts && button("Connect")); end_session(); seconds(6);
         assert(starts == 1 && ends == 1 && g_cp_polling && !g_live_user && !g_event && note_is(CPL_MSG_S_RESTARTS) && button("Connect"));
@@ -213,6 +213,17 @@ static void clamp_off() {
     }
     g_clamp = CplClamp(); cable = 0; transport = 2; pick(713); seconds(10); starts = ends = only_calls = 0;
 }
+/* Advanced: opened by its row, its rows open their pages, and its line is Settings' own (cpl_hmi.cpp sends both). */
+static void advanced() {
+    g_event = 0; g_set_failed = 1; pick(SV_ADVANCED); assert(g_event == SV_EVENT + SET_ADVANCED && !g_set_failed);
+    assert(!strcmp(g_text[SV_TITLE + SET_ADVANCED], "Advanced") && !strcmp(g_text[SV_ADVANCED + SV_ROW_TEXT], "Advanced"));
+    pick(SV_DRIVE); assert(g_event == SV_EVENT); pick(SV_DELAY); assert(g_event == SV_EVENT + 2);
+    /* the pop-ups' note gives way to a restart of CarPlay on its way, not to its end */
+    g_popups = !g_sv[CPL_SET_POPUPS]; assert(note_is(CPL_MSG_S_RESTART));
+    g_set_st = SET_RESTART; assert(note_is(CPL_MSG_S_RESTARTS)); g_set_st = SET_CALL; assert(note_is(CPL_MSG_S_CALL));
+    g_set_st = SET_BACK; assert(note_is(CPL_MSG_S_RESTART)); g_popups = !g_popups; assert(note_is(CPL_MSG_S_BACK));
+    g_set_st = SET_NONE; g_popups = 0;
+}
 static void open_button() {
     state_show(g_app, 1); assert(button("Connect"));
     do_connect(g_app, 0); second(); assert(button("Connect"));                            /* connecting */
@@ -249,9 +260,15 @@ int main(int, char** v) {
     hmi_on_action(g_app, SV_GPS); assert(!g_tick[760] && cpl_settings_get(CPL_SET_GPS) == 0);
     hmi_on_action(g_app, SV_POPUPS); assert(g_tick[761] && note_is(CPL_MSG_S_RESTART));
     hmi_on_action(g_app, 739);   /* a spare one: nothing */
-    /* a value no button has is shown as it is */
-    cpl_settings_set(CPL_SET_CHARGE, 200); hmi_on_action(g_app, SV_CHARGE);
-    assert(!strcmp(g_text[SV_NOTE + 2], "Now: 200 mA")); for (int j = 717; j < 720; ++j) assert(!g_tick[j + 90]);
+    /* the charging current is in no menu: a car's own value stays, whatever is changed here, and restarts nothing */
+    static const int ma[] = {0, 100, 200, 500};
+    for (int i = 0; i < 4; ++i) {   /* an even number: the two ticks end as they were */
+        cpl_settings_set(CPL_SET_CHARGE, ma[i]); set_values_read();
+        for (int a = CPL_ACTION_FIRST; a < CPL_ACTION_FIRST + CPL_ACTION_COUNT; ++a) if (a != SV_AGAIN) { pick(a); assert(cpl_settings_get(CPL_SET_CHARGE) == ma[i]); }
+        for (int m = 0; m < 1200; ++m) assert(!strstr(g_text[m], "mA") && !strstr(g_text[m], "harging"));
+    }
+    assert(g_sv[CPL_SET_POPUPS] == 1 && note_is(CPL_MSG_S_RESTART));
+    advanced();
     pick(710); pick(SV_POPUPS); pick(SV_GPS); pick(722);
     open_button();
     auto_restart();
@@ -326,8 +343,19 @@ for line in run.stdout.splitlines():
         button = [b for b in page.iter("radiobutton") if int(b.get("action")) == n[1]]
         assert len(button) == 1 and int(button[0].get("model")) == n[1] + 90 and int(button[0].get("textModel")) == n[1] + 60, line
         used.add(n[1])
-assert used == {int(b.get("action")) for p in range(900, 904) for b in pages[p].iter("radiobutton")}
-for row in range(700, 707):
-    c = [e for e in pages[600].iter() if e.get("action") == str(row)]
+assert used == {int(b.get("action")) for p in range(900, 903) for b in pages[p].iter("radiobutton")}
+rows = {p: [int(c.get("action")) for c in pages[p].iter() if c.get("action")] for p in (600, 903)}
+assert rows[600] == [702, 522, 525, 703, 707]            # Picture, Auto-open, Dark mode, Advanced, About
+assert rows[903] == [700, 701, 704, 705, 521, 706]       # Driver's side, position, delay, warnings, Logging, Reconnect now
+assert events[833] == 903 and pages[903].get("textModel") == "753"
+for p, note in (600, "553"), (903, "757"):               # the line, last on both, and the code that fills them alike
+    c = list(pages[p].find("components"))[-1]
+    assert c.tag == "label" and c.get("model") == note and c.find("properties/property").get("value") == "false"
+hmi = (src / "plugin/cpl_hmi.cpp").read_text()
+assert "SET_M_NOTE = 553," in hmi and "SET_M_NOTE_ADV = 757," in hmi
+assert "    ui(app, SET_M_NOTE, b);\n    ui(app, SET_M_NOTE_ADV, b);\n" in hmi
+for row in range(700, 708):
+    c = [e for p in (600, 903) for e in pages[p].iter() if e.get("action") == str(row)]
     assert len(c) == 1 and int(c[0].get("textModel") or c[0].get("model")) == row + 40
+assert not {29, 90, 91, *range(530, 536)} & {int(i) for i in ids}   # taken by bmw-cic-mmi's pull request 280
 print("ok")

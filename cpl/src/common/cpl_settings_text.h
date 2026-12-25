@@ -10,7 +10,7 @@ enum {
     CPL_SET_PICTURE,   /* picture: CPL_PIC_*, the picture mode */
     CPL_SET_DRIVE,     /* drive: the driver sits 0 left, 1 right */
     CPL_SET_GPS,       /* gps: 1 the iPhone may ask for the car's position, 0 it is not told that there is one */
-    CPL_SET_CHARGE,    /* charge_ma: current offered to a wired iPhone */
+    CPL_SET_CHARGE,    /* charge_ma: current offered to a wired iPhone; in no menu, for troubleshooting */
     CPL_SET_OFF_DELAY, /* offdelay_s: from the car switched off to CarPlay's disconnect */
     CPL_SET_POPUPS,    /* popups: 1 the CIC's own popups show over CarPlay */
     CPL_SET_KEYS
