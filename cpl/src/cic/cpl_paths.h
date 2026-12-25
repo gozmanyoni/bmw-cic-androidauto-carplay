@@ -129,8 +129,8 @@
 #define CPL_USB_AGAIN_MAX                                                      \
   3 /* automatic Connects after a USB hang, in a row: see CPL_USB_AGAIN_OK_MS */
 #define CPL_USB_AGAIN_OK_MS                                                    \
-  300000 /* a session whose picture came this long before its end: the count  \
-            starts again (usb_again.h) */
+  60000 /* a session whose picture came this long before its end: the count   \
+           starts again (usb_again.h). So does a Connect the user pressed */
 #define CPL_USB_AGAIN_GIVE_UP_MS 30000
 /* The same if the phone was reported removed at the hang: once something has been
  * on the port again for this long, and the last session's display is closed. */
