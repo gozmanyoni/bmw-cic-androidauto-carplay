@@ -238,7 +238,9 @@
  * attached there is Android Auto's, driving the DSP. */
 #define CPL_LIVE CPL_DIR "/cicaalive"
 #define CPL_DSPLOAD CPL_DIR "/dspload"
+#ifndef CPL_DSP_IMG                 /* (a test has its own) */
 #define CPL_DSP_IMG CPL_DIR "/dvd_dm642_cpl.bin"
+#endif
 #define CPL_LIVE_STOP "/dev/shmem/cpl.live.stop"
 /* cicaalive's exit status when the DSP is stuck (a stream buffer never given back, or stream 0x20 still held by an
  * earlier session): only a DSP reboot frees it, so the next session reboots the DSP (dsp_patch_ensure). The same

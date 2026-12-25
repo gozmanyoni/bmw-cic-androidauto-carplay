@@ -1871,8 +1871,9 @@ static void *worker(void *arg)
 
     log_setup();
     LOGI(TAG, "=== libcicplay " CPL_VERSION " ===");
-    LOGI(TAG, "picture mode of this session: %s, %dx%d, at most %d pictures/s, %s", cpl_plan()->name, cpl_plan()->w, cpl_plan()->h,
-         cpl_plan()->fps, cpl_plan()->stretch ? "stretched" : "not stretched");
+    LOGI(TAG, "picture mode of this session: %s, %dx%d, at most %d pictures/s, %s%s", cpl_plan()->name, cpl_plan()->w, cpl_plan()->h,
+         cpl_plan()->fps, cpl_plan()->stretch ? "stretched" : "not stretched",
+         cpl_plan()->tvofree ? ", tvofree" : "");
     g_start_sent_ms = 0;
     g_dongle_lost = 0;
     g_phone_came = 0;

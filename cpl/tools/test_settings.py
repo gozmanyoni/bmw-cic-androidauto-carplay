@@ -101,15 +101,33 @@ int main(int argc, char **argv) {
       for (a = 0; a < CPL_PICS; a++) for (b = 0; b < CPL_PICS; b++) {
           const struct cpl_picture *p;
           assert(cpl_settings_set(CPL_SET_PICTURE, a) == 0); cpl_plan_take(); p = cpl_plan();
-          assert(p->w == kCplPicture[a].w && p->fps == kCplPicture[a].fps);
+          assert(p->w == kCplPicture[a].w);
           assert(cpl_settings_set(CPL_SET_PICTURE, b) == 0);
-          assert(cpl_plan() == p && p->h == kCplPicture[a].h && p->stretch == kCplPicture[a].stretch && p->tvofree == kCplPicture[a].tvofree);
+          assert(cpl_plan() == p && p->h == kCplPicture[a].h && p->stretch == kCplPicture[a].stretch);
           cpl_plan_take(); assert(!strcmp(cpl_plan()->name, kCplPicture[b].name));
       }
       for (a = 0; a < CPL_PICS; a++) {
           const struct cpl_picture *p = &kCplPicture[a];
           assert(p->fps % 5 == 0 && p->w % 16 == 0 && p->h % 2 == 0 && p->w <= 1280 && p->h <= 480);
           assert(p->stretch == (p->w < 1280) && p->tvofree == (p->fps > 25) && (!p->stretch || l1_quad_width((unsigned)p->h) == (unsigned)p->w));
+      } }
+
+    /* another DSP image, or none: no tvofree, and 25 pictures at most */
+    { static const long stock[] = {0, 2356132, 2362340, 2362232, 2026684, 2363004, 2363004}; int a, b;
+      for (b = 0; b < 7; b++) {
+          unlink(CPL_DSP_IMG);
+          if (stock[b]) {          /* as dspload writes it; the last one without the decoder */
+              FILE *h = fopen(CPL_DSP_IMG, "w"); static const unsigned char rec[] = {0, 1, 0, 0, 0x81, 0x9f, 0x70, 0xe0, 'B', 'C', 'V', 'A'};
+              assert(h); fseek(h, stock[b] - 4, SEEK_SET); fwrite(b == 6 ? "\0\0\0\0" : (const char *)rec, 1, b == 6 ? 4 : 12, h);
+              if (b != 6) { fseek(h, stock[b] + 4 + 65536, SEEK_SET); fwrite("\0\0\0\0", 1, 4, h); }
+              fclose(h);
+          }
+          for (a = 0; a < CPL_PICS; a++) {
+              const struct cpl_picture *p, *k = &kCplPicture[a];
+              assert(cpl_settings_set(CPL_SET_PICTURE, a) == 0); cpl_plan_take(); p = cpl_plan();
+              assert(p->w == k->w && p->h == k->h && p->stretch == k->stretch && !strcmp(p->name, k->name));
+              if (b == 5 || !k->tvofree) assert(p->fps == k->fps && p->tvofree == k->tvofree); else assert(p->fps == 25 && !p->tvofree);
+          }
       } }
 
     /* the hard disk comes later */
@@ -153,7 +171,8 @@ with tempfile.TemporaryDirectory() as tmp:
     main = Path(tmp) / "main.c"
     main.write_text(code)
     exe = Path(tmp) / "test"
-    subprocess.run(["cc", "-std=gnu99", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function", "-pthread",
+    dsp = Path(tmp) / "dsp.bin"
+    subprocess.run(["cc", f'-DCPL_DSP_IMG="{dsp}"', "-std=gnu99", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function", "-pthread",
                     f"-I{src}", f"-I{src / 'common'}", main, src / "common/cpl_settings.c",
                     src / "cic/cpl_plan.c", "-o", exe], check=True)
     root = Path(tmp) / "disk"

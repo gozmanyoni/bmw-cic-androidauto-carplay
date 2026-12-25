@@ -12,7 +12,8 @@
  *   above 20. So Smooth offers no more either: it is the lightest to decode, for the steadiest 30 when much moves.
  * stretch: to the full screen (l1_quad.h, which takes these two sizes).
  * tvofree: the DSP does not wait for BMW's own video output, which takes 25 pictures a second and no more. Needed above 25,
- *   without use below. */
+ *   without use below. Only on DSP image 2363004, the one it was driven on: on the others the DSP waits as it always did, and
+ *   the two modes offer 25 (cpl_plan.c). */
 #ifndef CPL_PICTURE_H
 #define CPL_PICTURE_H
 
@@ -24,6 +25,9 @@ static const struct cpl_picture kCplPicture[CPL_PICS] = {
     {"balanced", 800, 320, 30, 1, 1},
     {"smooth", 720, 240, 30, 1, 1},
 };
+
+/* What BMW's video output takes, and so the most without tvofree. */
+#define CPL_PIC_TVO_FPS 25
 
 /* Screen mirroring has a size of its own (at most 1040x480, never stretched), the same in every mode. */
 #define CPL_PIC_MIRROR_FPS 25

@@ -236,6 +236,9 @@ A mode is taken once, at the start of a connection, and holds until its end. Wha
 Screen mirroring has a size of its own (at most 1040x480, 25 pictures/s) and is never stretched. `cicplay.log` has the line
 `picture mode of this session: ...`.
 
+On the other four DSP images (all but 2363004, see the table of firmware versions) Balanced and Smooth offer 25 pictures/s, not
+30: what follows was driven on 2363004 only and is off there.
+
 BMW's own video output takes 25 pictures a second, and the DSP waits for it once its queue is full. In Balanced and Smooth a
 picture that went to the screen over PCI is therefore reported to it only while it has fewer than 3 ready; after 25 not reported
 in a row one is reported all the same. The numbers are in the `avc: vw` lines, and in `avc: vh 32 rdy3 id819134e8`: the total not reported so far (at 1, 2, 4 .. 64, then
