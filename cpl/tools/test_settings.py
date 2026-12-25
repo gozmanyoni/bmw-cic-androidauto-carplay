@@ -1,6 +1,7 @@
 """Compile the settings store (src/common/cpl_settings.c) and run it on a folder of the host."""
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 src = Path(__file__).resolve().parents[1] / "src"
@@ -173,6 +174,8 @@ with tempfile.TemporaryDirectory() as tmp:
     exe = Path(tmp) / "test"
     dsp = Path(tmp) / "dsp.bin"
     subprocess.run(["cc", f'-DCPL_DSP_IMG="{dsp}"', "-std=gnu99", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function", "-pthread",
+                    # gcc only: it does not see that the values are small enough for their buffer
+                    *(["-Wno-format-truncation"] if sys.platform == "linux" else []),
                     f"-I{src}", f"-I{src / 'common'}", main, src / "common/cpl_settings.c",
                     src / "cic/cpl_plan.c", "-o", exe], check=True)
     root = Path(tmp) / "disk"
