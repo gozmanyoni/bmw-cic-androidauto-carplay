@@ -453,6 +453,8 @@ touches; if it cannot be written, the mark stays on the choice before.
 
 ## Settings on the CIC (Settings button)
 
+![The Settings page (emulator)](docs/img/settings.png)
+
 The CarPlay page has four buttons, Connect, Disconnect, Phones and **Settings**, then a blank line and the status line
 ("Waiting" while there is nothing else to say). Settings' rows are BMW's own checkboxes, which a push
 switches on or off, and rows that show their value and open a page of BMW's radio buttons. Back goes to the CarPlay page:
@@ -530,6 +532,8 @@ records both language numbers and every request, answer and page update.
 ## Phones
 
 **Apple CarPlay > Phones** lists the phones paired for wireless CarPlay, in the order they are called: the main phone (if one is chosen), then the one used last, then the rest. Press a phone to connect it now, make it the main phone or remove it; "Add a phone" calls nobody until a new one has paired.
+
+![The Phones page with the default icon (emulator, invented names)](docs/img/phones.png)
 
 Each phone is a row with a phone icon and its name; up to 16, all that the Bluetooth stack keeps. "(main)" marks the main phone, "(last)" the one used last if it is another; a long name is shortened so that these stay readable. The icon is drawn by `tools/phone_icon.py` at build time; on a CIC that cannot show it the rows have only their text, and on one that cannot hide the unused rows the page is a plain list. It can be [your own](#your-own-icon-cplsetphonepng).
 
