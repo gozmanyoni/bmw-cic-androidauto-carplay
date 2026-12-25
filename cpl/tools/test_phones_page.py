@@ -69,7 +69,8 @@ code = r"""
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
-#include "cic/cpl_messages.h"
+#include "cic/cpl_i18n.h"
+static int g_lang = CPL_LANG_EN;
 #include "cic/cpl_hmi_api.h"
 #include "bt/bt_phones.h"
 static char g_icon[300];
@@ -80,7 +81,7 @@ static char g_own[300], g_log[300];
 enum { MODEL_PHONE_LIST = 621 };
 typedef struct bt_phone bt_phone;
 static unsigned put_str(char* b, unsigned n, const char* s) { while (*s) b[n++] = *s++; return n; }
-static unsigned tr_append(char* b, unsigned n, unsigned, const char* s) { return put_str(b, n, s); }
+static unsigned tr_append(char* b, unsigned n, unsigned, const char* s) { return put_str(b, n, cpl_ui_label(s, g_lang)); }
 static void copy_str(char* b, const char* s, unsigned cap) { snprintf(b, cap, "%s", s); }
 static void clog(const char* s) { snprintf(g_log, sizeof g_log, "%s", s); }
 static int phone_same(const char* a, const char* b) { return !strcmp(a, b); }
@@ -133,6 +134,11 @@ int main(int, char** v) {
     /* the marks: main 0/1, used 0/1; the file is in order of use */
     start(1, 1); bonds(A KEY "0 1 - Alpha\n" B KEY "0 1 - Beta\n" C KEY "0 0 - Gamma\n");
     phones_show(&g_app, 1); page_is(3); assert(images == 1);
+    g_lang = CPL_LANG_RU;
+    phones_show(&g_app, 1);
+    assert(!strcmp(text[1020], "Alpha (посл.)"));
+    g_lang = CPL_LANG_EN;
+    phones_show(&g_app, 1);
     assert(!strcmp(text[1020], "Alpha (last)") && !strcmp(text[1021], "Beta") && !strcmp(text[1022], "Gamma"));
     bonds(A KEY "1 1 - Alpha\n" B KEY "0 1 - Beta\n");   /* the main phone was the last: nobody else is */
     phones_show(&g_app, 1); page_is(2); assert(!strcmp(text[1020], "Alpha (main)") && !strcmp(text[1021], "Beta"));

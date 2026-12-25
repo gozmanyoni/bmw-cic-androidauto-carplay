@@ -146,8 +146,8 @@ static unsigned phone_name_fit(char* t, unsigned n, const char* marks) {
 }
 static unsigned phone_row_text(char* t, const bt_phone& p, const char* switching_to) {
     char marks[96];
-    unsigned m = put_str(marks, 0, p.main ? CPL_MSG_PHONE_IS_MAIN : p.last ? CPL_MSG_PHONE_IS_LAST : "");
-    if (p.here) m = put_str(marks, m, CPL_MSG_PHONE_HERE);
+    unsigned m = tr_append(marks, 0, sizeof marks, p.main ? CPL_MSG_PHONE_IS_MAIN : p.last ? CPL_MSG_PHONE_IS_LAST : "");
+    if (p.here) m = tr_append(marks, m, sizeof marks, CPL_MSG_PHONE_HERE);
     else if (switching_to && phone_same(p.mac, switching_to)) m = tr_append(marks, m, sizeof marks, CPL_MSG_PHONE_CONNECTING);
     marks[m] = 0;
     unsigned n = put_str(t, phone_name_fit(t, put_phone(t, 0, p), marks), marks);
@@ -170,7 +170,7 @@ static void phones_show(void* app, int opening) {
     if (!g_pr.looked) pr_lookup();
     if (!pr_rows_ok()) {
         if (g_ph_n) ui_rows(app, MODEL_PHONE_LIST, rows, g_ph_n);
-        else { rows[0] = CPL_MSG_PHONES_NONE; ui_rows(app, MODEL_PHONE_LIST, rows, 1); }   /* a row that does nothing */
+        else { rows[0] = cpl_ui_label(CPL_MSG_PHONES_NONE, g_lang); ui_rows(app, MODEL_PHONE_LIST, rows, 1); }   /* a row that does nothing */
         return;
     }
     int all = opening || g_pr.again || g_pr.app != app;
@@ -178,7 +178,7 @@ static void phones_show(void* app, int opening) {
     if (all) {
         pr_icon_load();
         if (g_pr.icon) g_pr.image_update(app, PR_ICON, g_pr.image);
-        ui(app, PR_NONE_TEXT, CPL_MSG_PHONES_NONE);
+        ui(app, PR_NONE_TEXT, cpl_ui_label(CPL_MSG_PHONES_NONE, g_lang));
         pr_set(app, PR_LIST, PR_VISIBLE, 0);
     }
     for (int i = 0; i <= CPL_PHONE_ROWS; ++i) {

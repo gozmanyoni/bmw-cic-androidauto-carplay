@@ -581,7 +581,7 @@ Built on:
 - wdijahah: [bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi), the CarPlay port
 
 Credits, in alphabetical order: 0lfu, as4, cars-done, ChadS24, dertechnikfrea, DutchE91, frvnzz, FullBashes, gozmanyoni,
-Hashmi92, Jamesgames323, K2xan, Kamil Pyszkowski, m-zeb, patrus28, scrypt_tokens, Smart-Zeppelin, SwissTemp, Szymon Orzeł
+Hashmi92, Jamesgames323, K2xan, Kamil Pyszkowski, m-zeb, n1k0lay, patrus28, scrypt_tokens, Smart-Zeppelin, SwissTemp, Szymon Orzeł
 (szymon020), ubis, z4e89-cic.
 
 Tested in their cars: cars-done, dertechnikfrea, z4e89-cic, and everyone else who tested and sent logs.

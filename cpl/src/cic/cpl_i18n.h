@@ -2,8 +2,8 @@
  *
  * Where the language comes from: CPPlugin.cpp reads which one HmiMain shows its
  * own menus in, or asks the RHMI request model 431 of type mmi.language
- * (CPPlugin.xml) if it cannot. Both give the same numbers; cpl_lang_from_cic()
- * turns one into one of the CPL_LANG_* columns below.
+ * (CPPlugin.xml) if it cannot. Normalize text database IDs before cpl_lang_from_cic()
+ * turns the result into one of the CPL_LANG_* columns below.
  *
  Code and plugin.log keep using the English of cpl_messages.h; a text is
  * only swapped when it goes to the page. Two groups: the button labels and
@@ -22,6 +22,12 @@ enum {
     CPL_LANG_EN = 0, CPL_LANG_DE, CPL_LANG_FR, CPL_LANG_IT, CPL_LANG_ES,
     CPL_LANG_NL, CPL_LANG_PT, CPL_LANG_PL, CPL_LANG_RU, CPL_LANGS
 };
+
+/* F13 HmiMain reports Russian as 17 and Portuguese as 14 in its text
+ * database. Keep the existing mmi.language numbering on the plugin interface. */
+static int cpl_textdb_to_cic(int id) {
+    return id == 17 ? 13 : id == 14 ? 17 : id;
+}
 
 /* The CIC's language number -> column. Mapped are 1 de, 2 and 3 en, 4 es, 5 it,
  * 6 fr, 7 and 8 nl, 13 ru, 17 pt, 18 pl; every other number is shown in English. */
@@ -47,7 +53,7 @@ static const char kCplWords[] =
     "Verbinden|Loskoppelen|Instellingen|Wacht\n"   /* nl */
     "Ligar|Desligar|Definições|Em espera\n"   /* pt */
     "Połącz|Rozłącz|Ustawienia|Oczekiwanie\n"   /* pl */
-    "Подключить|Отключить|Настройки|Ожидайте\n";  /* ru */
+    "Подключить|Отключить|Настройки|Ожидание подключения\n";  /* ru */
 
 
 /* Appends word (CPL_W_*) in lang to out (at most cap - 1 bytes in all); returns the new length. */
@@ -177,10 +183,10 @@ static const struct cpl_tr kCplTr[] = {
     {CPL_MSG_S_PIC_ROW, "Bild: |Image : |Immagine: |Imagen: |Beeld: |Imagem: |Obraz: |Изображение: "},
     {CPL_MSG_S_PIC, "Bild|Image|Immagine|Imagen|Beeld|Imagem|Obraz|Изображение"},
     {CPL_MSG_S_SHARP, "Scharf|Nette|Nitida|Nítida|Scherp|Nítida|Ostry|Чёткое"},
-    {CPL_MSG_S_BALANCED, "Ausgewogen|Équilibrée|Equilibrata|Equilibrada|Gebalanceerd|Equilibrada|Wyważony|Среднее"},
+    {CPL_MSG_S_BALANCED, "Ausgewogen|Équilibrée|Equilibrata|Equilibrada|Gebalanceerd|Equilibrada|Wyważony|Баланс"},
     {CPL_MSG_S_SMOOTH, "Flüssig|Fluide|Fluida|Fluida|Vloeiend|Fluida|Płynny|Плавное"},
     {CPL_MSG_S_SHARP_IS, "Scharf: feinste Details, ruckelt eher|Nette : plus de détails, moins fluide|Nitida: più dettagli, meno fluida|Nítida: más detalle, menos fluida|Scherp: meeste detail, minst vloeiend|Nítida: mais detalhe, menos fluida|Ostry: najwięcej detali, mniej płynny|Чёткое: детальнее, менее плавное"},
-    {CPL_MSG_S_BALANCED_IS, "Ausgewogen: weicher, flüssiger|Équilibrée : plus douce, plus fluide|Equilibrata: più morbida, più fluida|Equilibrada: más suave, más fluida|Gebalanceerd: zachter, vloeiender|Equilibrada: mais suave, mais fluida|Wyważony: mniej ostry, płynniejszy|Среднее: мягче, плавнее"},
+    {CPL_MSG_S_BALANCED_IS, "Ausgewogen: weicher, flüssiger|Équilibrée : plus douce, plus fluide|Equilibrata: più morbida, più fluida|Equilibrada: más suave, más fluida|Gebalanceerd: zachter, vloeiender|Equilibrada: mais suave, mais fluida|Wyważony: mniej ostry, płynniejszy|Баланс: мягче и плавнее"},
     {CPL_MSG_S_SMOOTH_IS, "Flüssig: weicher, läuft am ruhigsten|Fluide : plus doux, le plus régulier|Fluida: più morbida, la più regolare|Fluida: más suave, la más regular|Vloeiend: zachter, loopt het rustigst|Fluida: mais suave, a mais regular|Płynny: mniej ostry, najrówniejszy ruch|Плавное: мягче, самое ровное движение"},
     {CPL_MSG_S_ADVANCED, "Erweitert|Avancé|Avanzate|Avanzado|Geavanceerd|Avançado|Zaawansowane|Дополнительно"},
     {CPL_MSG_S_DELAY_ROW, "Trennen nach: |Déconnexion après : |Scollega dopo: |Desconectar tras: |Loskoppelen na: |Desligar após: |Rozłącz po: |Отключать через: "},
@@ -213,7 +219,7 @@ static const struct cpl_tr kCplTr[] = {
     {CPL_MSG_SWITCH_CABLE, "Zuerst iPhone vom USB trennen|Débranchez d'abord l'iPhone de l'USB|Prima scollega l'iPhone dall'USB|Desconecte antes el iPhone del USB|Haal eerst de iPhone van de USB|Desligue primeiro o iPhone do USB|Najpierw odłącz iPhone'a od USB|Сначала отключите iPhone от USB"},
     {CPL_MSG_SWITCH_NO_DONGLE, "Kein WLAN-Adapter|Aucun adaptateur Wi-Fi|Nessun adattatore Wi-Fi|No hay adaptador Wi-Fi|Geen wifi-adapter|Sem adaptador Wi-Fi|Brak adaptera Wi-Fi|Нет адаптера Wi-Fi"},
     {CPL_MSG_PHONE_SWITCH, "Zu diesem Telefon wechseln|Passer à ce téléphone|Passa a questo telefono|Cambiar a este teléfono|Naar deze telefoon overschakelen|Mudar para este telefone|Przełącz na ten telefon|Переключить на этот телефон"},
-    {CPL_MSG_PHONE_CONNECTING, " (verbindet...)| (connexion...)| (collegamento...)| (conectando...)| (verbinden...)| (a ligar...)| (łączenie...)| (подключение...)"},
+    {CPL_MSG_PHONE_CONNECTING, " (verbindet...)| (connexion...)| (collegamento...)| (conectando...)| (verbinden...)| (a ligar...)| (łączenie...)| (связь…)"},
 };
 
 /* Group 3, only in libcicplay.so: the settings page (the Settings button). Laid out like group 1: a line per
@@ -231,7 +237,7 @@ static const char kCplSetWords[] =
     "Logbestanden|Auto-openen|Niet opgeslagen|crash|HMI ontbreekt|USB ontbreekt|pauze\n"   /* nl */
     "Registos|Início auto|Não guardado|falha|HMI ausente|USB ausente|pausa\n"   /* pt */
     "Logi|Autostart|Nie zapisano|awaria|brak HMI|brak USB|pauza\n"   /* pl */
-    "Логи|Автооткрытие|Не сохранено|сбой|нет HMI|нет USB|пауза\n";   /* ru */
+    "Логи|Автозапуск|Не сохранено|сбой|нет HMI|нет USB|пауза\n";   /* ru */
 
 /* Appends settings word (CPL_S_*) in lang to out (at most cap - 1 bytes in all); returns the new length. */
 static unsigned cpl_set_put(char *out, unsigned len, unsigned cap, int word, int lang) {
@@ -251,6 +257,53 @@ static const struct cpl_tr *cpl_tr_row(const struct cpl_tr *rows, unsigned count
         if (!*a && !*b) return r;
     }
     return 0;
+}
+
+/* Additional page labels with only a Russian translation so far. */
+static const char *cpl_ui_label(const char *en, int lang) {
+    if (lang != CPL_LANG_RU) return en;
+    static const struct cpl_tr labels[] = {
+        {CPL_MSG_PHONE_HERE, " (в сети)"},
+        {CPL_MSG_PHONE_IS_MAIN, " (осн.)"},
+        {CPL_MSG_PHONE_IS_LAST, " (посл.)"},
+        {CPL_MSG_PHONES_NONE, "Нет сохранённых телефонов"},
+        {CPL_MSG_PHONE_CONNECT, "Подключить"},
+        {CPL_MSG_PHONE_CONNECTED, "Подключено"},
+        {CPL_MSG_PHONE_CONNECT_BUSY, "Сначала отключите телефон"},
+        {CPL_MSG_PHONE_MAIN, "Основной телефон"},
+        {CPL_MSG_PHONE_MAIN_NOT_SAVED, "Не удалось сохранить выбор"},
+        {CPL_MSG_PHONE_REMOVE, "Удалить"},
+        {CPL_MSG_PHONE_REMOVE_BUSY, "Сначала отключите телефон"},
+        {CPL_MSG_PHONE_REMOVE_ASK, "Удалить "},
+        {CPL_MSG_PHONE_KEEP, "Отмена"},
+        {CPL_MSG_ADD_STEPS, "Включите Bluetooth и Wi-Fi на iPhone. В настройках Bluetooth удалите «%s», если устройство уже есть в списке. Нажмите «Далее»."},
+        {CPL_MSG_ADD_WAIT, "Выберите «%s» в настройках Bluetooth на iPhone. Здесь появится код."},
+        {CPL_MSG_ADD_AGAIN, "Сбой сопряжения. Снова выберите «%s» в настройках Bluetooth на iPhone."},
+        {CPL_MSG_ADD_BUSY, "Отключите телефон в меню CarPlay и нажмите «Далее»."},
+        {CPL_MSG_ADD_NEXT, "Далее"},
+        {CPL_MSG_ADD_WAITING, "Ожидание iPhone…"},
+        {CPL_MSG_PAIR_WITH, "Сопряжение с "},
+        {CPL_MSG_PAIR_NONAME, "iPhone"},
+        {CPL_MSG_PAIR_CODE, "Код: "},
+        {CPL_MSG_PAIR_ASK, "Код совпадает с кодом на iPhone?"},
+        {CPL_MSG_PAIR_YES, "Подтвердить"},
+        {CPL_MSG_PAIR_NO, "Нет"},
+        {CPL_MSG_PAIR_ENDED, "Повторите сопряжение с iPhone"},
+        {CPL_MSG_DARK_ROW, "Тёмная тема: "},
+        {CPL_MSG_DARK_NEVER, "Никогда"},
+        {CPL_MSG_DARK_LIGHTS, "При включении фар"},
+        {CPL_MSG_DARK_NIGHT, "Ночью"},
+        {CPL_MSG_DARK_ALWAYS, "Всегда"},
+        {CPL_MSG_DARK_BEAM, "Фары: "},
+        {CPL_MSG_DARK_ON, "вкл."},
+        {CPL_MSG_DARK_OFF, "выкл."},
+        {CPL_MSG_DARK_DAY, "  Режим: "},
+        {CPL_MSG_DARK_IS_DAY, "день"},
+        {CPL_MSG_DARK_IS_NIGHT, "ночь"},
+        {CPL_MSG_DARK_UNKNOWN, "нет данных"},
+    };
+    const struct cpl_tr *row = cpl_tr_row(labels, sizeof labels / sizeof labels[0], en);
+    return row ? row->tr : en;
 }
 
 /* Appends row's text in lang to out (at most cap - 1 bytes in all); returns the new length. */

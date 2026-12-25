@@ -238,6 +238,11 @@ static void open_button() {
 }
 
 int main(int, char** v) {
+    assert(cpl_lang_from_cic(cpl_textdb_to_cic(17)) == CPL_LANG_RU);
+    assert(cpl_lang_from_cic(cpl_textdb_to_cic(14)) == CPL_LANG_PT);
+    assert(cpl_lang_from_cic(17) == CPL_LANG_PT && cpl_lang_from_cic(13) == CPL_LANG_RU);
+    assert(!strcmp(cpl_ui_label(CPL_MSG_DARK_NEVER, CPL_LANG_RU), "Никогда"));
+    assert(!strcmp(cpl_ui_label(CPL_MSG_DARK_NEVER, CPL_LANG_EN), CPL_MSG_DARK_NEVER));
     cpl_settings_dir(v[1]);
     for (g_lang = CPL_LANGS - 1; g_lang >= 0; --g_lang) { set_values_read(); set_values_send(g_app); for (int k = 0; k < SET_PAGES; ++k) set_page_show(g_app, k); }
     g_lang = 0;
