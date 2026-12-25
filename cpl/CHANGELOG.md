@@ -2,9 +2,9 @@
 
 A version is the date of the build, plus a number when there is more than one build that day.
 
-## 2026.12.25.3 (r1229)
+## 2026.12.25.3 (r1229, r1230)
 
-First published as 2026.12.27.
+First built as r1229 with the number 2026.12.27; r1230 is the same with the number corrected.
 
 Only the text on the About page differs from 2026.12.25.2.
 

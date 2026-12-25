@@ -29,7 +29,8 @@ Result: DIR/usb/                    copy its contents to the root of a FAT32 USB
           CPLSET/                   settings from cpl/stick/CPLSET/
           ICONS/                    OEM exit icons from ICONS_DIR
           MFI/                      MFi identity from MFI_DIR (when set; not in the zip)
-          VERSION                   CPL_VERSION (cpl/src/cic/cpl_paths.h, YYYY.M.D)
+          VERSION                   CPL_VERSION (cpl/src/cic/cpl_paths.h): the build's date, YYYY.M.D, and
+                                    .N behind it (2 or higher) from that day's second build on
         DIR/cic_cpl-<version>.zip   release zip (stick without MFI/)
         DIR/cic_cpl-recovery.zip    standalone CarPlay uninstall/recovery stick
 """
@@ -135,8 +136,8 @@ def version():
     for line in (SRC / 'cic/cpl_paths.h').read_text().splitlines():
         if line.startswith('#define CPL_VERSION'):
             ver = line.split('"')[1]
-            if not re.fullmatch(r'\d{4}\.\d{1,2}\.\d{1,2}', ver):
-                raise SystemExit(f'CPL_VERSION {ver!r} is not a date YYYY.M.D')
+            if not re.fullmatch(r'\d{4}\.\d{1,2}\.\d{1,2}(\.([2-9]|[1-9]\d+))?', ver):
+                raise SystemExit(f'CPL_VERSION {ver!r} is not a date YYYY.M.D, or YYYY.M.D.N with N 2 or higher')
             return ver
     raise SystemExit('CPL_VERSION not found')
 
@@ -478,7 +479,8 @@ def build_dspload(t, b):
 
 
 def main():
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(epilog='The version is CPL_VERSION in cpl/src/cic/cpl_paths.h: the date of the build, YYYY.M.D, '
+                                        'or YYYY.M.D.N (N 2 or higher) from the second build of a day on.')
     ap.add_argument('--out', default=str(ROOT / 'out'))
     ap.add_argument('--no-blob', action='store_true', help='stick without the H.264 DSP blobs (CPL/h264blob*.bin)')
     args = ap.parse_args()

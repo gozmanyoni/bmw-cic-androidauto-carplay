@@ -7,11 +7,11 @@
  * (autostart.run, only around an automatic start). */
 #ifndef CPL_PATHS_H
 #define CPL_PATHS_H
-/* The release (the build date, YYYY.M.D): logged at start (libcicplay,
- * CPPlugin), sent to the phone as the accessory's firmware version, written to
+/* The release (the build date, YYYY.M.D, and .N from the second build of that
+ * day on, N 2 or higher; nothing compares it): logged at start (libcicplay, CPPlugin), sent to the phone as the accessory's firmware version, written to
  * the stick's VERSION by cpl/tools/build.py (the installer's first line). Set
  * it for every stick. */
-#define CPL_VERSION "2026.12.27"
+#define CPL_VERSION "2026.12.25.3"
 #define CPL_DIR                                                                \
   "/mnt/hbdebug/cpl" /* HDD: binaries + MFi identity (installer) */
 #define CPL_LOGS_ON CPL_DIR "/logs.on" /* exists = logging enabled */
