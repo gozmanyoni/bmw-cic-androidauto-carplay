@@ -3,7 +3,7 @@
 # CHANGED (1 when anything was installed; copie_scr.sh then reboots once). An error stops the rest of this part
 # (CPL_INSTALL_STOPPED, CPL_FAILED=1). prog "<pct> <text>" reports each step (copie_scr.sh's: the install menu's bar).
 #
-#   HDD   /mnt/hbdebug/cpl         : auxsrc, libcicplay.so, CPPlugin.xml, phone.png, mfi/certificate.p7b + identity.pk8 (from the stick's MFI/)
+#   HDD   /mnt/hbdebug/cpl         : auxsrc, libcicplay.so, CPPlugin.xml, phone.png (phone_own.png: the user's, from CPLSET/phone.png), mfi/certificate.p7b + identity.pk8 (from the stick's MFI/)
 #   HDD   /mnt/hbdebug/cpl/icons   : OEM exit icon PNGs + optional label.txt (from the stick's ICONS/, if present)
 #   HDD   /mnt/hbdebug/cpl         : cicaalive, dspload, h264blob.bin and dvd_dm642_cpl.bin (cpl_dsp below)
 #   flash Plugins/CPL              : CPPlugin.so .manifest
@@ -47,6 +47,34 @@ cpl_first_settings() {
         [ -f "$USB/CPLSET/$N" ] && [ ! -f "$CDIR/$N" ] || continue
         inst "$USB/CPLSET/$N" "$CDIR/$N" 644 && echo "SETTING_FIRST $N" || echo "SWITCH_FAILED $N"
     done
+}
+
+# The icon of the Phones page. The user's own, CPLSET/phone.png, is a file of its own on the CIC (phone_own.png), used
+# instead of CPL/phone.png: it stays when a later stick has none. CPLSET/phone.default takes it away again. Here only what
+# is clearly no icon is refused, and the one on the CIC kept; libcicplay checks the picture itself before using it.
+cpl_own_icon() {
+    SRC="$USB/CPLSET/phone.png"
+    OWN="$CDIR/phone_own.png"
+    if [ -f "$USB/CPLSET/phone.default" ]; then
+        [ ! -f "$SRC" ] || echo "PHONE_ICON_IGNORED (phone.default is on the stick too)"
+        [ -f "$OWN" ] || return 0
+        rm -f "$OWN" && echo "PHONE_ICON_DEFAULT (own icon removed)" && CHANGED=1
+        return 0
+    fi
+    if [ ! -f "$SRC" ]; then
+        [ ! -f "$OWN" ] || echo "PHONE_ICON_KEPT (the user's own)"
+        return 0
+    fi
+    HEAD=
+    read -r HEAD <"$SRC" || :
+    set -- $(ls -l "$SRC" 2>/dev/null)
+    case "$HEAD" in
+    ?PNG* | ??PNG*) [ "${5:-0}" -lt 32768 ] && {
+        inst "$SRC" "$OWN" 644 && echo "PHONE_ICON_SET" || echo "PHONE_ICON_FAILED"
+        return 0
+    } ;;
+    esac
+    echo "PHONE_ICON_BAD (CPLSET/phone.png is not a PNG under 32 KB: not installed)"
 }
 
 cpl_switches() {
@@ -238,6 +266,7 @@ cpl_install() {
     fi
     prog "70 SETTINGS"
     cpl_icons
+    cpl_own_icon
     cpl_switches
     prog "80 INSTALLING PLUGIN"
     CCHG=0

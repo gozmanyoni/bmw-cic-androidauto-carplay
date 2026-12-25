@@ -1,5 +1,5 @@
 """Run the installer's settings steps, and the install menu's changes, on folders of the host: a reinstall keeps what the
-user chose in the car."""
+user chose in the car, and his own icon for the Phones page."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -9,12 +9,15 @@ source = (root / "cpl/installer/cpl_install.sh").read_text()
 functions = source[source.index('CPL_MENU="'):source.index("# CarPlay's DSP pieces")]
 
 script = r"""
-inst() { cp "$1" "$2"; }
+inst() { cmp -s "$1" "$2" || { cp "$1" "$2" && CHANGED=1; }; }
 CDIR="$CAR"
 """ + functions + r"""
+CHANGED=0
 cpl_first_settings
 : >"$CDIR/libcicplay.so"
+cpl_own_icon
 cpl_switches
+echo "CHANGED $CHANGED"
 """
 
 
@@ -85,4 +88,30 @@ with tempfile.TemporaryDirectory() as tmp:
     assert (car / "drive.txt").read_text() == "1\n" and (car / "charge.txt").exists() and (car / "popups.on").exists()
     assert change() == "1 1 20 0 15\n"
     assert (car / "settings.txt").read_text() == "drive=0\noffdelay_s=15\n"
+
+    # the user's own icon: his file on the car, the default beside it never touched
+    icon, mine, back = stick / "phone.png", car / "phone_own.png", stick / "phone.default"
+    (car / "phone.png").write_bytes(b"default")
+    png = b"\x89PNG\r\n\x1a\nmine"
+    assert not mine.exists() and "PHONE_ICON" not in install(car, usb)
+    icon.write_bytes(png)
+    out = install(car, usb)
+    assert "PHONE_ICON_SET" in out and "CHANGED 1" in out and mine.read_bytes() == png
+    assert "CHANGED 0" in install(car, usb)
+    icon.unlink()
+    (car / "phone.png").write_bytes(b"a newer default")
+    out = install(car, usb)
+    assert "PHONE_ICON_KEPT" in out and "CHANGED 0" in out and mine.read_bytes() == png
+    for bad in (b"", b"GIF89a\n", b"text\nPNG", png + b"x" * 40000):
+        icon.write_bytes(bad)
+        out = install(car, usb)
+        assert "PHONE_ICON_BAD" in out and "CHANGED 0" in out and mine.read_bytes() == png
+    back.write_text("")
+    out = install(car, usb)
+    assert "PHONE_ICON_DEFAULT" in out and "CHANGED 1" in out and not mine.exists()
+    icon.write_bytes(png)   # both on the stick: the default
+    assert "PHONE_ICON_IGNORED" in install(car, usb) and not mine.exists()
+    back.unlink()
+    assert "PHONE_ICON_SET" in install(car, usb) and mine.read_bytes() == png
+    assert (car / "phone.png").read_bytes() == b"a newer default"
 print("ok")

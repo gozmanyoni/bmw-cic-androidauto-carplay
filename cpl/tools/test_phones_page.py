@@ -43,6 +43,24 @@ pixels = [raw[1 + y * 161 + x * 4:][:4] for y in range(40) for x in range(40)]
 assert all(p[:3] == b"\xff\xff\xff" for p in pixels) and pixels[25 * 40 + 11][3] == 255 and pixels[25 * 40 + 20][3] == 0
 assert not any(p[3] for p in pixels[:10 * 40]) and any(p[3] for p in pixels[10 * 40:11 * 40]) and any(p[3] for p in pixels[-40:])
 
+
+
+def own(w=48, h=48, depth=8, colour=6, interlace=0, body=None, chunks=()):
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    body = zlib.compress(b"".join(b"\0" + b"\xff" * w * 4 for _ in range(h))) if body is None else body
+    return (png[:8] + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, depth, colour, 0, 0, interlace)) +
+            b"".join(chunk(*c) for c in chunks) + chunk(b"IDAT", body) + chunk(b"IEND", b""))
+
+
+good = own()
+icons = {   # the first one is bad: the test takes it for the default too
+    "text": b"no picture at all", "empty": b"", "signature": good[:8], "cut": good[:-20], "no-end": good[:-12],
+    "flipped": good[:60] + bytes([good[60] ^ 1]) + good[61:], "length": good[:33] + b"\xff\xff\xff\xf0" + good[37:],
+    "no-data": own(body=b""), "wide": own(49, 40), "high": own(40, 4000), "tiny": own(8, 8), "zero": own(0, 0),
+    "rgb": own(colour=2), "deep": own(depth=16), "interlaced": own(interlace=1),
+    "large": own(chunks=[(b"tEXt", b"x" * 40000)]), "good48": good, "good-text": own(chunks=[(b"tEXt", b"a\0b")])}
+
 code = r"""
 #undef NDEBUG
 #include <assert.h>
@@ -56,13 +74,15 @@ code = r"""
 #include "bt/bt_phones.h"
 static char g_icon[300];
 #define CPL_PHONE_ICON g_icon
+static char g_own[300], g_log[300];
+#define CPL_PHONE_ICON_OWN g_own
 #define PHONE_TEXT_MAX (BT_PHONE_NAME + 96)
 enum { MODEL_PHONE_LIST = 621 };
 typedef struct bt_phone bt_phone;
 static unsigned put_str(char* b, unsigned n, const char* s) { while (*s) b[n++] = *s++; return n; }
 static unsigned tr_append(char* b, unsigned n, unsigned, const char* s) { return put_str(b, n, s); }
 static void copy_str(char* b, const char* s, unsigned cap) { snprintf(b, cap, "%s", s); }
-static void clog(const char*) {}
+static void clog(const char* s) { snprintf(g_log, sizeof g_log, "%s", s); }
 static int phone_same(const char* a, const char* b) { return !strcmp(a, b); }
 static unsigned put_phone(char* t, unsigned n, const bt_phone& p) { return put_str(t, n, p.name); }
 static bt_phone g_ph[CPL_PHONE_ROWS]; static int g_ph_n; static char g_ph_mac[18], g_to[18];
@@ -76,7 +96,8 @@ static void ui_rows(void*, unsigned m, const char* const* r, int n) { assert(m =
 static void parcel(void* p, bool v) { *(int*)p = v ? 11 : 10; }
 static void parcel_dtor(void* p) { assert(*(int*)p >= 10); }
 static void set_property(void*, unsigned c, unsigned id, const void* p) { ++sets; if (!deaf) prop[c][id] = *(const int*)p - 10; }
-static void image_ctor(void* self, const unsigned char* d, unsigned n) { assert(n > 100 && d[1] == 'P'); *(unsigned*)self = n; }
+static unsigned image_px;
+static void image_ctor(void* self, const unsigned char* d, unsigned n) { image_px = d[19]; assert(n > 100 && d[1] == 'P'); *(unsigned*)self = n; }
 static void image_update(void*, unsigned m, const void* i) { assert(m == 1040 && *(const unsigned*)i > 100); ++images; }
 static int no_set, no_image;
 static void* sym(const char* name) {
@@ -159,6 +180,15 @@ int main(int, char** v) {
     start(1, 0); phones_show(&g_app, 1); page_is(16); assert(!images);
     start(1, 1); strcat(g_icon, "x"); phones_show(&g_app, 1); page_is(16); assert(!images);
     snprintf(g_icon, 300, "%s/bt_bonds.txt", g_dir); phones_show(&g_app, 1); assert(!images);
+    /* the user's own icon goes before the default; a bad one, whatever is wrong with it, does not */
+    copy_str(g_icon, v[2], sizeof g_icon);
+    for (int k = 3; v[k]; ++k) {
+        start(1, 1); copy_str(g_own, v[k], sizeof g_own); g_log[0] = 0; phones_show(&g_app, 1); page_is(16);
+        int good = strstr(v[k], "good") != 0;
+        assert(images == 1 && image_px == (good ? 48u : 40u) && !strstr(g_log, "not used") == good);
+        if (strstr(v[k], "good48")) { copy_str(g_own, "/nonexistent", 300); phones_show(&g_app, 1); assert(images == 2 && image_px == 48); }
+    }
+    start(1, 1); copy_str(g_icon, v[3], sizeof g_icon); copy_str(g_own, v[3], sizeof g_own); phones_show(&g_app, 1); page_is(16); assert(!images);   /* both bad */
     /* no setProperty: the text list, the rows left as they are (hidden by the XML) */
     start(0, 1); phones_show(&g_app, 1); assert(!sets && !images && list_n == 16 && !strcmp(list[0], "P0 (last)") && phone_row_pressed(3) && !strcmp(g_ph_mac, "AA:00:00:00:00:03"));
     bonds(""); phones_show(&g_app, 0); assert(list_n == 1 && !strcmp(list[0], "No phones yet") && !phone_row_pressed(0));
@@ -180,5 +210,7 @@ with tempfile.TemporaryDirectory() as tmp:
                        check=True)
     exe = tmp / "test"
     subprocess.run(["c++", "-Wall", "-Wno-unused", "-pthread", *inc, tmp / "main.cpp", *objs, "-o", exe], check=True)
-    subprocess.run([exe, disk, tmp / "icon.png"], check=True, stdout=subprocess.DEVNULL)
+    for name, data in icons.items():
+        (tmp / name).write_bytes(data)
+    subprocess.run([exe, disk, tmp / "icon.png", *(tmp / name for name in icons)], check=True, stdout=subprocess.DEVNULL)
 print("ok")

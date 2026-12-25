@@ -116,6 +116,7 @@ after that the car's own stay, whatever the stick has. The other files are for e
 | `autostart.off` | first install only: Auto-open off |
 | `logs.on` | first install only: logging on |
 | `buttons.txt` | see [Button remapping](#button-remapping-cplsetbuttonstxt) |
+| `phone.png`, `phone.default` | your own icon on the Phones page, and back to the default: see [Your own icon](#your-own-icon-cplsetphonepng) |
 | `nosvs.on` | see [Troubleshooting](#troubleshooting) |
 | `field50.on` | measurement mode only, see [Display cadence measurement](#display-cadence-measurement-cplsetfield50on) |
 | `tvofree.on` | experiment only, see [Decoding without tvo's pace](#decoding-without-tvos-pace-cplsettvofreeon) |
@@ -126,7 +127,7 @@ after that the car's own stay, whatever the stick has. The other files are for e
 | `usbpci.txt` | `test` or `stock`: these settings in every session, instead of in turns (same section) |
 | `l1scale.on` | experiment only, with `4` in it: stretches a smaller picture to the full screen, same section |
 
-An experiment's file removed from the stick is removed from the car at the next install; `buttons.txt` is only ever set.
+An experiment's file removed from the stick is removed from the car at the next install; `buttons.txt` and `phone.png` are only ever set.
 A `switches.list` on the stick names further switch files it manages.
 
 ## Logs
@@ -530,11 +531,23 @@ records both language numbers and every request, answer and page update.
 
 **Apple CarPlay > Phones** lists the phones paired for wireless CarPlay, in the order they are called: the main phone (if one is chosen), then the one used last, then the rest. Press a phone to connect it now, make it the main phone or remove it; "Add a phone" calls nobody until a new one has paired.
 
-Each phone is a row with a phone icon and its name; up to 16, all that the Bluetooth stack keeps. "(main)" marks the main phone, "(last)" the one used last if it is another; a long name is shortened so that these stay readable. The icon is `/mnt/hbdebug/cpl/phone.png`, drawn by `tools/phone_icon.py` at build time; without it, or on a CIC that cannot show it, the rows have only their text, and on one that cannot hide the unused rows the page is a plain list.
+Each phone is a row with a phone icon and its name; up to 16, all that the Bluetooth stack keeps. "(main)" marks the main phone, "(last)" the one used last if it is another; a long name is shortened so that these stay readable. The icon is drawn by `tools/phone_icon.py` at build time; on a CIC that cannot show it the rows have only their text, and on one that cannot hide the unused rows the page is a plain list. It can be [your own](#your-own-icon-cplsetphonepng).
 
 With another phone connected, the button is **Switch to this phone**: the session ends, everything of it closes, then only the chosen phone is called (the others are kept out meanwhile), and the status line says "Switching to ...". The list marks the connected phone, and the one being called. If the new session cannot start, the status line gives its reason ("Invalid Certificate"). If the phone does not answer within a minute, or the closing or the dongle fails, the status line says so and nothing is connected; Disconnect stops it at any time. An iPhone on the cable always comes first: the button then says to unplug it, and the running session stays. (Not yet tried in a car.)
 
  A phone that is removed must also forget the car before it can pair again. The list is `/mnt/hbdebug/cpl/state/bt_bonds.txt`. By cable the phone that is plugged in is used.
+
+### Your own icon (`CPLSET/phone.png`)
+
+To have another picture before the names, put it on the stick as `CPLSET/phone.png` and install. (Building the stick yourself: `cpl/stick/CPLSET/phone.png` goes onto it, is git-ignored and is left out of the release zip.)
+
+- **Format:** PNG, 8-bit RGBA (with transparency), not interlaced, under 32 KB, 16 to 48 pixels each way.
+- **Size:** 40 x 40 is best, white on transparent. Leave the upper 10 lines empty and draw in the lower 30: the CIC puts the picture a little higher than the text, and the frame around the chosen row cuts off its first lines.
+- **When:** after the restart at the end of the install; the CIC reads it once, when Phones is first opened.
+- It stays through later installs from a stick without `CPLSET/phone.png` (on the car it is `/mnt/hbdebug/cpl/phone_own.png`, apart from the default `phone.png`). A file that is no such PNG is not used: `CPLINSTALL.TXT` or, with logging on, `plugin.log` says why, and the icon from before or the default is shown.
+- **Back to the default:** an empty file `CPLSET/phone.default` on the stick at an install. Delete it before you install an icon of your own again. Uninstalling removes both.
+
+This project ships no Apple artwork. You are responsible for having the right to use the image you put there.
 
 ## Android Auto on the same CIC
 

@@ -1,6 +1,6 @@
 /* Part of cpl_hmi.cpp (included there once): the "Phones" page, one row for each paired phone. HMI thread only.
  *
- * A row is a button with a picture (the icon, CPL_PHONE_ICON) and a text model: rows of HmiMain's own lists take no
+ * A row is a button with a picture (the user's CPL_PHONE_ICON_OWN, else CPL_PHONE_ICON) and a text model: rows of HmiMain's own lists take no
  * picture of ours. CPPlugin.xml has CPL_PHONE_ROWS of them, hidden and not selectable until PluginApp::setProperty shows
  * those in use (HmiMain's CAbstractComponent: property 2 is "selectable", 3 "visible"). Without setProperty they stay
  * hidden and the page's list (42) has the phones, as text; without the picture the rows have only their text.
@@ -14,7 +14,7 @@ enum {
     PR_NONE = 1070,       /* the label "No phones yet" */
     PR_LIST = 42,
     PR_SELECTABLE = 2, PR_VISIBLE = 3,
-    PR_ICON_MAX = 8192
+    PR_ICON_MAX = 32768 /* bytes */, PR_ICON_MIN_PX = 16, PR_ICON_MAX_PX = 48
 };
 typedef void (*PrParcelBool)(void* self, bool v);
 typedef void (*PrParcelDtor)(void* self);
@@ -58,19 +58,56 @@ static void pr_lookup() {
     else if (!g_pr.image_ctor || !g_pr.image_update) clog("phones: HmiMain lacks bmw::Image, rows without the icon");
 }
 static int pr_rows_ok() { return g_pr.parcel && g_pr.parcel_dtor && g_pr.set; }
-static void pr_icon_load() {
+static unsigned pr_be32(const unsigned char* p) { return (unsigned)p[0] << 24 | (unsigned)p[1] << 16 | (unsigned)p[2] << 8 | p[3]; }
+static unsigned pr_crc(const unsigned char* p, unsigned n) {
+    unsigned c = 0xffffffffu;
+    while (n--) { c ^= *p++; for (int k = 0; k < 8; ++k) c = c & 1 ? c >> 1 ^ 0xedb88320u : c >> 1; }
+    return ~c;
+}
+/* 0: a whole PNG of a kind HmiMain is known to show, else why not. The user's own file is as he made it, and HmiMain's
+ * reader is not to be tried with a broken one. */
+static const char* pr_png_bad(const unsigned char* d, unsigned n) {
     static const unsigned char kPng[8] = {0x89, 'P', 'N', 'G', 13, 10, 26, 10};
-    if (g_pr.icon || !g_pr.image_ctor || !g_pr.image_update) return;
-    int f = open(CPL_PHONE_ICON, 0 /* O_RDONLY */), n = 0, r;
-    if (f >= 0) {
-        while (n < PR_ICON_MAX && (r = read(f, g_pr.png + n, PR_ICON_MAX - n)) > 0) n += r;
-        close(f);
+    if (n >= PR_ICON_MAX) return "larger than 32 KB";
+    if (n < 8) return "not a PNG";
+    for (int i = 0; i < 8; ++i) if (d[i] != kPng[i]) return "not a PNG";
+    int data = 0;
+    for (unsigned at = 8; n - at >= 12; ) {
+        unsigned len = pr_be32(d + at), kind = pr_be32(d + at + 4);
+        const unsigned char* b = d + at + 8;
+        if (len > n - at - 12 || pr_crc(d + at + 4, len + 4) != pr_be32(b + len)) return "damaged";
+        if (at == 8) {
+            if (kind != 0x49484452u /* IHDR */ || len != 13) return "damaged";
+            unsigned w = pr_be32(b), h = pr_be32(b + 4);
+            if (w < PR_ICON_MIN_PX || w > PR_ICON_MAX_PX || h < PR_ICON_MIN_PX || h > PR_ICON_MAX_PX) return "not 16 to 48 pixels wide and high";
+            if (b[8] != 8 || b[9] != 6 || b[10] || b[11] || b[12]) return "not 8-bit RGBA without interlace";
+        } else if (kind == 0x49444154u /* IDAT */) data |= len != 0;
+        else if (kind == 0x49454e44u /* IEND */) return data ? 0 : "damaged";
+        at += len + 12;
     }
-    int ok = n > 8 && n < PR_ICON_MAX;   /* a full buffer: cut off */
-    for (int i = 0; ok && i < 8; ++i) ok = g_pr.png[i] == kPng[i];
-    if (!ok) { clog("phones: no icon file (phone.png), rows without it"); return; }
+    return "damaged";
+}
+/* 1: the picture is made. own: the user's (no line if there is none). */
+static int pr_icon_try(const char* path, int own) {
+    int f = open(path, 0 /* O_RDONLY */), n = 0, r;
+    if (f < 0) { if (!own) clog("phones: no icon file (phone.png), rows without it"); return 0; }
+    while (n < PR_ICON_MAX && (r = read(f, g_pr.png + n, PR_ICON_MAX - n)) > 0) n += r;
+    close(f);
+    const char* why = pr_png_bad(g_pr.png, (unsigned)n);
+    if (why) {
+        char t[128];
+        t[put_str(t, put_str(t, 0, own ? "phones: phone_own.png not used, the default icon instead: " : "phones: phone.png not used, rows without it: "), why)] = 0;
+        clog(t);
+        return 0;
+    }
     g_pr.image_ctor(g_pr.image, g_pr.png, (unsigned)n);
-    g_pr.icon = 1;
+    if (own) clog("phones: the user's own icon");
+    return 1;
+}
+/* Once made it stays until HmiMain ends: another file is seen after a restart. */
+static void pr_icon_load() {
+    if (g_pr.icon || !g_pr.image_ctor || !g_pr.image_update) return;
+    g_pr.icon = pr_icon_try(CPL_PHONE_ICON_OWN, 1) || pr_icon_try(CPL_PHONE_ICON, 0);
 }
 static void pr_set(void* app, unsigned component, unsigned property, int on) {
     unsigned long parcel[64];

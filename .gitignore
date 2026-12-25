@@ -6,3 +6,5 @@ build*/
 __pycache__/
 # BMW's graphics driver, copied off the car by the installer (cpl/README.md, l1scale.on): never in the repo
 devg-carmine.so
+# The builder's own icon for the Phones page (cpl/README.md): on his stick, never in the repo
+cpl/stick/CPLSET/phone.png

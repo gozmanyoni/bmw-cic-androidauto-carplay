@@ -20,6 +20,7 @@
 #define CPL_XML CPL_DIR "/CPPlugin.xml" /* HMI menu description (HDD, loaded on deferred plugin start) */
 #define CPL_MFI_DIR CPL_DIR "/mfi" /* certificate.p7b + identity.pk8 */
 #define CPL_PHONE_ICON CPL_DIR "/phone.png" /* the picture before each row of the Phones page */
+#define CPL_PHONE_ICON_OWN CPL_DIR "/phone_own.png" /* the user's, from the stick's CPLSET/phone.png: used instead */
 #define CPL_ICONS_DIR                                                          \
   CPL_DIR "/icons" /* OEM exit icon PNGs + optional label.txt (installer) */
 #define CPL_OEM_LABEL "BMW" /* default oemIconLabel without icons/label.txt */

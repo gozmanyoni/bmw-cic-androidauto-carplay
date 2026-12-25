@@ -296,6 +296,9 @@ Protocol research also credited by xcertplay: Showcase
 * cpl/tools/make_oem_icon.py downloads an Apple SF Symbols glyph from a
   third-party mirror; SF Symbols are licensed by Apple for use in apps on
   Apple platforms only. Use your own icon for anything you distribute.
+* The phone icon on the Phones page (cpl/tools/phone_icon.py) is this project's
+  own drawing; no Apple artwork is shipped for it. Whoever puts an image of
+  their own on the stick (CPLSET/phone.png) is responsible for the rights to it.
 * Apple MFi accessory credentials (certificate.p7b, identity.pk8) are not
   included and must never be committed or distributed.
 * com/c64avc: naming in the decoder suggests an earlier port of the Android
