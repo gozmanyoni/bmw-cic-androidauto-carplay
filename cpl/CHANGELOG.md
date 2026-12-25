@@ -1,5 +1,15 @@
 # CarPlay for the CIC: changes
 
+## Next
+
+- **USB:** connecting ends at its time limit and at Disconnect also when the iPhone comes back in its old configuration again
+  and again; it could go on switching it without end. An iPhone that the CIC still lists but that no longer answers is not
+  switched any more, and the log says to replug it or try another cable.
+- **Picture:** when Balanced or Smooth cannot be stretched, the small picture is centred in height, too. It was at the top,
+  with what was left in video memory below it.
+
+Tested on a computer only, not in a car.
+
 ## 2026.12.27 (r1229)
 
 Only the text on the About page differs from 2026.12.26.
