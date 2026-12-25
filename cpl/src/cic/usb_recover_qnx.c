@@ -766,7 +766,7 @@ void cp_ehci_log_queues(int quick)
  *
  * The controller stands still in a queue of the async list, that queue's transfer active, no error bit set, while it
  * goes on sending SOFs. The queues are in memory and in order: what has to go is the state inside the controller. Three
- * ways, one after the other until data moves, all while io-usb runs and the phone stays connected:
+ * ways, all while io-usb runs and the phone stays connected; by itself only the first is tried (FAST_LAST):
  *
  * (a) The async schedule off (ASE, then ASS follows), its list pointer set to the list's head, and on. SOFs go on.
  * (b) The controller halted and started (RUN, HCHalted), its registers given back.
@@ -798,15 +798,11 @@ void cp_ehci_log_queues(int quick)
 #define FAST_NS() cp_cycles_ns()
 #define FAST_PRIO 63                     /* nothing of io-usb's or the CIC's is above it */
 #endif
-/* ---------------- the controller's PCI settings, stock or test ----------------
+/* ---------------- the controller's PCI settings ----------------
  *
- * An experiment against the hangs. As the CIC sets the EHCI function up, its cache line size is 0 (so it cannot ask for
- * whole lines) and its latency timer 0x20: after 32 bus clocks it has to let the bus go when another master wants it. The
- * test values are 8 words, the SH7785's line of 32 bytes, and 0x80. Both are plain read/write bytes (ISP1562 data
- * sheet, tables 13 and 14); written one by one, so nothing else in that word is. Sessions take turns.
- *
- * They stay in the controller when HmiMain is killed: what is found at a start is not taken for the CIC's own unless it
- * is the known 00/20, and any mixture with ours is put back to that first. */
+ * The CIC sets the EHCI function's cache line size to 0 and its latency timer to 0x20. Version r1225b set 8 words and 0x80
+ * in every other session, against the hangs; it hung with either, so that is gone. A process that was killed in such a
+ * session left its values in the controller, where they stay until the CIC restarts. */
 #define PCI_LINE 0x0c                    /* cache line size, latency timer, header type, BIST */
 #define PCI_LATENCY 0x0d
 #define EHCI_ID 0x15621131u
@@ -815,53 +811,6 @@ void cp_ehci_log_queues(int quick)
 #define STOCK_LATENCY 0x20u
 #define TEST_LINE 0x08u
 #define TEST_LATENCY 0x80u
-#ifndef PCI_LAST_FILE                    /* the host tests set their own */
-#define PCI_LAST_FILE CPL_STATE_DIR "/usbpci_last.txt"
-#endif
-
-enum { PCI_STOCK, PCI_TEST };
-static const char *const kPciName[2] = {"stock", "test"};
-static int g_pci_test;                   /* under g_look: the test values are in, by us */
-static struct {                          /* under g_look: the turns, as in PCI_LAST_FILE */
-    int known, last;                     /* PCI_STOCK or PCI_TEST */
-    unsigned n[2];                       /* sessions so far */
-} g_turn;
-static const char *volatile g_tune_state = "not looked at";
-
-/* The EHCI function on PCI, known by its identity and class, and the word at PCI_LINE. 0, then pci_close(); -1. */
-static int pci_open(int *h, struct hc_at *a, uint32_t *word)
-{
-    uint32_t id = 0, class = 0;
-    pthread_mutex_lock(&g_look);
-    if ((*h = pci_attach(0)) != -1) {
-        if (hc_find(&kHc[2], a) == 0 && pci_read_config32(a->bus, a->devfunc, 0, 1, &id) == PCI_SUCCESS &&
-            id == EHCI_ID && pci_read_config32(a->bus, a->devfunc, 8, 1, &class) == PCI_SUCCESS &&
-            class >> 8 == EHCI_CLASS && pci_read_config32(a->bus, a->devfunc, PCI_LINE, 1, word) == PCI_SUCCESS)
-            return 0;
-        pci_detach((unsigned)*h);
-    }
-    pthread_mutex_unlock(&g_look);
-    return -1;
-}
-
-static void pci_close(int h)
-{
-    pci_detach((unsigned)h);
-    pthread_mutex_unlock(&g_look);
-}
-
-/* The two bytes. *word: what reads back. 0, or -1 if that is not what was asked for, or anything else has changed. */
-static int pci_set(const struct hc_at *a, unsigned line, unsigned latency, uint32_t *word)
-{
-    char l = (char)line, t = (char)latency;
-    uint32_t want = (*word & 0xffff0000u) | latency << 8 | line;
-    int rc = pci_write_config8(a->bus, a->devfunc, PCI_LINE, 1, &l);
-    if (pci_write_config8(a->bus, a->devfunc, PCI_LATENCY, 1, &t) != PCI_SUCCESS)
-        rc = -1;
-    if (pci_read_config32(a->bus, a->devfunc, PCI_LINE, 1, word) != PCI_SUCCESS)
-        return -1;
-    return rc == PCI_SUCCESS && *word == want ? 0 : -1;
-}
 
 /* Is this an ISP1562? The ISP1561's EHCI has the same PCI identity, but four ports and other offsets. */
 static int is_1562(const struct hc_at *a)
@@ -875,143 +824,36 @@ static int is_1562(const struct hc_at *a)
     return is;
 }
 
-/* PCI_STOCK or PCI_TEST if a file says which, -1: they take turns. */
-static int pci_forced(void)
+void cp_ehci_pci_stock(void)
 {
-    char b[8] = "";
-    int fd;
-    if (access(CPL_USBPCI_OFF, F_OK) == 0)
-        return PCI_STOCK;
-    if ((fd = open(CPL_USBPCI_TXT, O_RDONLY)) < 0)
-        return -1;
-    if (read(fd, b, sizeof(b) - 1) < 4)
-        b[0] = 0;
-    close(fd);
-    return !strncmp(b, "test", 4) ? PCI_TEST : !strncmp(b, "stoc", 4) ? PCI_STOCK : -1;
-}
-
-/* Whose turn it is, noted on the disk before anything is written: a session that ends by HmiMain's end counts too. Without
- * the file they go on taking turns while this HmiMain runs. */
-static int pci_next(void)
-{
-    char b[48] = "";
-    int fd, n;
-    if (!g_turn.known && (fd = open(PCI_LAST_FILE, O_RDONLY)) >= 0) {
-        char last[8] = "";
-        unsigned s = 0, t = 0;
-        n = read(fd, b, sizeof(b) - 1);
-        close(fd);
-        b[n > 0 ? n : 0] = 0;
-        if (sscanf(b, "%7s %u %u", last, &s, &t) == 3 && (!strcmp(last, "stock") || !strcmp(last, "test"))) {
-            g_turn.last = !strcmp(last, "test");
-            g_turn.n[PCI_STOCK] = s;
-            g_turn.n[PCI_TEST] = t;
-            g_turn.known = 1;
-        }
-    }
-    g_turn.last = g_turn.known ? !g_turn.last : PCI_STOCK;
-    g_turn.known = 1;
-    g_turn.n[g_turn.last]++;
-    n = snprintf(b, sizeof(b), "%s %u %u\n", kPciName[g_turn.last], g_turn.n[PCI_STOCK], g_turn.n[PCI_TEST]);
-    fd = open(PCI_LAST_FILE ".new", O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (fd >= 0) {
-        int ok = write(fd, b, (size_t)n) == n;
-        ok = fsync(fd) == 0 && ok;
-        ok = close(fd) == 0 && ok;
-        if (ok && rename(PCI_LAST_FILE ".new", PCI_LAST_FILE) == 0)
-            return g_turn.last;
-    }
-    LOGW(TAG, "EHCI: whose turn it was is not noted (errno %d)", errno);
-    return g_turn.last;
-}
-
-void cp_ehci_tune(void)
-{
+    static int done;                     /* the opening thread's own */
     struct hc_at a;
-    uint32_t was = 0, word;
-    int h, forced, mode;
-    if (pci_open(&h, &a, &was) != 0) {
-        g_tune_state = "left alone (no ISP1562 on PCI)";
-        LOGW(TAG, "EHCI: PCI settings left alone, no 1131:1562 found");
-        return;
-    }
-    word = was;
-    g_pci_test = 0;
-    if ((was >> 24) || !is_1562(&a)) {
-        g_tune_state = "left alone (not an ISP1562)";
-        LOGW(TAG, "EHCI: PCI settings left alone, it is not an ISP1562 (0C reads %08x)", (unsigned)was);
-        goto out;
-    }
-    if (((was & 0xff) != STOCK_LINE && (was & 0xff) != TEST_LINE) ||
-        ((was >> 8 & 0xff) != STOCK_LATENCY && (was >> 8 & 0xff) != TEST_LATENCY)) {
-        g_tune_state = "left alone (neither stock nor test)";
-        LOGW(TAG, "EHCI: PCI settings left alone, 0C reads %08x: neither the CIC's nor ours", (unsigned)was);
-        goto out;
-    }
-    if ((was & 0xffff) != (STOCK_LATENCY << 8 | STOCK_LINE)) {
-        int ok = pci_set(&a, STOCK_LINE, STOCK_LATENCY, &word) == 0;
-        LOGW(TAG, "EHCI: PCI 0C read %08x at the start, left by a session that was cut off: %s (%08x now)", (unsigned)was,
-             ok ? "put back" : "NOT PUT BACK", (unsigned)word);
-        if (!ok) {
-            g_pci_test = 1;              /* tried again at the end */
-            g_tune_state = "UNKNOWN (an earlier session's, not put back)";
-            goto out;
-        }
-    }
-    forced = pci_forced();
-    mode = forced >= 0 ? forced : pci_next();
-    was = word;
-    if (mode == PCI_TEST) {
-        g_pci_test = 1;
-        if (pci_set(&a, TEST_LINE, TEST_LATENCY, &word) != 0) {
-            uint32_t got = word;
-            word = was;                  /* what the rest of it should be */
-            g_pci_test = pci_set(&a, STOCK_LINE, STOCK_LATENCY, &word) != 0;
-            g_tune_state = g_pci_test ? "UNKNOWN (test values refused, not put back)" : "stock (test values refused)";
-            LOGW(TAG, "EHCI: PCI mode test: line 08 latency 80 written, but 0C reads %08x: put back, %08x now",
-                 (unsigned)got, (unsigned)word);
-            goto out;
-        }
-    }
-    g_tune_state = mode == PCI_TEST ? "test (line 08, latency 80)" : "stock (line 00, latency 20)";
-    if (forced >= 0)
-        LOGI(TAG, "EHCI: PCI mode %s, by its switch: 0C was %08x, %s, reads %08x", kPciName[mode], (unsigned)was,
-             mode == PCI_TEST ? "line 08 latency 80 written" : "nothing written", (unsigned)word);
-    else
-        LOGI(TAG, "EHCI: PCI mode %s, session %u of stock and %u of test: 0C was %08x, %s, reads %08x", kPciName[mode],
-             g_turn.n[PCI_STOCK], g_turn.n[PCI_TEST], (unsigned)was,
-             mode == PCI_TEST ? "line 08 latency 80 written" : "nothing written", (unsigned)word);
-out:
-    pci_close(h);
-}
-
-void cp_ehci_untune(void)
-{
-    struct hc_at a;
-    uint32_t was = 0, word;
+    uint32_t id = 0, class = 0, was = 0, now = 0;
+    char line = (char)STOCK_LINE, latency = (char)STOCK_LATENCY;
     int h;
-    if (!g_pci_test)                     /* set and cleared by the session's own thread only */
+    if (done)
         return;
-    if (pci_open(&h, &a, &was) != 0) {
-        LOGW(TAG, "EHCI: PCI settings not put back, no 1131:1562 found: the next session's start does");
-        return;
+    pthread_mutex_lock(&g_look);
+    if ((h = pci_attach(0)) != -1) {
+        if (hc_find(&kHc[2], &a) == 0 && pci_read_config32(a.bus, a.devfunc, 0, 1, &id) == PCI_SUCCESS &&
+            id == EHCI_ID && pci_read_config32(a.bus, a.devfunc, 8, 1, &class) == PCI_SUCCESS &&
+            class >> 8 == EHCI_CLASS && pci_read_config32(a.bus, a.devfunc, PCI_LINE, 1, &was) == PCI_SUCCESS) {
+            unsigned l = was & 0xff, t = was >> 8 & 0xff;
+            done = 1;
+            if ((l == TEST_LINE || t == TEST_LATENCY) && (l == TEST_LINE || l == STOCK_LINE) &&
+                (t == TEST_LATENCY || t == STOCK_LATENCY) && !(was >> 24) && is_1562(&a)) {
+                int rc = pci_write_config8(a.bus, a.devfunc, PCI_LINE, 1, &line);
+                if (pci_write_config8(a.bus, a.devfunc, PCI_LATENCY, 1, &latency) != PCI_SUCCESS)
+                    rc = -1;
+                (void)pci_read_config32(a.bus, a.devfunc, PCI_LINE, 1, &now);
+                LOGW(TAG, "EHCI: PCI 0C read %08x, an earlier version's test values: %s (%08x now)", (unsigned)was,
+                     rc == PCI_SUCCESS && now == ((was & 0xffff0000u) | STOCK_LATENCY << 8 | STOCK_LINE)
+                         ? "put back to the CIC's" : "NOT PUT BACK", (unsigned)now);
+            }
+        }
+        pci_detach((unsigned)h);
     }
-    word = was;
-    if (((was & 0xff) == STOCK_LINE || (was & 0xff) == TEST_LINE) &&
-        ((was >> 8 & 0xff) == STOCK_LATENCY || (was >> 8 & 0xff) == TEST_LATENCY)) {
-        g_pci_test = pci_set(&a, STOCK_LINE, STOCK_LATENCY, &word) != 0;
-        LOGI(TAG, "EHCI: PCI 0C %08x -> %08x at the session's end%s", (unsigned)was, (unsigned)word,
-             g_pci_test ? ": NOT PUT BACK, the next session's start tries again" : "");
-    } else {
-        g_pci_test = 0;
-        LOGW(TAG, "EHCI: PCI 0C reads %08x at the session's end, changed by another: left so", (unsigned)was);
-    }
-    pci_close(h);
-}
-
-const char *cp_ehci_tune_state(void)
-{
-    return g_tune_state;
+    pthread_mutex_unlock(&g_look);
 }
 
 /* ---------------- a stopped controller, within the session ---------------- */
@@ -1030,6 +872,12 @@ const char *cp_ehci_tune_state(void)
 
 /* What to do in the section, in this order from call to call. */
 enum { FAST_LIST = 1, FAST_HALT = 2, FAST_LIGHT = 4, FAST_FINISH = 8 };
+/* The last step taken by itself. In the cars none of the steps ever made data move again (7 hangs), and the phone was
+ * gone about 0.1 s after them: after the first one the session ends, for the quickest way to a new one. The others stay
+ * as the first step's own way out, when the schedule does not go off. */
+#ifndef FAST_LAST
+#define FAST_LAST FAST_LIST
+#endif
 
 struct fast {
     volatile uint32_t *r, *token;        /* the registers, and the token of the queue it stands in */
@@ -1394,7 +1242,7 @@ int cp_ehci_fast_unwedge(int (*moved)(void *user), void *user)
         cp_hangrec(CP_LOG_WARN, TAG, "EHCI: left alone, its list has no head");
         goto out;
     }
-    for (step = FAST_LIST; step <= FAST_LIGHT; step <<= 1) {
+    for (step = FAST_LIST; step <= FAST_LAST; step <<= 1) {
         int m = moved ? moved(user) : 0;
         if (m) {
             cp_hangrec(CP_LOG_WARN, TAG, "EHCI: no %sstep, %s", rc < 0 ? "" : "further ",
@@ -1634,7 +1482,6 @@ int cp_iousb_stop(void)
 {
     int pid = io_usb_pid(), h, rc = 0;
     struct hc_was was[3];
-    cp_ehci_untune();                    /* nothing, unless the session's end could not put the PCI settings back */
     if (pid < 0) {
         LOGE(TAG, "cannot look for io-usb: /proc errno %d", errno);
         return -1;
@@ -1772,17 +1619,8 @@ int cp_ehci_fast_unwedge(int (*moved)(void *user), void *user)
     return -1;
 }
 
-void cp_ehci_tune(void)
+void cp_ehci_pci_stock(void)
 {
-}
-
-void cp_ehci_untune(void)
-{
-}
-
-const char *cp_ehci_tune_state(void)
-{
-    return "not on this platform";
 }
 
 int cp_ehci_connected(void)

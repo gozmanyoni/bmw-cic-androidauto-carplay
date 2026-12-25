@@ -29,22 +29,16 @@ void cp_ehci_log_queues(int quick);
 int cp_ehci_async_stuck(int early);
 
 /* After cp_ehci_async_stuck() said 1: gets the controller going again while io-usb runs and the phone stays connected.
- * Three steps, until one works: its async schedule off and on from the head of its list, halted and started, a light
- * reset; the SOFs gone for well under 3 ms. moved (may be NULL) is asked before each and every 5 ms for up to 200 ms after
+ * Its async schedule off and on from the head of its list; if that does not go off, halted and started, or a light reset,
+ * the SOFs gone for well under 3 ms. moved (may be NULL) is asked before it and every 5 ms for up to 200 ms after
  * it: 1 = data has moved since the call, 0 = not yet, -1 = the phone is gone or a transfer ended with an error (then
  * nothing more is done). Logged with the port's register over that time, also into an open hang record.
  * 1 = it took up what waited, or data moves, 0 = neither, -1 = not tried (nothing was changed). */
 int cp_ehci_fast_unwedge(int (*moved)(void *user), void *user);
 
-/* The controller's PCI cache line size and latency timer for this session: as the CIC sets them (stock: 00, 20) and test
- * values (08, 80), in turns from session to session (noted in CPL_STATE_DIR/usbpci_last.txt), unless CPL_USBPCI_OFF or
- * CPL_USBPCI_TXT say which. Only on a 1131:1562 with the ISP1562's register layout, only if it has the one or the other
- * now; test values left by a session whose process was killed are put back first. Logged. */
-void cp_ehci_tune(void);
-/* At the session's end: back to stock, if cp_ehci_tune() changed them. */
-void cp_ehci_untune(void);
-/* The session's mode, a few words for the log; stays after cp_ehci_untune(). */
-const char *cp_ehci_tune_state(void);
+/* Once per process: puts the controller's PCI cache line size and latency timer back to the CIC's (00, 20) if it still has
+ * the test values (08, 80) of an earlier version whose process was killed. Else nothing is written. Logged if so. */
+void cp_ehci_pci_stock(void);
 
 /* Something on an EHCI-owned port: 1, nothing: 0, not known: -1. */
 int cp_ehci_connected(void);

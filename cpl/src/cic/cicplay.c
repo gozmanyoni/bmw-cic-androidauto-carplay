@@ -78,7 +78,6 @@
 #include "video.h"
 #include "rgb_mailbox.h"
 #include "usb_qnx.h"
-#include "usb_recover_qnx.h"
 #include "usb_rtl8821cu_qnx.h"
 #include "voice_qnx.h"
 #include "net/cp_mdns.h"
@@ -1835,9 +1834,9 @@ static void usb_sum_log(struct usb_sum *u, int end)
         snprintf(ntb, sizeof(ntb), "%u agreed", cap);
     else
         snprintf(ntb, sizeof(ntb), "not agreed");
-    LOGI(TAG, "USB session %s: NTB size %s (largest received %u), usbmux reads %u, PCI mode %s | %.1f min of streaming: "
+    LOGI(TAG, "USB session %s: NTB size %s (largest received %u), usbmux reads %u | %.1f min of streaming: "
               "%.0f IN/s, %.0f OUT/s, SH4 busy %.1f%%, HmiMain process %.1f%% | %u USB hangs, %u of them got going again",
-         end ? "end" : "so far", ntb, largest, c.mux_read, cp_ehci_tune_state(), secs / 60, secs > 0 ? u->in / secs : 0.0,
+         end ? "end" : "so far", ntb, largest, c.mux_read, secs / 60, secs > 0 ? u->in / secs : 0.0,
          secs > 0 ? u->out / secs : 0.0, secs > 0 ? 100.0 - 100.0 * (double)u->idle_ns / (double)u->ns : 0.0,
          secs > 0 ? 100.0 * (double)u->proc_ns / (double)u->ns : 0.0, c.hangs, c.moved);
 }

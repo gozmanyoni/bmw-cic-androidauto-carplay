@@ -83,7 +83,7 @@
 /* The controller has stopped and was got going again (unstick): how long after it data has to move, how much longer the
  * other direction's first transfer is waited for (only for the log), the least time between two of them, and how many a
  * session gets. */
-#define UNSTICK_MOVE_MS 2500
+#define UNSTICK_MOVE_MS 300
 #define UNSTICK_BOTH_MS 200
 #define UNSTICK_AGAIN_MS 5000
 #define UNSTICK_MAX 6
@@ -443,8 +443,13 @@ static void in_log_text(const struct in_log *l, uint32_t now, char *out, size_t 
  *
  * A pattern right after each: a controller that writes on past a buffer's end changes it. After each transfer only its
  * first two words are looked at (libusbdi's memory is uncached, each read goes to the bus, and an overrun starts there),
- * at a hang all of it. */
+ * at a hang all of it.
+ *
+ * And before each transfer a mark at the start of each 512 bytes (a high-speed packet) of its buffer: at a hang, or after
+ * an overrun, the ones that are gone show which of these blocks the controller has written, in each buffer. */
 #define IN_GUARD 1024
+#define BLOCK 512
+#define BLOCK_WORD(i) (0xc35aa5c3u ^ (uint32_t)(i) * 0x01010101u)
 #define GUARD_WORDS (IN_GUARD / 4)
 #define GUARD_WORD(i) (0x5ac3a53cu ^ (uint32_t)(i) * 0x01010101u)
 #define MAX_GUARDS 8               /* 3 a session, and what a transfer that never ended keeps */
@@ -452,6 +457,8 @@ static pthread_mutex_t g_guard_lock = PTHREAD_MUTEX_INITIALIZER;
 static struct guard {
     volatile uint32_t *at;                  /* NULL: free */
     const char *name;
+    int nth;                                /* which of the pipe's buffers */
+    volatile int out;                       /* a transfer into it is submitted */
     uint32_t phys;                          /* where the controller writes: the guard's physical address, 0: not known */
     unsigned size;                          /* of the buffer before it */
 } g_guard[MAX_GUARDS];                      /* under g_guard_lock, as is their memory's end */
@@ -477,7 +484,7 @@ static uint32_t phys_of(const uint8_t *p)
 }
 
 /* at: the end of the buffer of size bytes. */
-static void guard_add(uint8_t *at, const char *name, size_t size)
+static void guard_add(uint8_t *at, const char *name, int nth, size_t size)
 {
     uint32_t phys = phys_of(at);
     int i;
@@ -488,6 +495,8 @@ static void guard_add(uint8_t *at, const char *name, size_t size)
     if (i < MAX_GUARDS) {
         g_guard[i].at = (volatile uint32_t *)(void *)at;
         g_guard[i].name = name;
+        g_guard[i].nth = nth;
+        g_guard[i].out = 0;
         g_guard[i].phys = phys;
         g_guard[i].size = (unsigned)size;
     }
@@ -504,10 +513,42 @@ static void guard_del(uint8_t *at)
     pthread_mutex_unlock(&g_guard_lock);
 }
 
+/* The buffer that ends at at gets a transfer (1), or it has ended (0). Without the lock: the entry is the caller's own. */
+static void in_mark(uint8_t *at, int out)
+{
+    unsigned i, k;
+    for (i = 0; i < MAX_GUARDS; i++)
+        if (g_guard[i].at == (volatile uint32_t *)(void *)at) {
+            for (k = 0; out && k < g_guard[i].size / BLOCK; k++)
+                *(volatile uint32_t *)(void *)(at - g_guard[i].size + k * BLOCK) = BLOCK_WORD(k);
+            g_guard[i].out = out;
+        }
+}
+
+/* The blocks of a buffer and of its guard: w written, - not. */
+static void blocks_text(const struct guard *g, char *out, size_t size)
+{
+    const volatile uint8_t *b = (const volatile uint8_t *)g->at - g->size;
+    unsigned k, n = g->size / BLOCK, at = 0, w;
+    for (k = 0; k < n && at + 3 < size; k++)
+        out[at++] = *(const volatile uint32_t *)(const volatile void *)(b + k * BLOCK) == BLOCK_WORD(k) ? '-' : 'w';
+    if (at + 3 < size)
+        out[at++] = '|';
+    for (k = 0; k < IN_GUARD / BLOCK && at + 1 < size; k++) {
+        int hit = 0;
+        for (w = k * BLOCK / 4; w < (k + 1) * BLOCK / 4; w++)
+            hit |= g->at[w] != GUARD_WORD(w);
+        out[at++] = hit ? 'w' : '-';
+    }
+    out[at] = 0;
+}
+
 /* All of a guard: the bytes up to the last changed word, 0 if none. A changed one is logged (what is in it is the
  * phone's: not that) and filled again. Under g_guard_lock. */
-static unsigned guard_check(volatile uint32_t *at, const char *name)
+static unsigned guard_check(struct guard *g)
 {
+    volatile uint32_t *at = g->at;
+    char blocks[80];
     unsigned i, end = 0, first = 0;
     for (i = 0; i < GUARD_WORDS; i++)
         if (at[i] != GUARD_WORD(i)) {
@@ -517,41 +558,47 @@ static unsigned guard_check(volatile uint32_t *at, const char *name)
         }
     if (!end)
         return 0;
+    blocks_text(g, blocks, sizeof(blocks));
     if (g_overruns++ < 20)
-        cp_hangrec(CP_LOG_ERROR, TAG, "%s: OVERRUN, the controller wrote past the end of the buffer: %u of %u guard bytes, "
-                                      "changed from offset %u to %u", name, end, IN_GUARD, first, end - 1);
+        cp_hangrec(CP_LOG_ERROR, TAG, "%s buffer %d: OVERRUN, the controller wrote past the end of the buffer: %u of %u "
+                                      "guard bytes, changed from offset %u to %u; 512-byte blocks written: %s", g->name,
+                   g->nth, end, IN_GUARD, first, end - 1, blocks);
     guard_fill(at);
     return end;
 }
 
 /* After a transfer into the buffer that ends at at. */
-static void guard_look(uint8_t *at, const char *name)
+static void guard_look(uint8_t *at)
 {
     volatile uint32_t *g = (volatile uint32_t *)(void *)at;
+    int i;
+    in_mark(at, 0);
     if (g[0] == GUARD_WORD(0) && g[1] == GUARD_WORD(1))
         return;
     pthread_mutex_lock(&g_guard_lock);
-    (void)guard_check(g, name);
+    for (i = 0; i < MAX_GUARDS; i++)
+        if (g_guard[i].at == g)
+            (void)guard_check(&g_guard[i]);
     pthread_mutex_unlock(&g_guard_lock);
 }
 
 static void guard_evidence(void)
 {
-    char text[MAX_GUARDS * 34 + 1] = "";
-    unsigned i, n = 0, bad = 0, at = 0;
+    unsigned i, n = 0, bad = 0;
     pthread_mutex_lock(&g_guard_lock);
     for (i = 0; i < MAX_GUARDS; i++)
         if (g_guard[i].at) {
+            char blocks[80];
             n++;
-            bad += guard_check(g_guard[i].at, g_guard[i].name) != 0;
-            if (at < sizeof(text))
-                at += (unsigned)snprintf(text + at, sizeof(text) - at, " %s %08x+%u", g_guard[i].name,
-                                         (unsigned)(g_guard[i].phys - (g_guard[i].phys ? g_guard[i].size : 0)),
-                                         g_guard[i].size);
+            blocks_text(&g_guard[i], blocks, sizeof(blocks));      /* before the guard is filled again */
+            cp_hangrec(CP_LOG_INFO, TAG, "%s buffer %d at physical %08x+%u, %s: 512-byte blocks (w written, - not, after | "
+                                         "past its end): %s", g_guard[i].name, g_guard[i].nth,
+                       (unsigned)(g_guard[i].phys - (g_guard[i].phys ? g_guard[i].size : 0)), g_guard[i].size,
+                       g_guard[i].out ? "submitted" : "not submitted", blocks);
+            bad += guard_check(&g_guard[i]) != 0;
         }
     cp_hangrec(CP_LOG_INFO, TAG, "guard bytes after the bulk IN buffers: %u of %u changed; overruns so far: %u", bad, n,
                g_overruns);
-    cp_hangrec(CP_LOG_INFO, TAG, "bulk IN buffers (physical address+bytes, guard bytes after each):%s", text);
     pthread_mutex_unlock(&g_guard_lock);
 }
 
@@ -561,8 +608,8 @@ static void hang_evidence(const char *when, int quick)
 {
     uint32_t now = (uint32_t)now_ms();
     int i;
-    cp_hangrec(CP_LOG_INFO, TAG, "last bulk IN %u ms ago, last bulk OUT %u ms ago, PCI mode %s", (unsigned)(now - g_last_in),
-               (unsigned)(now - g_last_out), cp_ehci_tune_state());
+    cp_hangrec(CP_LOG_INFO, TAG, "last bulk IN %u ms ago, last bulk OUT %u ms ago", (unsigned)(now - g_last_in),
+               (unsigned)(now - g_last_out));
     for (i = 0; i < 2; i++) {
         char text[IN_LOG * 22 + 1];
         in_log_text(&g_in_log[i], now, text, sizeof(text));
@@ -1306,7 +1353,7 @@ static int in_setup(struct xfer *x, size_t size, const char **mode)
         }
         x->ib[i].buf = (uint8_t *)(((uintptr_t)x->ib[i].mem + OC_LINE - 1) & ~(uintptr_t)(OC_LINE - 1));
         x->ib[i].view = x->ib[i].buf;
-        guard_add(x->ib[i].buf + size, x->name, size);
+        guard_add(x->ib[i].buf + size, x->name, i, size);
     }
     x->cached = 0;
 #if IN_ALIAS
@@ -1352,6 +1399,7 @@ static int in_setup(struct xfer *x, size_t size, const char **mode)
 static int in_submit(struct xfer *x)
 {
     struct usbd_urb *urb = x->ib[x->cur].urb;
+    in_mark(x->ib[x->cur].buf + x->size, 1);
     if (urb) {
         int rc;
         pthread_mutex_lock(&x->m);
@@ -1389,7 +1437,7 @@ static int bulk_in_view(struct xfer *x, size_t cap, const uint8_t **data, const 
         return -1;
     in_done(x, got);
     i = x->cur;
-    guard_look(x->ib[i].buf + x->size, x->name);
+    guard_look(x->ib[i].buf + x->size);
     x->cur ^= 1;
     x->buf = x->ib[x->cur].buf;
     /* A refused submit is logged; the next call submits again. */
@@ -1699,8 +1747,9 @@ static int bulk_in(struct xfer *x, uint8_t *out, size_t cap, int timeout_ms)
             if (xfer_room(x, req + IN_GUARD) != 0)
                 return -1;
             x->guard = req;
-            guard_add(x->buf + req, x->name, req);
+            guard_add(x->buf + req, x->name, 0, req);
         }
+        in_mark(x->buf + req, 1);
         if (xfer_submit(x, URB_DIR_IN | URB_SHORT_XFER_OK, req) != 0)
             return -1;
     }
@@ -1709,7 +1758,7 @@ static int bulk_in(struct xfer *x, uint8_t *out, size_t cap, int timeout_ms)
     if ((got = xfer_result(x)) < 0)
         return -1;
     in_done(x, got);
-    guard_look(x->buf + x->guard, x->name);
+    guard_look(x->buf + x->guard);
     n = (size_t)got < cap ? (size_t)got : cap;
     memcpy(out, x->buf, n);
     if ((size_t)got > n) {
@@ -2008,7 +2057,6 @@ static void u_free(struct cp_usb *b)
     struct qusb *u = (struct qusb *)b;
     xfer_close(u->in);
     xfer_close(u->out);
-    cp_ehci_untune();
     if (u->mq)
         q_put(u->mq);
     q_put(u->q);
@@ -2540,7 +2588,7 @@ struct cp_usb *cp_usb_qnx_open(int64_t deadline_ms, int (*cancelled)(void), stru
                             g_unrecovered = 0;
                             cp_ehci_log("at the start");    /* what a good one looks like */
                             cp_ehci_log_chip("at the start");
-                            cp_ehci_tune();                 /* no bulk transfer is out yet */
+                            cp_ehci_pci_stock();            /* no bulk transfer is out yet */
                             (void)cp_iousb_restartable();   /* logs whether a hang could end in a restart */
                         }
                         conn_put();
