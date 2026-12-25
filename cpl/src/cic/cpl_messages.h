@@ -15,6 +15,7 @@
 
 /* ---- Page buttons (the same English as text= in CPPlugin.xml) ---- */
 #define CPL_MSG_BTN_CONNECT "Connect"
+#define CPL_MSG_BTN_OPEN "Open" /* instead of Connect while an iPhone is connected */
 #define CPL_MSG_BTN_DISCONNECT "Disconnect"
 #define CPL_MSG_BTN_SETTINGS "Settings"
 

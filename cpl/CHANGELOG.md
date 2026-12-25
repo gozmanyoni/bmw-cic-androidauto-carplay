@@ -7,6 +7,7 @@
 - Balanced and Smooth fill the screen by the CIC's own hardware, from the first picture on. If that does not work, the
   picture is shown small and centred instead.
 - Settings has its own pages, with everything in one file, `settings.txt`.
+- While an iPhone is connected the CarPlay page's first button says **Open** instead of Connect.
 - The switch files of the test builds are gone, from the code and, by the next install, from the car: `l1scale.on`, `res.txt`,
   `field50.on`, `tvofree.on`, `usbfast.off`, `usbsmall.off`.
 

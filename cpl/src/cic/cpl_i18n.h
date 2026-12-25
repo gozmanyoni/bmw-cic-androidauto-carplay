@@ -65,6 +65,7 @@ static unsigned cpl_word_put(char *out, unsigned len, unsigned cap, int word, in
  * in one string, separated by '|', in the order de|fr|it|es|nl|pt|pl|ru. */
 struct cpl_tr { const char *en; const char *tr; };
 static const struct cpl_tr kCplTr[] = {
+    {CPL_MSG_BTN_OPEN, "Öffnen|Ouvrir|Apri|Abrir|Openen|Abrir|Otwórz|Открыть"},
     /* the shim's own status texts (sent through libcicplay once it is loaded) */
     {CPL_MSG_LIB_MISSING, "Installation fehlerhaft|Installation endommagée|Installazione corrotta|Instalación corrupta|Installatie is beschadigd|Instalação corrompida|Instalacja uszkodzona|Файлы установки повреждены"},
     {CPL_MSG_LIB_INCOMPATIBLE, "Installation passt nicht|Installation non prise en charge|Installazione non supportata|Instalación no admitida|Installatie niet ondersteund|Instalação não suportada|Instalacja nieobsługiwana|Установка не поддерживается"},

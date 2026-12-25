@@ -98,7 +98,7 @@ both can be installed side by side.
    name (default "BMW") over Bluetooth (wireless).
 2. Accept the iPhone's prompts (Trust / Use CarPlay). The first pairing takes longer; it is then kept.
 3. The iDrive controller, the steering-wheel keys and the voice button (Siri) go to CarPlay; **MENU** returns to the
-   car's UI and the Apple CarPlay entry brings CarPlay back. Music, calls and Siri use the car's audio.
+   car's UI. While the iPhone is connected the first button says **Open** instead of Connect: it brings CarPlay back. Music, calls and Siri use the car's audio.
    (TODO: steps 1 and 3 are read from the code, not yet confirmed in a car; corrections welcome.)
 4. **Auto-open** starts CarPlay by itself when an iPhone is connected (off by default).
 5. Picture, driver's side, GPS and the rest: [Settings](#settings-on-the-cic-settings-button). Another phone:

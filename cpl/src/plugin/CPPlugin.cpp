@@ -344,8 +344,9 @@ static void sh_bool(void* a, unsigned m, int on) {
 /* ---------------- page language (cpl_i18n.h) ---------------- */
 static volatile int sh_lang = CPL_LANG_EN;   /* column, from sh_cic_lang */
 static volatile int sh_cic_lang = 0;         /* the CIC's language number, 0 until one is read */
+static int sh_connect_ours();   /* the first button: libcicplay's once it is loaded ("Open" while a phone is connected) */
 static void sh_buttons(void* a) {
-    for (int i = 0; i < 3; ++i) {   /* CPL_W_BTN_CONNECT.. in model order */
+    for (int i = sh_connect_ours() ? 0 : 1; i < 3; ++i) {   /* CPL_W_BTN_CONNECT.. in model order */
         char b[64];
         b[cpl_word_put(b, 0, sizeof b, CPL_W_BTN_CONNECT + i, sh_lang)] = 0;
         sh_ui(a, MODEL_BTN_FIRST + i, b);
@@ -394,6 +395,7 @@ static void sh_location_activate(void* app) {
 
 /* ---------------- libcicplay HMI runtime binding ---------------- */
 static const cpl_hmi_ops* sh_hmi = 0;
+static int sh_connect_ours() { return !sh_hmi; }
 typedef void (*HmiLangFn)(int);
 typedef void (*HmiStatusFn)(void*, const char*);
 typedef int (*HmiSettingsFn)(void*, int);

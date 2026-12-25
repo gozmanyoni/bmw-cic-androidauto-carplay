@@ -137,6 +137,7 @@ void cicplay_l1_keep_list(int);
 int cicplay_l1_arm(int (*)(int));
 int cicplay_l1_auto_end(void);
 int cicplay_take_request_ui(void);
+int cicplay_connected(void);
 int cicplay_call_state(void);
 void cicplay_night(int);
 void cicplay_screen_visible(int);
@@ -144,7 +145,7 @@ void cicplay_screen_visible(int);
 
 namespace {
 enum {
-    MODEL_STATUS = 382,
+    MODEL_BTN_CONNECT = 440, MODEL_STATUS = 382,
     MODEL_PHONE_LIST = 621,
     MODEL_PHONE_CONNECT = 628, MODEL_PHONE_MAIN = 629 /* raBoolModel */, MODEL_PHONE_REMOVE = 630,
     MODEL_PHONE_MAIN_TEXT = 636, MODEL_PHONE_DEL_LINE = 637, MODEL_PHONE_DEL_YES = 639, MODEL_PHONE_DEL_NO = 641,
@@ -397,6 +398,7 @@ typedef int (*fn_arm)(int (*)(int));
 static fn_arm g_cp_l1_arm = 0;           /* optional, with the next: the first picture without our next job (l1_auto) */
 static fn_int g_cp_l1_auto_end = 0;
 static fn_int g_cp_take_request_ui = 0;  /* optional: phone -> car requestUI (OEM exit icon) */
+static fn_int g_cp_connected = 0;        /* an iPhone's CarPlay runs (Connect then says Open) */
 static fn_int g_cp_call_state = 0;       /* optional: CPL_CALL_* for steering-wheel telephone button */
 static fn_void1 g_cp_screen_vis = 0;     /* optional: tell libcicplay when CarPlay's picture is visible/hidden */
 #ifdef CPL_HMI_HOST_TEST
@@ -514,6 +516,7 @@ static int load_lib(void* app) {
                 if (!(g_cp_l1_arm && g_cp_l1_auto_end)) { g_cp_l1_arm = 0; g_cp_l1_auto_end = 0; }
                 g_cp_take_request_ui = (fn_int)dlsym(h, "cicplay_take_request_ui");
                 g_cp_call_state = (fn_int)dlsym(h, "cicplay_call_state");
+                g_cp_connected = (fn_int)dlsym(h, "cicplay_connected");
                 g_cp_screen_vis = (fn_void1)dlsym(h, "cicplay_screen_visible");
                 if (!g_cp_call_state)
                     clog("[cpl.lib.no_call_state] libcicplay has no cicplay_call_state -> steering-wheel tel opens Phone only");
@@ -575,6 +578,7 @@ static void hmi_bind_cicplay() {
     g_cp_l1_auto_end = &cicplay_l1_auto_end;
     g_cp_take_request_ui = &cicplay_take_request_ui;
     g_cp_call_state = &cicplay_call_state;
+    g_cp_connected = &cicplay_connected;
     g_cp_screen_vis = &cicplay_screen_visible;
     clog("voice: libcicplay voice exports found");
     clog_val("L1: menu hold only after HmiMain's lists (cicplay_l1_hmi_shows; 0: every 500 ms)", 1);
@@ -1843,12 +1847,17 @@ enum { JOB_CONNECT_AUTO = 1, JOB_VOICE = 2 /* only a tick: voice_tick() runs in 
        JOB_SRC_BACK = 32 /* page 410 shown again right after it: that application set again (src_back_job) */,
        JOB_RUN = 64 /* one-shot callback from CPPlugin.so to run on the HMI thread (cicplay_hmi_run) */,
        JOB_PAIR = 128 /* a Bluetooth pairing code came, or went: the pairing page (pair_job) */,
-       JOB_SWITCH = 256 /* the last session is closed: Connect for the phone switched to (cpl_switch_hmi.h) */ };
+       JOB_SWITCH = 256 /* the last session is closed: Connect for the phone switched to (cpl_switch_hmi.h) */,
+       JOB_PHONE_PAGE = 1024 /* the session's state changed: the Phone page's button (cpl_state_hmi.h) */ };
 static void sw_job(void* app);
 static void sw_cancel(const char* why);
 static void sw_tick();
 static int sw_waiting(void* app);
 static volatile int g_set_pending = 0;     /* a setting changed while a session runs that began with the old one */
+static void phone_page_job(void* app);
+static void state_show(void* app, int again);
+static int cp_live();
+static volatile int g_phone_page_old = 0;      /* the Phone page's button is to be sent again, on the HMI thread */
 static CplSwitch g_sw;                         /* these four: g_auto_mtx */
 static char g_sw_mac[18], g_sw_name[64 + BT_PHONE_NAME], g_sw_note[96];   /* note: before the status line while it says something */
 static int g_sw_connecting = 0;                /* sw_job is in do_connect (HMI thread) */
@@ -2468,6 +2477,7 @@ static void auto_tick(void* app) {
     if (jobs & JOB_SRC_BACK) src_back_job();
     if (jobs & JOB_PAIR) pair_job(app);
     if (jobs & JOB_SWITCH) sw_job(app);
+    if (jobs & JOB_PHONE_PAGE) phone_page_job(app);
     NativeBackend b(app); long now = mono_ms();
     /* The worker gave up waiting for this job, but it runs now: perform a normal close (hide, reap, release) with a
        worker again so cicaalive and audio are not left held. */
@@ -2947,6 +2957,7 @@ static void status_show(void* app, const char* cp) {
     if (note[0] && n + 3 + 64 < sizeof line) { n = put_str(line, n, " | "); n = put_str(line, n, note); }
     line[n] = 0;
     ui(app, MODEL_STATUS, line);
+    state_show(app, 0);
 }
 /* HMI thread: the close ended (or gave up) after the session did. */
 static void close_shown(void* app) {
@@ -3118,6 +3129,7 @@ static int do_connect(void* app, int automatic) {
     }
     ui(app, MODEL_STATUS, automatic ? CPL_MSG_CONNECT_AUTO : CPL_MSG_CONNECT_USB);
     clog(automatic ? "auto-open: Connect" : "Connect pressed");
+    state_show(app, 0);
     return 1;
 }
 static volatile int g_ao_off = 0;          /* autostart.off exists (read at arm, kept by the settings page) */
@@ -5768,6 +5780,8 @@ static void hmi_ao_loop(volatile int* quit_flag) {
         clamp_install(self);
         clamp_tick();
         sw_tick();
+        state_show(g_app, 0);
+        if (g_phone_page_old && hmi_post(JOB_PHONE_PAGE)) g_phone_page_old = 0;
         if (g_clamp_again && !g_cp_polling && !g_ao_running) {
             unsigned long since = (unsigned long)(mono_ms() - g_clamp_again_ms);
             if (!on) { g_clamp_again = 0; clog("[cpl.clamp.no_auto] Clamp R on: Auto-open is off, CarPlay waits for Connect"); }
@@ -5797,6 +5811,7 @@ static void hmi_on_disconnect(void* app) {
     clamp_user();
     if (g_cp_busy && g_cp_busy() && g_cp_input) { g_cp_input(CICPLAY_IN_BYEBYE, 0, 0); clog("Disconnect pressed"); }
     else if (!g_cp_polling) close_retry(app);
+    state_show(app, 0);
 }
 /* Auto-open as the settings page sees it: off also after a crash or while paused. */
 static int ao_is_off() {
@@ -5952,6 +5967,7 @@ static void hmi_on_logs(void* app, int on) {
 }
 static void hmi_on_page_open(void* app) {
     status_resend(app);
+    state_show(app, 1);
 }
 /* ---- "Phones" pages: "Add a phone" and the list of the phones in the order they are called (bt_stack.c), the page of
  * one (Main phone, Connect, Remove) and the page that asks before one is removed. HMI thread only. ---- */
@@ -5971,6 +5987,7 @@ static void ui_rows(void* a, unsigned m, const char* const* rows, int n) { if (a
 static void ui_bool(void* a, unsigned m, int on) { if (a && g_host.ui_bool) g_host.ui_bool(a, m, on); }
 #include "cpl_switch_hmi.h"
 #include "cpl_settings_hmi.h"
+#include "cpl_state_hmi.h"
 static int phones_read() {
     int all = bt_phones_list(CPL_STATE_DIR, g_ph, CPL_PHONE_ROWS);
     g_ph_n = all < 0 ? 0 : all < CPL_PHONE_ROWS ? all : CPL_PHONE_ROWS;
@@ -5992,13 +6009,14 @@ static void phone_show(void* app, int why) {
     ui(app, MODEL_PHONE_TITLE, t);
     ui(app, MODEL_PHONE_MAIN_TEXT, why == PHONE_MAIN_NOT_SAVED ? CPL_MSG_PHONE_MAIN_NOT_SAVED : CPL_MSG_PHONE_MAIN);
     ui_bool(app, MODEL_PHONE_MAIN, p->main);
-    t[tr_append(t, 0, sizeof t, p->here ? CPL_MSG_PHONE_CONNECTED
+    t[tr_append(t, 0, sizeof t, p->here ? (cp_live() ? CPL_MSG_BTN_OPEN : CPL_MSG_PHONE_CONNECTED)
                                 : why == PHONE_CONNECT_CABLE ? CPL_MSG_SWITCH_CABLE
                                 : why == PHONE_CONNECT_BUSY ? CPL_MSG_PHONE_CONNECT_BUSY
                                 : g_cp_polling ? CPL_MSG_PHONE_SWITCH : CPL_MSG_PHONE_CONNECT)] = 0;
     ui(app, MODEL_PHONE_CONNECT, t);
     ui(app, MODEL_PHONE_REMOVE, why == PHONE_REMOVE_BUSY ? CPL_MSG_PHONE_REMOVE_BUSY : CPL_MSG_PHONE_REMOVE);
 }
+static void phone_page_job(void* app) { if (app && g_ph_mac[0]) phone_show(app, PHONE_OK); }
 static void phone_del_show(void* app) {
     char t[PHONE_TEXT_MAX];
     const bt_phone* p = phone_chosen();
@@ -6122,7 +6140,10 @@ static void hmi_on_phones(void* app, int what) {
         clog_val("phones: main phone changed, saved", ok);
         phone_show(app, ok ? PHONE_OK : PHONE_MAIN_NOT_SAVED);   /* the tick box as saved, also if it ticked itself */
     } else if (what == CPL_PHONE_CONNECT) {
-        if (p->here) { phone_show(app, PHONE_OK); return; }   /* its button says "Connected" */
+        if (p->here) {   /* its button says "Open", or "Connected" while it connects */
+            if (cp_live()) do_connect(app, 0); else phone_show(app, PHONE_OK);
+            return;
+        }
         int rc = hmi_switch_phone(g_ph_mac);
         if (rc == CPL_SWITCH_CABLE) { phone_show(app, PHONE_CONNECT_CABLE); return; }
         if (rc == CPL_SWITCH_NO_HMI) {   /* no executor to connect from later: only while nothing runs */
@@ -6272,13 +6293,14 @@ extern "C" const cpl_hmi_ops* cicplay_hmi_bind(const cpl_hmi_host* host) {
 /* The CIC's mmi.language number. On a change the settings page and the newest status line go out again. */
 extern "C" void cicplay_hmi_lang(int cic_lang) {
     int lang = cpl_lang_from_cic(cic_lang);
-    if (lang == g_lang) return;
+    if (lang == g_lang) { state_show(g_app, 1); return; }   /* CPPlugin.so leaves that button to us */
     g_lang = lang;
     clog_val("texts: page language (0 en, 1 de, 2 fr, 3 it, 4 es, 5 nl, 6 pt, 7 pl)", lang);
     void* app = g_app;
     if (!app) return;
     if (g_set_shown) set_show(app);
     status_resend(app);
+    state_show(app, 1);
 }
 
 /* A status text of CPPlugin.so's own (English): shown translated, and remembered as the newest status line. With

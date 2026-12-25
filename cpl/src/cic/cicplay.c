@@ -2454,6 +2454,9 @@ int cicplay_start(void)
 
 int cicplay_busy(void) { return g_busy; }
 
+/* 1 while the iPhone's CarPlay runs, on screen or not. */
+int cicplay_connected(void) { return g_busy && !g_stop && (g_state == AIRPLAY_STATE_ACTIVE || g_mirror_live); }
+
 /* Non-zero once Disconnect (CICPLAY_IN_BYEBYE) asked the session to stop: the
  * cancel hook for the USB and pairing waits (usb_iphone_qnx.c). */
 int cicplay_stopping(void) { return g_stop; }
