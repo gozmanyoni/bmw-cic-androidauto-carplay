@@ -2,6 +2,13 @@
 
 A version is the date of the build, plus a number when there is more than one build that day.
 
+## Next
+
+- **Picture:** when the CIC's graphics turn out not to be able to stretch Balanced or Smooth, the video memory reserved for it
+  (6 to 8 MB) is given back at once, and the same test is not made again at every Connect.
+
+Tested on a computer only, not in a car.
+
 ## 2026.12.25.4
 
 - **USB:** connecting ends at its time limit and at Disconnect also when the iPhone comes back in its old configuration again
