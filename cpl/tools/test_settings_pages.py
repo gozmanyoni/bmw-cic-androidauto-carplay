@@ -1,5 +1,5 @@
 """Press every row of Settings' pages and switch phones with the plugin's own code (src/plugin/cpl_settings_hmi.h,
-cpl_switch_hmi.h) on fakes of HmiMain and of the session, and check every id against CPPlugin.xml."""
+cpl_switch_hmi.h, cpl_state_hmi.h) on fakes of HmiMain and of the session, and check every id against CPPlugin.xml."""
 from pathlib import Path
 import re
 import subprocess
@@ -30,11 +30,15 @@ code = r"""
 #include "common/cpl_settings.h"
 #include "bt/bt_phones.h"
 #include "plugin/cpl_switch.h"
+#include "cic/cpl_paths.h"
+#undef CPL_VERSION
 #define CPL_VERSION "1.2.3"
-#define CPL_STATE_DIR ""
+
 #define CPL_AUTO_COOLDOWN_MS 5000
 #define PHONE_TEXT_MAX (BT_PHONE_NAME + 96)
-enum { MODEL_STATUS = 382, EVENT_MAIN = 406, CICPLAY_IN_BYEBYE = 9, JOB_SWITCH = 256 };
+enum { MODEL_STATUS = 382, MODEL_BTN_CONNECT = 440, EVENT_MAIN = 406, JOB_SWITCH = 256, JOB_SETTINGS = 512 };
+enum { SET_NONE, SET_SOON, SET_CALL, SET_RESTART, SET_BACK, SET_FAILED, SET_LATER };   /* cpl_hmi.cpp's */
+enum { DARK_NEVER, DARK_LIGHTS };
 typedef int (*fn_int)(); typedef const char* (*fn_str)();
 /* ---- cpl_hmi.cpp's helpers ---- */
 static unsigned put_cap(char* b, unsigned n, unsigned cap, const char* s) { while (*s && n + 1 < cap) b[n++] = *s++; return n; }
@@ -61,21 +65,27 @@ static long now_ms = 100000; static long mono_ms() { return now_ms; }
 static void* g_app = &now_ms;
 static pthread_mutex_t g_auto_mtx[1] = {PTHREAD_MUTEX_INITIALIZER};
 static int g_auto_ready = 1, g_iba_marshal_ok = 1, g_cp_polling, g_bye, g_usb_again, g_dongle_again, g_ao_running, g_popups;
-static int g_set_failed, g_set_pending, g_set_shown = 1, busy_control, cable, transport, delay_loads, only_calls;
+static int g_set_failed, g_set_st, g_set_shown = 1, g_sw_hide, g_live_user, g_live_disp, g_dark_mode, g_dark_told, call, siri, active, starts, ends, busy_control, cable, transport, delay_loads, only_calls;
 static long g_ao_last_end; static char only_mac[18];
 static const char* running() { return "CarPlay running"; }
 static const char* why_ended = "Disconnected"; static const char* ended() { return why_ended; }
 static fn_str g_cp_status = running, g_cp_result = ended;
 static int via() { return transport; } static int wired() { return cable; } static int session_busy() { return g_cp_polling; }
-static int input(int k, int, int) { assert(k == CICPLAY_IN_BYEBYE); return 0; }
-static fn_int g_cp_via = via, g_cp_wired = wired, g_cp_busy = session_busy; static int (*g_cp_input)(int, int, int) = input;
+static int input(int k, int, int) { assert(k == CICPLAY_IN_BYEBYE); ends++; return 0; }
+static int connected() { return active; } static int voice_lib() { return 1; } static int siri_talks() { return siri; } static int tel_call_state() { return call; }
+static fn_int g_cp_via = via, g_cp_wired = wired, g_cp_busy = session_busy, g_cp_connected = connected, g_cp_voice_wanted = siri_talks; static int (*g_cp_input)(int, int, int) = input;
 static CplSwitch g_sw; static char g_sw_mac[18], g_sw_name[128], g_sw_note[96]; static int g_sw_connecting;
 static int auto_busy_control() { return busy_control; } static int close_left() { return 0; } static int close_retry(void*) { return 0; }
 static void clamp_user() {} static void clamp_delay_load() { delay_loads++; }
-static void status_show(void* a, const char* cp) { char t[300]; snprintf(t, 300, "%s%s%s", g_sw_note, g_sw_note[0] ? " | " : "", cp); ui(a, MODEL_STATUS, t); }
+static void state_show(void* app, int again);
+static int cp_live();
+static int g_phone_page_old;
+static void status_show(void* a, const char* cp) { char t[300]; snprintf(t, 300, "%s%s%s", g_sw_note, g_sw_note[0] ? " | " : "", cp); ui(a, MODEL_STATUS, t); state_show(a, 0); }
+static unsigned status_text(char* b, unsigned cap) { return put_cap(b, 0, cap, g_text[MODEL_STATUS]); }
+static void set_session_begin();
 static int posted; static int hmi_post(int j) { posted |= j; return 1; }
 static void sw_cancel(const char*);
-static int do_connect(void*, int) { assert(!g_cp_polling); if (!g_sw_connecting) sw_cancel(""); g_cp_polling = 1; g_bye = 0; g_set_pending = 0; transport = cable ? 1 : 2; return 1; }
+static int do_connect(void*, int) { assert(!g_cp_polling); if (!g_sw_connecting) sw_cancel(""); set_session_begin(); starts++; g_cp_polling = 1; g_bye = 0; g_dark_told = g_dark_mode != DARK_NEVER; g_live_user = !(g_sw_connecting && g_sw_hide); transport = cable ? 1 : 2; state_show(g_app, 0); return 1; }
 static void hmi_on_connect(void* a) { do_connect(a, 0); }
 struct bt_phone_list { const char* mac; const char* name; int here; } phones[2] = {{"AA:AA:AA:AA:AA:01", "iPhone 1A", 0}, {"AA:AA:AA:AA:AA:02", "iPhone 1B", 0}};
 typedef struct bt_phone bt_phone;
@@ -88,24 +98,101 @@ static int phone_same(const char* a, const char* b) { return !strcmp(a, b); }
 static unsigned put_phone(char* t, unsigned n, const bt_phone& p) { return put_str(t, n, p.name); }
 static void set_values_send(void*);
 static unsigned set_note(char*, unsigned);
-static void set_show(void* a) { set_values_send(a); }
+static void set_page_note(void*);
+static void set_show(void* a) { set_values_send(a); set_page_note(a); }
 #include "plugin/cpl_switch_hmi.h"
 #include "plugin/cpl_settings_hmi.h"
+#include "plugin/cpl_state_hmi.h"
 
-static void second() { now_ms += 1000; sw_tick(); if (posted) { posted = 0; busy_control = 1; sw_job(g_app); busy_control = 0; } }
-static void end_session() { g_cp_polling = 0; phones[0].here = phones[1].here = 0; g_ao_last_end = now_ms; }
+static int no_set_job;
+static void second() {   /* the auto-open thread's, then the HMI thread's jobs */
+    now_ms += 1000; sw_tick(); set_apply_tick(); state_show(g_app, 0);
+    int p = posted; posted = 0;
+    if (p & JOB_SWITCH) { busy_control = 1; sw_job(g_app); busy_control = 0; }
+    if (p & JOB_SETTINGS && !no_set_job) set_apply_job(g_app);
+}
+static void seconds(int n) { while (n--) second(); }
+static void end_session() { g_cp_polling = 0; active = 0; g_live_disp = 0; g_dark_told = 0; phones[0].here = phones[1].here = 0; g_ao_last_end = now_ms; }
 static int note(const char* s) { return !strncmp(g_text[MODEL_STATUS], s, strlen(s)); }
 
 static int note_is(const char* s) { char b[99]; b[set_note(b, 99)] = 0; return !strcmp(b, s); }
 
+static int button(const char* s) { return !strcmp(g_text[MODEL_BTN_CONNECT], s); }
+static int page_is(const char* s) { return !strcmp(g_text[SV_NOTE + g_set_open], s); }   /* the page opened last */
+/* A session with its phone, on screen or not. */
+static void live(int shown) { do_connect(g_app, 0); active = 1; g_live_disp = g_live_user = shown; phones[0].here = !cable; second(); g_event = 0; }
+static void pick(int id) { hmi_on_action(g_app, id); }
+
+static void auto_restart() {
+    set_values_read(); pick(SV_PICTURE); pick(713); seconds(9);   /* Balanced, no session: only saved */
+    assert(!g_cp_polling && !starts && !ends && note_is("Version 1.2.3") && page_is(""));
+    for (cable = 0; cable < 2; ++cable) {
+        now_ms += 60000; live(0); starts = ends = 0;
+        assert(note_is("Version 1.2.3") && button("Open"));
+        pick(SV_PICTURE); assert(page_is(CPL_MSG_S_WILL));
+        pick(713); seconds(20); assert(!starts && !ends && page_is(CPL_MSG_S_WILL));       /* the value it has already */
+        pick(714); assert(note_is(CPL_MSG_S_SOON) && page_is(CPL_MSG_S_SOON)); second(); pick(713); seconds(20); assert(!starts && !ends && g_set_st == SET_NONE);   /* there and back */
+        /* several in a row: one */
+        pick(714); seconds(3); pick(710); seconds(3); pick(SV_GPS); seconds(3); pick(719); seconds(4); assert(!ends);
+        g_event = 0; seconds(2); assert(ends == 1 && g_set_st == SET_RESTART && note_is(CPL_MSG_S_RESTARTS) && page_is(CPL_MSG_S_RESTARTS) && button("Connect"));
+        seconds(3); assert(!starts && button("Connect")); end_session(); seconds(6);
+        assert(starts == 1 && ends == 1 && g_cp_polling && !g_live_user && !g_event && note_is(CPL_MSG_S_RESTARTS) && button("Connect"));
+        active = 1; phones[0].here = !cable; second(); assert(note_is(CPL_MSG_S_BACK) && page_is(CPL_MSG_S_BACK) && button("Open"));
+        seconds(60); assert(starts == 1 && ends == 1 && !g_set_dirty);
+        /* no effect on the session: the delay and the pop-ups */
+        pick(721); pick(SV_POPUPS); pick(SV_POPUPS); seconds(20); assert(ends == 1);
+        /* in a call, then while Siri talks: afterwards; a press moves it on */
+        call = 1; pick(713); seconds(30); assert(ends == 1 && note_is(CPL_MSG_S_CALL)); call = 0; siri = 1; seconds(5); assert(ends == 1);
+        siri = 0; second(); second(); assert(ends == 2 && g_set_st == SET_RESTART);
+        /* the picture was asked for meanwhile: it comes with the new session */
+        if (sw_waiting(g_app)) g_sw_hide = 0;
+        end_session(); seconds(6); assert(g_live_user && starts == 2); active = 1; phones[0].here = !cable; second();
+        /* the picture is on screen: it comes back by itself */
+        g_live_disp = g_live_user = 1; pick(712); seconds(7); assert(ends == 3); end_session(); seconds(6); assert(starts == 3 && g_live_user);
+        /* changed again before it is back: once more, after it */
+        pick(713); seconds(8); assert(ends == 3); active = 1; phones[0].here = !cable; seconds(3); assert(ends == 4); end_session(); seconds(6); assert(starts == 4);
+        /* it does not come back: the session's own reason, and Connect works */
+        why_ended = "No DSP route"; end_session(); status_show(g_app, ended()); seconds(3);
+        assert(g_set_st == SET_FAILED && note_is("No DSP route") && button("Connect") && !strcmp(g_text[746], "Connect") && !g_sw.st);
+        why_ended = "Disconnected"; seconds(100); assert(starts == 4); pick(SV_AGAIN); assert(starts == 5 && g_cp_polling && g_live_user); end_session();
+        seconds(3); sw_cancel(""); g_set_st = SET_NONE;
+        /* the session ends by itself first: nothing more to do */
+        live(0); starts = ends = 0; pick(714); end_session(); seconds(20); assert(!starts && !ends && g_set_st == SET_NONE); pick(713);
+        /* Disconnect while it waits (hmi_on_disconnect) */
+        live(0); starts = ends = 0; pick(714); g_bye = 1; seconds(9); assert(!ends && !starts); end_session(); pick(713);
+        /* Dark mode from Never needs a new session, too; the other way round not */
+        live(0); starts = ends = 0; g_dark_mode = DARK_LIGHTS; set_dark_changed(); set_touched(); seconds(7); assert(ends == 1); end_session(); seconds(6); assert(starts == 1);
+        active = 1; seconds(2); g_dark_mode = DARK_NEVER; set_dark_changed(); set_touched(); seconds(9); assert(ends == 1); end_session();
+        seconds(3); sw_cancel(""); g_set_st = SET_NONE;
+        /* still connecting, by cable: waited for, but not for ever */
+        do_connect(g_app, 0); ends = 0; pick(714); seconds(20); assert(ends == !cable); seconds(20); assert(ends == 1); end_session(); seconds(8); end_session(); seconds(3);
+        sw_cancel(""); g_set_st = SET_NONE; pick(713);
+        /* an HmiMain that cannot be asked: said so */
+        live(0); ends = 0; g_iba_marshal_ok = 0; pick(714); seconds(9); assert(!ends && note_is(CPL_MSG_S_NEXT)); g_iba_marshal_ok = 1; end_session(); pick(713);
+    }
+    cable = 0; seconds(10); starts = ends = only_calls = 0;
+}
+static void open_button() {
+    state_show(g_app, 1); assert(button("Connect"));
+    do_connect(g_app, 0); second(); assert(button("Connect"));                            /* connecting */
+    active = 1; g_live_disp = g_live_user = 1; second(); assert(button("Open"));           /* on screen */
+    g_live_user = 0; second(); assert(button("Open") && g_phone_page_old);                 /* left */
+    g_lang = 1; state_show(g_app, 1); assert(button("\u00d6ffnen")); g_lang = 0; state_show(g_app, 1); assert(button("Open"));
+    active = 0; second(); assert(button("Connect")); active = 1; second(); assert(button("Open"));   /* the phone lost, and back */
+    end_session(); second(); assert(button("Connect"));                                    /* unplugged, or it ended, while away */
+    live(1); g_bye = 1; state_show(g_app, 0); assert(button("Connect")); end_session(); second();   /* Disconnect */
+    int sent = g_open_gen; seconds(5); assert(sent == (int)g_open_gen);                     /* nothing sent without a change */
+    starts = ends = 0;
+}
+
 int main(int, char** v) {
     cpl_settings_dir(v[1]);
-    for (g_lang = CPL_LANGS - 1; g_lang >= 0; --g_lang) { set_values_read(); set_values_send(g_app); for (int k = 0; k < SET_PAGES; ++k) set_page_show(g_app, k, 0); }
+    for (g_lang = CPL_LANGS - 1; g_lang >= 0; --g_lang) { set_values_read(); set_values_send(g_app); for (int k = 0; k < SET_PAGES; ++k) set_page_show(g_app, k); }
     g_lang = 0;
     assert(!strcmp(g_text[740], "Driver's side: Left") && !strcmp(g_text[742], "Picture: Balanced") && !strcmp(g_text[746], "Connect"));
     assert(g_tick[760] == 1 && g_tick[761] == 0 && g_tick[803] == 1);   /* Balanced: 712 + 1 + 90 */
     { char b[99]; b[set_note(b, 99)] = 0; assert(!strcmp(b, "Version 1.2.3")); }
-    assert(!strcmp(g_text[772], "Sharp: finest detail, least fluid") && !strcmp(g_text[SV_TITLE + 1], "Picture") && !strcmp(g_text[SV_NOTE + 1], "From the next connection"));
+    assert(!strcmp(g_text[772], "Sharp: finest detail, least fluid") && !strcmp(g_text[SV_TITLE + 1], "Picture") && !g_text[SV_NOTE + 1][0]);
     /* every radio button: saved, the only one ticked, in the row */
     for (int k = 0; k < SET_PAGES; ++k) {
         const SetPage& p = kSetPage[k];
@@ -124,16 +211,16 @@ int main(int, char** v) {
     /* a value no button has is shown as it is */
     cpl_settings_set(CPL_SET_CHARGE, 200); hmi_on_action(g_app, SV_CHARGE);
     assert(!strcmp(g_text[SV_NOTE + 2], "Now: 200 mA")); for (int j = 717; j < 720; ++j) assert(!g_tick[j + 90]);
-    /* the picture during a session: saved, and said to wait for the next connection */
-    do_connect(g_app, 0); hmi_on_action(g_app, 712); assert(g_set_pending && note_is(CPL_MSG_S_PENDING) && !strcmp(g_text[742], "Picture: Sharp"));
-    end_session();
+    pick(710); pick(SV_POPUPS); pick(SV_GPS); pick(722);
+    open_button();
+    auto_restart();
 
     /* Reconnect now, wireless: the phone that is here, alone */
     do_connect(g_app, 0); phones[0].here = 1;
-    hmi_on_action(g_app, 710); assert(g_set_pending && note_is(CPL_MSG_S_PENDING) && !strcmp(g_text[746], "Reconnect now"));
+    hmi_on_action(g_app, 711); assert(note_is(CPL_MSG_S_SOON) && !strcmp(g_text[746], "Reconnect now"));
     hmi_on_action(g_app, SV_AGAIN); assert(g_bye && g_event == EVENT_MAIN && note("Reconnecting..."));
     second(); assert(!only_calls); end_session(); second();
-    assert(only_calls == 1 && !strcmp(only_mac, phones[0].mac) && g_cp_polling && !g_set_pending && g_sw.st == CPL_SW_CALLING);
+    assert(only_calls == 1 && !strcmp(only_mac, phones[0].mac) && g_cp_polling && !set_pending() && g_sw.st == CPL_SW_CALLING);
     phones[0].here = 1; second(); assert(g_sw.st == CPL_SW_IDLE && !g_sw_note[0]);
 
     /* to the other phone */
@@ -183,7 +270,7 @@ with tempfile.TemporaryDirectory() as tmp:
     disk = Path(tmp) / "disk"
     disk.mkdir()
     run = subprocess.run([exe, disk], capture_output=True, text=True)
-    assert run.returncode == 0, run.stdout[-300:] + run.stderr
+    assert run.returncode == 0, run.stdout[-900:] + run.stderr
 used = set()
 for line in run.stdout.splitlines():
     what, *n = re.split(" ", line)

@@ -70,8 +70,13 @@
 #define CPL_MSG_S_GPS "Send car position to iPhone"
 #define CPL_MSG_S_POPUPS "CIC messages over CarPlay"
 #define CPL_MSG_S_AGAIN "Reconnect now"
-#define CPL_MSG_S_NEXT "From the next connection"
-#define CPL_MSG_S_PENDING "Applies after Reconnect now"
+/* a change that needs a new session (cpl_settings_hmi.h): the notes on its way */
+#define CPL_MSG_S_WILL "A change restarts CarPlay"
+#define CPL_MSG_S_SOON "CarPlay restarts in a moment"
+#define CPL_MSG_S_CALL "CarPlay restarts after the call or Siri"
+#define CPL_MSG_S_RESTARTS "CarPlay is restarting..."
+#define CPL_MSG_S_BACK "CarPlay is connected again"
+#define CPL_MSG_S_NEXT "Press Disconnect, then Connect" /* where this HmiMain cannot be asked to connect */
 #define CPL_MSG_S_RESTART "Messages: after a restart of the CIC"
 #define CPL_MSG_S_NOW "Now: "
 #define CPL_MSG_S_VERSION "Version " /* + CPL_VERSION, where there is no note to show */
@@ -130,7 +135,6 @@
 #define CPL_MSG_DARK_IS_DAY "day"
 #define CPL_MSG_DARK_IS_NIGHT "night"
 #define CPL_MSG_DARK_UNKNOWN "not known"
-#define CPL_MSG_DARK_NEXT "From the next Connect"
 
 /* ---- Talking to the CIC ---- */
 #define CPL_MSG_CIC_NOT_RESPONDING_RETRY "Not responding, try again"

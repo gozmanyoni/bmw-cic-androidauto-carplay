@@ -20,7 +20,7 @@ static void open_send(void* app) {   /* as set_show: the last one to send has se
 /* again: also if nothing changed (the page opens, another language). */
 static void state_show(void* app, int again) {
     if (!app) return;
-    int s = cp_live() | (g_cp_polling ? 2 : 0), was = g_state_sent;
+    int s = cp_live() | (g_cp_polling ? 2 : 0) | g_set_st << 2, was = g_state_sent;
     if (s == was && !again) return;
     g_state_sent = s;
     open_send(app);

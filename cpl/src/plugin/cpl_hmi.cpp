@@ -276,6 +276,31 @@ static unsigned int tr_status_part(char* buf, unsigned int pos, unsigned int cap
     }
     return put_cap(buf, pos, cap, part);
 }
+/* A whole status line. */
+static unsigned tr_status(char* out, unsigned cap, const char* v) {
+    char line[sizeof g_ui_status], part[200];
+    copy_str(line, v, sizeof line);
+    unsigned n = 0;
+    for (const char* p = line; ; ) {
+        const char* sep = p;
+        while (*sep && !(sep[0] == ' ' && sep[1] == '|' && sep[2] == ' ')) ++sep;
+        unsigned len = (unsigned)(sep - p) < sizeof part ? (unsigned)(sep - p) : sizeof part - 1;
+        for (unsigned i = 0; i < len; ++i) part[i] = p[i];
+        part[len] = 0;
+        n = tr_status_part(out, n, cap, part);
+        if (!*sep) break;
+        n = put_cap(out, n, cap, " | ");
+        p = sep + 3;
+    }
+    return n;
+}
+/* The newest status line, for another page. */
+static unsigned status_text(char* out, unsigned cap) {
+    char now[sizeof g_ui_status];
+    if (!g_ui_mtx_ready) return 0;
+    pthread_mutex_lock(g_ui_mtx); copy_str(now, g_ui_status, sizeof now); pthread_mutex_unlock(g_ui_mtx);
+    return tr_status(out, cap, now);
+}
 static void status_remember(const char* v) {
     if (g_ui_mtx_ready) {
         pthread_mutex_lock(g_ui_mtx);
@@ -311,23 +336,10 @@ static void ui_send(void* a, unsigned m, const char* v, int remember) {
             pthread_mutex_unlock(g_ui_mtx);
         }
     }
-    char line[sizeof g_ui_status], part[200], out[640];
+    char out[640];
     if (m == MODEL_STATUS && !*v) { out[cpl_word_put(out, 0, sizeof out, CPL_W_IDLE, lang)] = 0; g_host.ui(a, m, out); return; }
     if (m != MODEL_STATUS || lang == CPL_LANG_EN) { g_host.ui(a, m, v); return; }
-    copy_str(line, v, sizeof line);
-    unsigned n = 0;
-    for (const char* p = line; ; ) {
-        const char* sep = p;
-        while (*sep && !(sep[0] == ' ' && sep[1] == '|' && sep[2] == ' ')) ++sep;
-        unsigned len = (unsigned)(sep - p) < sizeof part ? (unsigned)(sep - p) : sizeof part - 1;
-        for (unsigned i = 0; i < len; ++i) part[i] = p[i];
-        part[len] = 0;
-        n = tr_status_part(out, n, sizeof out, part);
-        if (!*sep) break;
-        n = put_cap(out, n, sizeof out, " | ");
-        p = sep + 3;
-    }
-    out[n] = 0;
+    out[tr_status(out, sizeof out, v)] = 0;
     g_host.ui(a, m, out);
 }
 static void ui(void* a, unsigned m, const char* v) { ui_send(a, m, v, 1); }
@@ -352,6 +364,7 @@ static void status_resend(void* app) {
     } while (!str_eq(now, sent));
 }
 static void set_auto_changed();
+static unsigned set_state_text(char* b, unsigned cap);
 /* ---------------- libcicplay ---------------- */
 typedef int (*fn_int)(void);
 typedef void (*fn_void)(void);
@@ -1848,19 +1861,25 @@ enum { JOB_CONNECT_AUTO = 1, JOB_VOICE = 2 /* only a tick: voice_tick() runs in 
        JOB_RUN = 64 /* one-shot callback from CPPlugin.so to run on the HMI thread (cicplay_hmi_run) */,
        JOB_PAIR = 128 /* a Bluetooth pairing code came, or went: the pairing page (pair_job) */,
        JOB_SWITCH = 256 /* the last session is closed: Connect for the phone switched to (cpl_switch_hmi.h) */,
+       JOB_SETTINGS = 512 /* changed settings: the session is to start again (cpl_settings_hmi.h) */,
        JOB_PHONE_PAGE = 1024 /* the session's state changed: the Phone page's button (cpl_state_hmi.h) */ };
 static void sw_job(void* app);
 static void sw_cancel(const char* why);
 static void sw_tick();
 static int sw_waiting(void* app);
-static volatile int g_set_pending = 0;     /* a setting changed while a session runs that began with the old one */
+static void set_session_begin();
+static void set_apply_job(void* app);
+static void set_apply_tick();
 static void phone_page_job(void* app);
 static void state_show(void* app, int again);
 static int cp_live();
 static volatile int g_phone_page_old = 0;      /* the Phone page's button is to be sent again, on the HMI thread */
+enum { SET_NONE, SET_SOON, SET_CALL, SET_RESTART, SET_BACK, SET_FAILED, SET_LATER };
+static volatile int g_set_st = SET_NONE;       /* SET_*: how far changed settings are with their new session (cpl_settings_hmi.h) */
 static CplSwitch g_sw;                         /* these four: g_auto_mtx */
 static char g_sw_mac[18], g_sw_name[64 + BT_PHONE_NAME], g_sw_note[96];   /* note: before the status line while it says something */
 static int g_sw_connecting = 0;                /* sw_job is in do_connect (HMI thread) */
+static int g_sw_hide = 0;                      /* the picture was not on screen: the new session leaves the user where he is (HMI thread) */
 static void pair_job(void* app);
 static void pair_poll();
 static int g_hmi_jobs = 0;
@@ -2477,6 +2496,7 @@ static void auto_tick(void* app) {
     if (jobs & JOB_SRC_BACK) src_back_job();
     if (jobs & JOB_PAIR) pair_job(app);
     if (jobs & JOB_SWITCH) sw_job(app);
+    if (jobs & JOB_SETTINGS) set_apply_job(app);
     if (jobs & JOB_PHONE_PAGE) phone_page_job(app);
     NativeBackend b(app); long now = mono_ms();
     /* The worker gave up waiting for this job, but it runs now: perform a normal close (hide, reap, release) with a
@@ -2748,7 +2768,8 @@ static void ao_done(int shown) {
     if (!g_ao_running) return;
     unlink(CPL_AUTO_MARK); unlink(CPL_AUTO_RETRY); g_ao_running = 0;   /* not cut short: the count starts anew */
     g_mme_ao_end = shown ? MME_AO_SHOWN : MME_AO_NO_PICTURE;
-    g_ao_fails = shown ? 0 : g_ao_fails + 1;
+    if (shown) g_ao_fails = 0;
+    else if (g_sw.st == CPL_SW_IDLE) ++g_ao_fails;   /* ended for another one (a switch, changed settings): no failure */
     clog_val(shown ? "auto start ok" : "auto start without picture, in a row", g_ao_fails);
 }
 
@@ -3100,11 +3121,11 @@ static int do_connect(void* app, int automatic) {
     ahead = ao_ahead_claim() && ahead;
     g_usb_again = 0; g_dongle_again = 0; g_bye = 0;
     if (!g_sw_connecting) sw_cancel("switch: another Connect came first");
-    g_set_pending = 0;
     clamp_user();
     if (!load_lib(app)) { if (automatic) ao_cancel("auto-open: libcicplay not loaded"); return 0; }
     if (g_logs) mkdir(CPL_LOGDIR, 0755);
     clog_val("connect: native route exports found", rgb_lib());
+    if (!ahead) set_session_begin();
     int rc = ahead ? 0 : g_cp_start();
     if (ahead) clog("connect: takes over the session started ahead of Connect");
     if (rc != 0) {
@@ -3117,7 +3138,7 @@ static int do_connect(void* app, int automatic) {
     tui_keys_release("new connect");
     src_away_clear();
     g_screen_vis = -1;
-    g_live_user = 1; g_focus_left = 0; g_session_shown = 0;
+    g_live_user = !(g_sw_connecting && g_sw_hide); g_focus_left = !g_live_user; g_session_shown = 0;
     screen_visible_sync();
     g_prep_own = ahead;
     g_cp_polling = 1;
@@ -3128,7 +3149,7 @@ static int do_connect(void* app, int automatic) {
         return 0;
     }
     ui(app, MODEL_STATUS, automatic ? CPL_MSG_CONNECT_AUTO : CPL_MSG_CONNECT_USB);
-    clog(automatic ? "auto-open: Connect" : "Connect pressed");
+    clog(automatic ? "auto-open: Connect" : g_sw_connecting ? "Connect, for the switch" : "Connect pressed");
     state_show(app, 0);
     return 1;
 }
@@ -3740,9 +3761,12 @@ static void dark_log(int why) {
  * the line 399. Its event 407 opens it. */
 enum { DARK_M_TEXT = 395, DARK_M_LINE = 399, DARK_T_FIRST = 562, DARK_EV_PAGE = 407 };
 static const char* const kDarkText[DARK_MODES] = {CPL_MSG_DARK_NEVER, CPL_MSG_DARK_LIGHTS, CPL_MSG_DARK_NIGHT, CPL_MSG_DARK_ALWAYS};
-/* The line on the page: what the car says now, or that the choice has to wait. */
+/* The line on the page: what the car says now, or how far the choice is with the new session it needs. */
 static void dark_line() {
-    if (!g_dark_told) { ui(g_app, DARK_M_LINE, g_dark_mode == DARK_NEVER ? "" : CPL_MSG_DARK_NEXT); return; }
+    if (!g_dark_told) {
+        char w[160]; w[g_dark_mode == DARK_NEVER ? 0 : set_state_text(w, sizeof w)] = 0;
+        ui(g_app, DARK_M_LINE, w); return;
+    }
     int b = dark_by_beam(g_dark_s[0].last), d = dark_by_day(g_dark_s[1].last);
     char t[96]; unsigned n = put_str(t, 0, CPL_MSG_DARK_BEAM);
     n = put_str(t, n, b < 0 ? CPL_MSG_DARK_UNKNOWN : b ? CPL_MSG_DARK_ON : CPL_MSG_DARK_OFF);
@@ -5201,7 +5225,7 @@ static void clamp_delay_load() {
 }
 static void clamp_end(const char* why) {
     sw_cancel("switch: Clamp R off, dropped");
-    g_bye = 1; g_usb_again = 0; g_clamp_again = 0; g_clamp_paused = 0;
+    g_bye = 1; g_usb_again = 0; g_clamp_again = 0; g_clamp_paused = 0; g_set_st = SET_NONE;
     if (clamp_busy() && g_cp_input) g_cp_input(CICPLAY_IN_BYEBYE, 0, 0);
     clog(why);
 }
@@ -5379,6 +5403,7 @@ static void ao_ahead() {
     if (!g_cp_start || close_left()) return;
     aux_start(); g_aux_ahead = g_aux_pid != 0;
     if (g_logs) mkdir(CPL_LOGDIR, 0755);
+    set_session_begin();
     int rc = g_cp_start();
     if (rc != 0) { clog_val("auto-open: session not started ahead of Connect, rc", rc); return; }
     pthread_mutex_lock(g_auto_mtx); g_ao_ahead = 1; pthread_mutex_unlock(g_auto_mtx);
@@ -5780,6 +5805,7 @@ static void hmi_ao_loop(volatile int* quit_flag) {
         clamp_install(self);
         clamp_tick();
         sw_tick();
+        set_apply_tick();
         state_show(g_app, 0);
         if (g_phone_page_old && hmi_post(JOB_PHONE_PAGE)) g_phone_page_old = 0;
         if (g_clamp_again && !g_cp_polling && !g_ao_running) {
@@ -5802,12 +5828,13 @@ static void hmi_ao_loop(volatile int* quit_flag) {
 }
 
 static void hmi_on_connect(void* app) {
-    if (sw_waiting(app)) return;
+    if (sw_waiting(app)) { g_sw_hide = 0; return; }   /* on its way: with its picture now */
     do_connect(app, 0);
 }
 static void hmi_on_disconnect(void* app) {
     sw_cancel("switch: Disconnect pressed, dropped");
     g_bye = 1; g_usb_again = 0; g_dongle_again = 0;
+    g_set_st = SET_NONE;
     clamp_user();
     if (g_cp_busy && g_cp_busy() && g_cp_input) { g_cp_input(CICPLAY_IN_BYEBYE, 0, 0); clog("Disconnect pressed"); }
     else if (!g_cp_polling) close_retry(app);
@@ -5869,6 +5896,9 @@ static unsigned set_auto_why(char* b, unsigned n, unsigned cap) {
 static void set_values_send(void* app);
 static void set_values_read();
 static unsigned set_note(char* b, unsigned cap);
+static void set_page_note(void* app);
+static void set_dark_changed();
+static void set_touched();
 static void set_send(void* app) {
     char b[200];
     b[cpl_word_put(b, 0, sizeof b, CPL_W_BTN_SETTINGS, g_lang)] = 0;
@@ -5886,6 +5916,8 @@ static void set_send(void* app) {
     set_values_send(app);
     b[g_set_failed ? cpl_set_put(b, 0, sizeof b, CPL_S_NOT_SAVED, g_lang) : set_note(b, sizeof b)] = 0;
     ui(app, SET_M_NOTE, b);
+    set_page_note(app);
+    dark_line();
 }
 /* Called after every change, by the HMI thread and the auto-open thread: the one that sees another's change come in
  * meanwhile sends again, so the page never keeps an older state. */
@@ -5924,23 +5956,28 @@ static void dark_page(void* app) {
 }
 /* CPPlugin.so: the page is shown (CPL_DARK_SHOW), or a radio button was pressed (DARK_*). */
 static void hmi_on_dark(void* app, int what) {
+    int was = g_dark_mode;
+    set_touched();
     if (what >= 0 && what < DARK_MODES) {
         int ok = dark_save(what);
         clog_val("dark mode chosen (0 never, 1 with the lights, 2 at night, 3 always)", what);
         if (!ok) clog("dark mode: could not be saved");
     }
     dark_set(dark_file());   /* what is saved: the choice, or the one before if it could not be */
+    if (what >= 0 && g_dark_mode != was) set_dark_changed();
     dark_page(app);
     if (g_set_shown) set_show(app);   /* Settings' Dark mode row */
 }
 /* CPPlugin.so's onSetting: i 0..2 = action - 520, 3 = action 525. Returns 1 when CPPlugin.so is to switch logging (its
  * file and flag). */
 static int set_action(void* app, int i) {
+    set_touched();
     if (i == 0) {
         set_read();
         dark_set(dark_file());
         set_values_read();
         g_set_auto = !ao_is_off(); g_set_failed = 0; g_set_shown = 1;
+        if (g_set_st == SET_BACK || g_set_st == SET_FAILED) g_set_st = SET_NONE;   /* said on the page's last visit */
         set_show(app);
         host_trigger(app, SET_EV_PAGE);
         return 0;

@@ -16,11 +16,11 @@ static const char* const kPicName[CPL_PICS] = {CPL_MSG_S_SHARP, CPL_MSG_S_BALANC
 static const char* const kPicIs[CPL_PICS] = {CPL_MSG_S_SHARP_IS, CPL_MSG_S_BALANCED_IS, CPL_MSG_S_SMOOTH_IS};
 static const short kSetCharge[] = {0, 100, 500};
 static const short kSetDelay[] = {0, 5, 10, 15, 20, 25, 30};
-struct SetPage { int row, key, first, n; const short* v; const char *text, *title, *unit, *note; };
+struct SetPage { int row, key, first, n; const short* v; const char *text, *title, *unit, *note; };   /* note 0: its value needs a new session */
 static const SetPage kSetPage[] = {
-    {SV_DRIVE, CPL_SET_DRIVE, 710, 2, kSetDrive, CPL_MSG_S_DRIVE_ROW, CPL_MSG_S_DRIVE, 0, CPL_MSG_S_NEXT},
-    {SV_PICTURE, CPL_SET_PICTURE, 712, CPL_PICS, kSetPicture, CPL_MSG_S_PIC_ROW, CPL_MSG_S_PIC, 0, CPL_MSG_S_NEXT},
-    {SV_CHARGE, CPL_SET_CHARGE, 717, 3, kSetCharge, CPL_MSG_S_CHARGE_ROW, CPL_MSG_S_CHARGE, " mA", CPL_MSG_S_NEXT},
+    {SV_DRIVE, CPL_SET_DRIVE, 710, 2, kSetDrive, CPL_MSG_S_DRIVE_ROW, CPL_MSG_S_DRIVE, 0, 0},
+    {SV_PICTURE, CPL_SET_PICTURE, 712, CPL_PICS, kSetPicture, CPL_MSG_S_PIC_ROW, CPL_MSG_S_PIC, 0, 0},
+    {SV_CHARGE, CPL_SET_CHARGE, 717, 3, kSetCharge, CPL_MSG_S_CHARGE_ROW, CPL_MSG_S_CHARGE, " mA", 0},
     {SV_DELAY, CPL_SET_OFF_DELAY, 720, 7, kSetDelay, CPL_MSG_S_DELAY_ROW, CPL_MSG_S_DELAY, " s", CPL_MSG_S_DELAY_NOTE},
 };
 enum { SET_PAGES = sizeof kSetPage / sizeof kSetPage[0] };
@@ -51,41 +51,131 @@ static void set_values_send(void* app) {
     else n = cpl_word_put(b, 0, sizeof b, CPL_W_BTN_CONNECT, g_lang);
     b[n] = 0; ui(app, SV_AGAIN + SV_ROW_TEXT, b);
 }
-/* The line under Settings' rows, when nothing went wrong: what a change still waits for, else the version. */
+/* ---- A session reads these settings when it starts, so a change of one ends it and starts it again, once, by itself:
+ * SET_QUIET_MS after the last press on these pages, and not in a call or while Siri talks. It goes the way of "Reconnect
+ * now" (hmi_switch_phone: an orderly end, then Connect) and leaves the user on the page. The auto-open thread decides
+ * (set_apply_tick, once a second), the HMI thread does it (JOB_SETTINGS). ---- */
+enum { SET_QUIET_MS = 5000, SET_CONNECTING_MS = 30000, SET_RESTART_MS = 90000 };
+static const short kSetSession[] = {CPL_SET_DRIVE, CPL_SET_PICTURE, CPL_SET_CHARGE, CPL_SET_GPS};
+enum { SET_SESSION_KEYS = sizeof kSetSession / sizeof kSetSession[0] };
+static volatile int g_set_began[SET_SESSION_KEYS];   /* what the session began with */
+static volatile int g_set_dirty = 0;                 /* one was changed here since then */
+static volatile long g_set_touch_ms = 0;             /* the last press on these pages */
+static volatile long g_set_restart_ms = 0;
+static volatile int g_set_open = -1;                 /* the page of radio buttons opened last (kSetPage) */
+
+static void set_touched() { g_set_touch_ms = mono_ms(); }
+static int set_in_session(int key) { for (int i = 0; i < SET_SESSION_KEYS; ++i) if (kSetSession[i] == key) return 1; return 0; }
+/* Right before cicplay_start. */
+static void set_session_begin() {
+    g_set_dirty = 0;
+    for (int i = 0; i < SET_SESSION_KEYS; ++i) g_set_began[i] = cpl_settings_get(kSetSession[i]);
+}
+static int set_pending() {
+    if (!g_set_dirty || !g_cp_polling || g_bye) return 0;
+    for (int i = 0; i < SET_SESSION_KEYS; ++i) if (g_sv[kSetSession[i]] != g_set_began[i]) return 1;
+    return g_dark_mode != DARK_NEVER && !g_dark_told;   /* begun with "Never": the phone was not told of a dark look */
+}
+static void set_dark_changed() { g_set_dirty = 1; }
+static int set_in_call() { return tel_call_state() != CPL_CALL_IDLE || (voice_lib() && g_cp_voice_wanted()); }
+/* What a pending change waits for: SET_SOON, SET_CALL, SET_LATER (this HmiMain cannot be asked to connect), SET_NONE:
+ * nothing. */
+static int set_waits(long now) {
+    unsigned long quiet = (unsigned long)(now - g_set_touch_ms);
+    if (!g_iba_marshal_ok) return SET_LATER;
+    if (g_sw.st != CPL_SW_IDLE || quiet < (unsigned long)SET_QUIET_MS) return SET_SOON;
+    if (set_in_call()) return SET_CALL;
+    /* a cabled iPhone on its way: cut off now it would only take longer */
+    if (!cp_live() && g_cp_wired && g_cp_wired() && quiet < (unsigned long)(SET_QUIET_MS + SET_CONNECTING_MS)) return SET_SOON;
+    return SET_NONE;
+}
+static void set_apply_tick() {
+    long now = mono_ms();
+    int st = g_set_st;
+    if (st == SET_RESTART) {
+        if (g_sw.st == CPL_SW_CLOSING || g_sw.st == CPL_SW_POSTED) return;
+        if (cp_live()) { st = SET_BACK; clog("settings: CarPlay is back with the new ones"); }
+        else if ((!g_cp_polling && g_sw.st == CPL_SW_IDLE) || (unsigned long)(now - g_set_restart_ms) > (unsigned long)SET_RESTART_MS) {
+            st = SET_FAILED; clog("settings: CarPlay did not come back, press Connect");
+        } else return;
+    } else if (set_pending()) {
+        int w = set_waits(now);
+        if (w != SET_NONE) st = w;
+        else { st = SET_SOON; hmi_post(JOB_SETTINGS); }
+    } else if (st == SET_SOON || st == SET_CALL || st == SET_LATER) st = SET_NONE;   /* the old value again, or the session ended */
+    if (st == g_set_st) return;
+    g_set_st = st;
+    if (st == SET_CALL) clog("settings: the new session waits for the end of the call or of Siri");
+}
+static void set_apply_job(void* app) {
+    if (!app || g_set_st == SET_RESTART || !set_pending() || set_waits(mono_ms()) != SET_NONE) return;
+    int hide = !(g_live_disp && g_live_user);
+    if (hmi_switch_phone(0) != CPL_SWITCH_STARTED) return;   /* asked again in a second */
+    g_sw_hide = hide;
+    g_set_restart_ms = mono_ms();
+    g_set_st = SET_RESTART;
+    clog("settings: changed, CarPlay starts again with them");
+    state_show(app, 0);
+}
+/* How far that is; nothing if there is nothing to say. */
+static unsigned set_state_text(char* b, unsigned cap) {
+    int st = g_set_st;
+    if ((st == SET_NONE || st == SET_BACK) && set_pending()) st = g_iba_marshal_ok ? SET_SOON : SET_LATER;   /* changed just now */
+    if (st == SET_FAILED) return status_text(b, cap);
+    return st == SET_NONE ? 0
+         : tr_append(b, 0, cap, st == SET_SOON ? CPL_MSG_S_SOON : st == SET_CALL ? CPL_MSG_S_CALL : st == SET_RESTART ? CPL_MSG_S_RESTARTS
+                              : st == SET_BACK ? CPL_MSG_S_BACK : CPL_MSG_S_NEXT);
+}
+/* The line under Settings' rows, when nothing went wrong: how far a change is, else the version. */
 static unsigned set_note(char* b, unsigned cap) {
-    if (g_set_pending && g_cp_polling) return tr_append(b, 0, cap, CPL_MSG_S_PENDING);
+    unsigned n = set_state_text(b, cap);
+    if (n) return n;
     if (g_sv[CPL_SET_POPUPS] != g_popups) return tr_append(b, 0, cap, CPL_MSG_S_RESTART);
     return put_cap(b, tr_append(b, 0, cap, CPL_MSG_S_VERSION), cap, CPL_VERSION);
 }
-static void set_page_show(void* app, int k, int failed) {
+/* The line under the radio buttons of the page opened last. */
+static void set_page_note(void* app) {
+    int k = g_set_open, listed = 0;
+    if (k < 0) return;
     const SetPage& p = kSetPage[k];
-    char b[200]; unsigned n; int listed = 0, v = g_sv[p.key];
+    int v = g_sv[p.key];
+    char b[200]; unsigned n = 0;
+    for (int i = 0; i < p.n; ++i) if (p.v[i] == v) listed = 1;
+    if (g_set_failed) n = cpl_set_put(b, 0, sizeof b, CPL_S_NOT_SAVED, g_lang);
+    else if (p.note && listed) n = tr_append(b, 0, sizeof b, p.note);
+    else {
+        if (!p.note) n = set_state_text(b, sizeof b);
+        if (!n && !listed) n = set_value_text(b, tr_append(b, 0, sizeof b, CPL_MSG_S_NOW), sizeof b, p, v, 0);   /* an older file's */
+        if (!n && g_cp_polling) n = tr_append(b, 0, sizeof b, CPL_MSG_S_WILL);
+    }
+    b[n] = 0; ui(app, SV_NOTE + k, b);
+}
+static void set_page_show(void* app, int k) {
+    const SetPage& p = kSetPage[k];
+    char b[200]; unsigned n;
     b[tr_append(b, 0, sizeof b, p.title)] = 0; ui(app, SV_TITLE + k, b);
     for (int i = 0; i < p.n; ++i) {
         int a = p.first + i;
-        if (p.v[i] == v) listed = 1;
-        n = set_tick(app, a + SV_OPT_TICK, p.v[i] == v, b, sizeof b);
+        n = set_tick(app, a + SV_OPT_TICK, p.v[i] == g_sv[p.key], b, sizeof b);
         b[set_value_text(b, n, sizeof b, p, p.v[i], 1)] = 0; ui(app, a + SV_OPT_TEXT, b);
     }
-    if (failed) n = cpl_set_put(b, 0, sizeof b, CPL_S_NOT_SAVED, g_lang);
-    else if (!listed) n = set_value_text(b, tr_append(b, 0, sizeof b, CPL_MSG_S_NOW), sizeof b, p, v, 0);   /* an older file's */
-    else n = tr_append(b, 0, sizeof b, p.note);
-    b[n] = 0; ui(app, SV_NOTE + k, b);
+    g_set_open = k;
+    set_page_note(app);
 }
 /* Saves; the rows then show what is on the disk, the new value or, if it could not be saved, the old one. */
-static int set_value(void* app, int key, int v) {
+static void set_value(void* app, int key, int v) {
     int old = g_sv[key], rc = cpl_settings_set(key, v);
     g_sv[key] = cpl_settings_get(key);
     clog_val(kCplSetDefs[key].key, g_sv[key]);
     if (rc != 0) clog("settings: NOT written");
     g_set_failed = rc != 0;
-    if (g_sv[key] != old && key != CPL_SET_OFF_DELAY && key != CPL_SET_POPUPS && g_cp_polling) g_set_pending = 1;
+    if (g_sv[key] != old && set_in_session(key)) g_set_dirty = 1;
     if (key == CPL_SET_OFF_DELAY) clamp_delay_load();
     set_show(app);
-    return rc == 0;
 }
 static void hmi_on_action(void* app, int a) {
     if (!app || !g_set_shown) return;   /* a row of a page CPPlugin's 520 never filled in */
+    set_touched();
     if (a == SV_GPS) { set_value(app, CPL_SET_GPS, !g_sv[CPL_SET_GPS]); return; }
     if (a == SV_POPUPS) { set_value(app, CPL_SET_POPUPS, !g_sv[CPL_SET_POPUPS]); return; }
     if (a == SV_AGAIN) {
@@ -98,10 +188,11 @@ static void hmi_on_action(void* app, int a) {
         const SetPage& p = kSetPage[k];
         if (a == p.row) {
             g_sv[p.key] = cpl_settings_get(p.key);
-            set_page_show(app, k, 0);
+            g_set_failed = 0;
+            set_page_show(app, k);
             host_trigger(app, SV_EVENT + k);
             return;
         }
-        if (a >= p.first && a < p.first + p.n) { set_page_show(app, k, !set_value(app, p.key, p.v[a - p.first])); return; }
+        if (a >= p.first && a < p.first + p.n) { set_value(app, p.key, p.v[a - p.first]); set_page_show(app, k); return; }
     }
 }

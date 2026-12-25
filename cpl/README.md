@@ -401,7 +401,8 @@ If `CHmiApplicationManager` cannot be resolved at runtime, `menu` and any `cic_h
 
 **Apple CarPlay > Settings > Dark mode** sets when CarPlay is dark. The row shows the choice ("Dark mode: Never") and
 opens a page of four BMW radio buttons, the chosen one marked. A choice applies at once; only in a session that began
-with "Never" it applies from the next Connect. It is kept in `/mnt/hbdebug/cpl/dark.txt`, which the installer never
+with "Never" CarPlay restarts for it
+(see [Settings](#settings-on-the-cic-settings-button)). It is kept in `/mnt/hbdebug/cpl/dark.txt`, which the installer never
 touches; if it cannot be written, the mark stays on the choice before.
 
 - **Never** (default): CarPlay looks as it did without this setting.
@@ -421,16 +422,23 @@ switches on or off, and rows that show their value and open a page of BMW's radi
 
 | Row | In `/mnt/hbdebug/cpl` | Takes effect |
 | --- | --- | --- |
-| Picture: Sharp, Balanced (default), Smooth | `settings.txt`: `picture` 0, 1, 2, see [Picture modes](#picture-modes) | from the next connection |
+| Picture: Sharp, Balanced (default), Smooth | `settings.txt`: `picture` 0, 1, 2, see [Picture modes](#picture-modes) | restarts CarPlay |
 | Logging | `logs.on` (on) | `plugin.log` and `cicplay.log` at once, also during a session; the other logs from the next Connect |
 | Auto-open | `autostart.off` (off) | at once |
 | Dark mode | `dark.txt` | see [Dark mode](#dark-mode) |
-| Driver's side: Left, Right | `settings.txt`: `drive` 0, 1 | from the next connection |
-| Send car position to iPhone | `gps` 1 (default), 0: the iPhone is not told that the car has a position | from the next connection |
-| Charging by cable: Off, 100, 500 (default) mA | `charge_ma` 0..500, the current offered to a wired iPhone; worth trying lower if the link drops after connecting | from the next connection |
+| Driver's side: Left, Right | `settings.txt`: `drive` 0, 1 | restarts CarPlay |
+| Send car position to iPhone | `gps` 1 (default), 0: the iPhone is not told that the car has a position | restarts CarPlay |
+| Charging by cable: Off, 100, 500 (default) mA | `charge_ma` 0..500, the current offered to a wired iPhone; worth trying lower if the link drops after connecting | restarts CarPlay |
 | Disconnect delay: 0 to 30 s, 5 by default | `offdelay_s`, from the car switched off to CarPlay's disconnect | at once |
 | CIC messages over CarPlay | `popups` 0 (default), 1, see [below](#cic-messages-over-carplay) | after a restart of the CIC |
-| Reconnect now (Connect without a session) | | ends the session and connects the same phone again, with the new settings |
+| Reconnect now (Connect without a session) | | ends the session and connects the same phone again, if something seems stuck |
+
+"Restarts CarPlay": the iPhone is told these at its start, so with a session running CarPlay ends in good order and
+connects again by itself, once, 5 s after the last press on these pages (without a session the choice is only saved, and a
+value set back to what it was restarts nothing). It waits for the end of a call or of Siri. You stay on the page, and its
+line says how far it is: "CarPlay restarts in a moment", "CarPlay is restarting...", "CarPlay is connected again", or
+what went wrong; Connect then works as always. If CarPlay was not on the screen it comes back in the background: music
+goes on after **Open**.
 
 `settings.txt` is written beside the old one and renamed, lines of other keys stay, and a missing or impossible value is
 the default. It also has `name`, the car's name on the iPhone (`BMW`; 1 to 31 ASCII characters), which no page changes yet.

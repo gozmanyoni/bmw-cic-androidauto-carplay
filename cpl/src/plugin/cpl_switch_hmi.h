@@ -70,6 +70,7 @@ static int hmi_switch_phone(const char* mac) {
     }
     if (!g_iba_marshal_ok) return CPL_SWITCH_NO_HMI;
     sw_cancel("switch: another one asked for");
+    g_sw_hide = 0;
     pthread_mutex_lock(g_auto_mtx);
     copy_str(g_sw_mac, to, sizeof g_sw_mac); copy_str(g_sw_name, name, sizeof g_sw_name);
     cpl_switch_begin(&g_sw, to[0] != 0, mono_ms());
