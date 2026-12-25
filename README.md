@@ -1,5 +1,8 @@
 # bmw-cic-mmi: Android Auto and CarPlay for the BMW CIC head unit
 
+> **Free software, made by the community, for the community. If you paid for this, you have been ripped off.**
+> Get it free at https://github.com/gozmanyoni/bmw-cic-androidauto-carplay.
+
 Two plugins for the BMW CIC HIGH head unit, each installed by its own USB stick or both from one stick with an
 on-screen menu, and the libraries they share.
 Each plugin's README says how to build it.

@@ -96,6 +96,7 @@
       <hmiAction id="821" target="901" />
       <hmiAction id="822" target="902" />
       <hmiAction id="823" target="903" />
+      <hmiAction id="824" target="904" />
     </actions>
     <models>
       <raDataModel id="382" />
@@ -141,6 +142,7 @@
       <raDataModel id="744" />
       <raDataModel id="745" />
       <raDataModel id="746" />
+      <raDataModel id="747" />
       <raDataModel id="750" />
       <raDataModel id="751" />
       <raDataModel id="752" />
@@ -149,6 +151,7 @@
       <raDataModel id="755" />
       <raDataModel id="756" />
       <raDataModel id="757" />
+      <raDataModel id="758" />
       <raDataModel id="770" />
       <raDataModel id="771" />
       <raDataModel id="772" />
@@ -203,6 +206,43 @@
       <raDataModel id="1035" />
       <raImageModel id="1040" />
       <raDataModel id="1041" />
+      <raDataModel id="1100" />
+      <raDataModel id="1101" />
+      <raDataModel id="1102" modelType="Info" />
+      <raDataModel id="1103" />
+      <raDataModel id="1104" />
+      <raDataModel id="1105" />
+      <raDataModel id="1106" />
+      <raDataModel id="1107" />
+      <raDataModel id="1108" />
+      <raDataModel id="1109" />
+      <raDataModel id="1110" />
+      <raDataModel id="1111" />
+      <raDataModel id="1112" />
+      <raDataModel id="1113" />
+      <raDataModel id="1114" />
+      <raDataModel id="1115" />
+      <raDataModel id="1116" />
+      <raDataModel id="1117" />
+      <raDataModel id="1118" />
+      <raDataModel id="1119" />
+      <raDataModel id="1120" />
+      <raDataModel id="1121" />
+      <raDataModel id="1122" />
+      <raDataModel id="1123" />
+      <raDataModel id="1124" />
+      <raDataModel id="1125" modelType="Info" />
+      <raDataModel id="1126" modelType="Info" />
+      <raDataModel id="1127" />
+      <raDataModel id="1128" />
+      <raDataModel id="1129" />
+      <raDataModel id="1130" />
+      <raDataModel id="1131" />
+      <raDataModel id="1132" />
+      <raDataModel id="1133" />
+      <raDataModel id="1134" />
+      <raDataModel id="1135" />
+      <raDataModel id="1136" />
       <raDataRequestModel id="430" modelType="vehicle.location" />
       <raDataRequestModel id="431" modelType="mmi.language" />
     </models>
@@ -231,6 +271,7 @@
           <checkbox id="845" action="705" model="761" textModel="745" />
           <checkbox id="602" action="521" model="560" textModel="551" />
           <button id="846" action="706" text="Reconnect now" model="746" />
+          <button id="847" action="707" text="About" model="747" />
           <label id="604" text="" model="553">
             <properties><property id="2" value="false" /></properties>
           </label>
@@ -381,6 +422,48 @@
           </label>
         </components>
       </hmiState>
+      <!-- its rows can be selected, so that the knob scrolls it (cpl_about_hmi.h) -->
+      <hmiState id="904" text="About" textModel="758">
+        <components>
+          <label id="1200" text="" model="1100" />
+          <label id="1201" text="" model="1101" />
+          <label id="1202" text="" model="1102" />
+          <label id="1203" text="" model="1103" />
+          <label id="1204" text="" model="1104" />
+          <label id="1205" text="" model="1105" />
+          <label id="1206" text="" model="1106" />
+          <label id="1207" text="" model="1107" />
+          <label id="1208" text="" model="1108" />
+          <label id="1209" text="" model="1109" />
+          <label id="1210" text="" model="1110" />
+          <label id="1211" text="" model="1111" />
+          <label id="1212" text="" model="1112" />
+          <label id="1213" text="" model="1113" />
+          <label id="1214" text="" model="1114" />
+          <label id="1215" text="" model="1115" />
+          <label id="1216" text="" model="1116" />
+          <label id="1217" text="" model="1117" />
+          <label id="1218" text="" model="1118" />
+          <label id="1219" text="" model="1119" />
+          <label id="1220" text="" model="1120" />
+          <label id="1221" text="" model="1121" />
+          <label id="1222" text="" model="1122" />
+          <label id="1223" text="" model="1123" />
+          <label id="1224" text="" model="1124" />
+          <label id="1225" text="" model="1125" />
+          <label id="1226" text="" model="1126" />
+          <label id="1227" text="" model="1127" />
+          <label id="1228" text="" model="1128" />
+          <label id="1229" text="" model="1129" />
+          <label id="1230" text="" model="1130" />
+          <label id="1231" text="" model="1131" />
+          <label id="1232" text="" model="1132" />
+          <label id="1233" text="" model="1133" />
+          <label id="1234" text="" model="1134" />
+          <label id="1235" text="" model="1135" />
+          <label id="1236" text="" model="1136" />
+        </components>
+      </hmiState>
       <terminalUI id="410" action="411" text="Apple CarPlay">
         <properties><property id="26" value="2,0,8" /></properties>
         <components />
@@ -400,6 +483,7 @@
       <actionEvent id="831" action="821" />
       <actionEvent id="832" action="822" />
       <actionEvent id="833" action="823" />
+      <actionEvent id="834" action="824" />
     </events>
   </pluginApp>
 </pluginApps>

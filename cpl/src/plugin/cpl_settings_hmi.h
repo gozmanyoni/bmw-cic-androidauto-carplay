@@ -50,6 +50,7 @@ static void set_values_send(void* app) {
     if (g_cp_polling) n = tr_append(b, 0, sizeof b, CPL_MSG_S_AGAIN);
     else n = cpl_word_put(b, 0, sizeof b, CPL_W_BTN_CONNECT, g_lang);
     b[n] = 0; ui(app, SV_AGAIN + SV_ROW_TEXT, b);
+    b[tr_append(b, 0, sizeof b, CPL_MSG_AB)] = 0; ui(app, AB_ROW_TEXT, b);
 }
 /* ---- A session reads these settings when it starts, so a change of one ends it and starts it again, once, by itself:
  * SET_QUIET_MS after the last press on these pages, and not in a call or while Siri talks. It goes the way of "Reconnect
@@ -178,6 +179,7 @@ static void hmi_on_action(void* app, int a) {
     set_touched();
     if (a == SV_GPS) { set_value(app, CPL_SET_GPS, !g_sv[CPL_SET_GPS]); return; }
     if (a == SV_POPUPS) { set_value(app, CPL_SET_POPUPS, !g_sv[CPL_SET_POPUPS]); return; }
+    if (a == AB_ROW) { about_show(app); host_trigger(app, AB_EVENT); return; }
     if (a == SV_AGAIN) {
         if (!g_cp_polling) hmi_on_connect(app);
         else if (hmi_switch_phone(0) != CPL_SWITCH_STARTED) { ui(app, SV_AGAIN + SV_ROW_TEXT, CPL_MSG_PHONE_CONNECT_BUSY); return; }

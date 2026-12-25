@@ -6023,6 +6023,7 @@ static unsigned put_phone(char* t, unsigned n, const bt_phone& p) {
 static void ui_rows(void* a, unsigned m, const char* const* rows, int n) { if (a && g_host.ui_rows) g_host.ui_rows(a, m, rows, n); }
 static void ui_bool(void* a, unsigned m, int on) { if (a && g_host.ui_bool) g_host.ui_bool(a, m, on); }
 #include "cpl_switch_hmi.h"
+#include "cpl_about_hmi.h"
 #include "cpl_settings_hmi.h"
 #include "cpl_state_hmi.h"
 static int phones_read() {

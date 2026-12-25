@@ -81,6 +81,21 @@
 #define CPL_MSG_S_NOW "Now: "
 #define CPL_MSG_S_VERSION "Version " /* + CPL_VERSION, where there is no note to show */
 
+/* The About page (cpl_about_hmi.h). A word to the users, no condition of any licence. */
+#define CPL_MSG_AB "About"
+#define CPL_MSG_AB_NAME "CarPlay for BMW CIC"
+#define CPL_MSG_AB_FREE "Free software, made by the community, for the community."
+#define CPL_MSG_AB_PAID "If you paid for this, you have been ripped off."
+#define CPL_MSG_AB_GET "Get it free at"
+#define CPL_MSG_AB_URL "github.com/gozmanyoni/" /* a row each */
+#define CPL_MSG_AB_URL2 "bmw-cic-androidauto-carplay"
+#define CPL_MSG_AB_BASE "Built on:"
+#define CPL_MSG_AB_PEOPLE "Credits:"
+#define CPL_MSG_AB_TESTERS "Tested in their cars:"
+#define CPL_MSG_AB_LOGS "and everyone else who tested and sent logs"
+#define CPL_MSG_AB_PARTS "Third-party software:"
+#define CPL_MSG_AB_LICENCE "Licences: parts GPLv3, parts PolyForm Noncommercial. Details: NOTICE"
+
 /* Switching phones (cpl_switch_hmi.h): before the status, + the phone's name where it ends in a blank */
 #define CPL_MSG_SWITCH_TO "Switching to "
 #define CPL_MSG_RECONNECTING "Reconnecting..."

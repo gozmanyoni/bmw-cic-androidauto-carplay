@@ -1,5 +1,8 @@
 # cpl: CarPlay for the BMW CIC
 
+> **Free software, made by the community, for the community. If you paid for this, you have been ripped off.**
+> Get it free at https://github.com/gozmanyoni/bmw-cic-androidauto-carplay.
+
 CPPlugin and libcicplay: wired and wireless Apple CarPlay on the CIC HIGH head unit (QNX 6.3.2, SH4), with its
 installer and the stick's settings. It is installed by its own USB stick and leaves Android Auto (`../aa/`) alone.
 
@@ -390,6 +393,7 @@ touches; if it cannot be written, the mark stays on the choice before.
 ## Settings on the CIC (Settings button)
 
 ![The Settings page (emulator)](docs/img/settings.png)
+![The Picture page (emulator)](docs/img/picture.png)
 
 The CarPlay page has four buttons, Connect, Disconnect, Phones and **Settings**, then a blank line and the status line
 ("Waiting" while there is nothing else to say). Settings' rows are BMW's own checkboxes, which a push
@@ -407,6 +411,7 @@ switches on or off, and rows that show their value and open a page of BMW's radi
 | Disconnect delay: 0 to 30 s, 5 by default | `offdelay_s`, from the car switched off to CarPlay's disconnect | at once |
 | CIC messages over CarPlay | `popups` 0 (default), 1, see [below](#cic-messages-over-carplay) | after a restart of the CIC |
 | Reconnect now (Connect without a session) | | ends the session and connects the same phone again, if something seems stuck |
+| About | the version, where to get this for free, everyone who worked on it (see [Credits](#credits)) | |
 
 "Restarts CarPlay": the iPhone is told these at its start, so with a session running CarPlay ends in good order and
 connects again by itself, once, 5 s after the last press on these pages (without a session the choice is only saved, and a
@@ -541,11 +546,28 @@ Noncommercial 1.0.0, `src/dsp/LICENSE.md`). The third-party components are in `.
 
 ## Credits
 
+![The About page (emulator)](docs/img/about.png)
+
+The About page (Settings > About) shows the same names, from `src/cic/cpl_credits.h`; `tools/test_about.py` compares the two.
+
 **Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)**, through
 [xcertplay](https://github.com/shilapi/xcertplay) (GPL-3.0, by shilapi) and
 [DiPlay](https://github.com/shihabal3amri/DiPlay) (GPL-3.0, by shihabal3amri), whose receiver this is a C port of.
-Android Auto side and the CIC groundwork: [josemalm32/bmw-cic-androidauto](https://github.com/josemalm32/bmw-cic-androidauto)
-(PolyForm Noncommercial). Details and the open licensing items: [../NOTICE](../NOTICE), sections 9 and 10.
+
+Built on:
+
+- jmalm (josemalm32): AAPlugin, [bmw-cic-androidauto](https://github.com/josemalm32/bmw-cic-androidauto) (PolyForm Noncommercial), the
+  Android Auto side and the CIC groundwork
+- wdijahah: [bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi), the CarPlay port
+
+Credits, in alphabetical order: 0lfu, as4, cars-done, ChadS24, dertechnikfrea, DutchE91, frvnzz, FullBashes, gozmanyoni,
+Hashmi92, Jamesgames323, K2xan, Kamil Pyszkowski, m-zeb, patrus28, scrypt_tokens, Smart-Zeppelin, SwissTemp, Szymon Orzeł
+(szymon020), ubis, z4e89-cic.
+
+Tested in their cars: cars-done, dertechnikfrea, z4e89-cic, and everyone else who tested and sent logs.
+
+Third-party software: mbed TLS, lwIP, Monocypher, FAAD2, FFmpeg (AAC tables), Opus, playfair, UxPlay, rtw88 and Realtek's
+RTL8821C firmware. Licences, details and the open licensing items: [../NOTICE](../NOTICE), sections 9 and 10.
 
 ## References
 

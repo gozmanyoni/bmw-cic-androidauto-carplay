@@ -56,7 +56,7 @@ static int file_exists(const char* p) { return access(p, F_OK) == 0; }
 static void clog(const char*) {}
 static void clog_val(const char*, int) {}
 /* ---- HmiMain ---- */
-static char g_text[1000][300]; static int g_tick[1000], g_event;
+static char g_text[1200][300]; static int g_tick[1000], g_event;
 static void ui(void*, unsigned m, const char* t) { if (m != MODEL_STATUS) printf("text %u\n", m); snprintf(g_text[m], 300, "%s", t); }
 static unsigned set_tick(void*, unsigned m, int on, char*, unsigned) { printf("tick %u\n", m); g_tick[m] = on; return 0; }
 static void host_trigger(void*, unsigned e) { printf("event %u\n", e); g_event = e; }
@@ -101,6 +101,7 @@ static unsigned set_note(char*, unsigned);
 static void set_page_note(void*);
 static void set_show(void* a) { set_values_send(a); set_page_note(a); }
 #include "plugin/cpl_switch_hmi.h"
+#include "plugin/cpl_about_hmi.h"
 #include "plugin/cpl_settings_hmi.h"
 #include "plugin/cpl_state_hmi.h"
 
