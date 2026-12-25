@@ -99,6 +99,8 @@ with tempfile.TemporaryDirectory() as tmp:
     # the test car: what the takeover needs stays for CarPlay, and the buttons
     for name, text in (("maxfps.txt", "25\n"), ("drive.txt", "1\n"), ("name.txt", "BMW\n"), ("buttons.txt", "own\n"), ("res.txt", "800x320@30\n")):
         (car / name).write_text(text)
+    assert "SWITCH_KEPT buttons.txt" in install(car, usb) and (car / "buttons.txt").read_text() == "own\n"
+    (car / "res.txt").write_text("800x320@30\n")
     (stick / "buttons.txt").unlink()
     install(car, usb)
     assert [(car / n).read_text() for n in ("maxfps.txt", "drive.txt", "name.txt", "buttons.txt")] == ["25\n", "1\n", "BMW\n", "own\n"]

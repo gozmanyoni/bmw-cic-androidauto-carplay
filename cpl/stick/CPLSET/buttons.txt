@@ -1,4 +1,4 @@
-# CarPlay button mappings (copied to /mnt/hbdebug/cpl/buttons.txt on install).
+# CarPlay button mappings (copied to /mnt/hbdebug/cpl/buttons.txt on install, if there is none yet).
 # Format: <button>=<action> (case-insensitive; lines starting with # are comments).
 # Omitted buttons keep their defaults. Invalid lines are logged and ignored.
 #

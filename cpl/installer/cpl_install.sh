@@ -24,7 +24,7 @@ CPL_MENU="settings.txt logs.on autostart.off"
 # One file each before settings.txt: never touched, CarPlay takes them over into settings.txt itself. (The CPLSET of an
 # older stick, its switches.list too, may still have them.)
 CPL_MENU_OLD="maxfps.txt drive.txt charge.txt offdelay.txt popups.on name.txt"
-# Switch files the stick sets. buttons.txt (button remappings) is only ever set from the stick, never removed.
+# Switch files the stick sets. buttons.txt (button remappings) only if the car has none: the car's own stays.
 CPL_SET_ONLY="buttons.txt"
 CPL_SWITCHES="nosvs.on"
 [ -f "$USB/CPLSET/switches.list" ] && CPL_SWITCHES="$CPL_SWITCHES $(cat "$USB/CPLSET/switches.list")"
@@ -100,6 +100,10 @@ cpl_switches() {
     fi
     for N in $CPL_SET_ONLY; do
         [ -f "$USB/CPLSET/$N" ] || continue
+        if [ -f "$CDIR/$N" ]; then
+            echo "SWITCH_KEPT $N (the car's own)"
+            continue
+        fi
         inst "$USB/CPLSET/$N" "$CDIR/$N" 644 && echo "SWITCH_SET $N"
     done
     for N in $CPL_SWITCHES; do

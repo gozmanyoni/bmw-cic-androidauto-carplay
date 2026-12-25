@@ -122,11 +122,12 @@ after that the car's own stay, whatever the stick has. The other files are for e
 | `phone.png`, `phone.default` | your own icon on the Phones page, and back to the default: see [Your own icon](#your-own-icon-cplsetphonepng) |
 | `nosvs.on` | see [Troubleshooting](#troubleshooting) |
 
-A switch file removed from the stick (`nosvs.on`) is removed from the car at the next install; `buttons.txt` and `phone.png` are only ever set.
+A switch file removed from the stick (`nosvs.on`) is removed from the car at the next install; `buttons.txt` is only
+installed if the car has none, and `phone.png` is only ever set.
 A `switches.list` on the stick names further switch files it manages.
 
-The switch files of the test builds, `l1scale.on`, `res.txt`, `field50.on`, `tvofree.on`, `usbfast.off` and `usbsmall.off`, are
-no longer read by anything. An install removes exactly these six from the car and ignores them on a stick, also when an old
+The switch files of the test builds, `l1scale.on`, `res.txt`, `field50.on`, `tvofree.on`, `usbfast.off`, `usbsmall.off` and
+`usbfs.on`, are no longer read by anything. An install removes exactly these seven from the car and ignores them on a stick, also when an old
 `switches.list` names them; what `l1scale.on`, `res.txt` and `tvofree.on` did is now part of the
 [picture modes](#picture-modes).
 
@@ -362,7 +363,8 @@ T2UB Nano. Other RTL8821CU Wi-Fi + Bluetooth dongles should work but are unteste
 
 ## Button remapping (`CPLSET/buttons.txt`)
 
-See [`CPLSET/buttons.txt`](stick/CPLSET/buttons.txt) on the USB stick. Defaults:
+See [`CPLSET/buttons.txt`](stick/CPLSET/buttons.txt) on the USB stick. An install puts it on the car only if the car has none, so that
+your own stays; to take the stick's, delete `/mnt/hbdebug/cpl/buttons.txt` on the car first. Defaults:
 
 - **iDrive controller** (active while CarPlay is on screen and not under camera/PDC): `menu` (default `home`), `option` (`cic_home`), `media` / `cd` (`now_playing`), `radio` (`stock`), `tel` (`phone`), `nav` (`maps`), `back` (`back`), `knob` (turned: `knob`), `knob_press` (`select`), `tilt_up` / `tilt_down` / `tilt_left` / `tilt_right` (`pan`).
 - **Steering wheel / center stack**: `mfl_voice` / `ptt` (`siri`), `mfl_tel` (`call`), `mfl_skip` (`skip`), `panel_skip` (`skip`), and on F-series wheels `mfl_wheel` / `wheel` (scroll wheel turned: `skip`, one track a flick), `mfl_wheel_press` / `wheel_press` (short push: `play_pause`), `mfl_wheel_hold` / `wheel_hold` (held 0.7 s or longer, sent on the release: `stock`, nothing).
@@ -415,7 +417,8 @@ switches on or off, and rows that show their value and open a page of BMW's radi
 
 "Restarts CarPlay": the iPhone is told these at its start, so with a session running CarPlay ends in good order and
 connects again by itself, once, 5 s after the last press on these pages (without a session the choice is only saved, and a
-value set back to what it was restarts nothing). It waits for the end of a call or of Siri. You stay on the page, and its
+value set back to what it was restarts nothing). It waits for the end of a call or of Siri, and does not
+start while the car is switched off. In a wireless session with an iPhone on USB, too, it waits until that one is unplugged. You stay on the page, and its
 line says how far it is: "CarPlay restarts in a moment", "CarPlay is restarting...", "CarPlay is connected again", or
 what went wrong; Connect then works as always. If CarPlay was not on the screen it comes back in the background: music
 goes on after **Open**.
