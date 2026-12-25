@@ -331,7 +331,7 @@ directories (the plugin on the flash and `/mnt/hbdebug/cpl`) and reboots.
 | `CIC_L6_1107 B1107-501-1123B` Build 14    | 2011/06/06 | 2363004   | ✅     |
 | `CIC_L6_1107 B1107-501-1123C` Build 15    | 2011/07/12 | 2363004   | 🟡     |
 | `CIC_L6_1107 B1107-501-1123I` Build 23    | 2011/08/31 | 2363004   | 🟡     |
-| `CIC_L6_1107 B1107-501-1123L` Build 32    | 2011/10/21 | 2363004   | 🟡     |
+| `CIC_L6_1107 B1107-501-1123L` Build 32    | 2011/10/21 | 2363004   | ✅     |
 | `CIC_L6_1107 B1107-501-1123O` Build 38    | 2011/11/25 | 2363004   | 🟡     |
 | `CIC_L6_1107 B1107-501-1123Q` Build 41    | 2012/01/12 | 2363004   | 🟡     |
 | `CIC_L6_1107 B1107-501-1123S` Build 46    | 2012/04/05 | 2363004   | ✅     |
@@ -343,6 +343,8 @@ directories (the plugin on the flash and `/mnt/hbdebug/cpl`) and reboots.
 
 ✅ supported, tested in a car · 🟡 supported, not tested in a car · ❌ not supported: update the CIC's software to a
 supported build first
+
+1123L was tested by this fork (see [Tested on](../README.md#tested-on)), the other ✅ by users of bmw-cic-mmi.
 
 If your HmiMain or DSP image is not listed:
 
