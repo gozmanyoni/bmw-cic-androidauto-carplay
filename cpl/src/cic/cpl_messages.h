@@ -59,7 +59,7 @@
 #define CPL_MSG_S_SMOOTH "Smooth"
 #define CPL_MSG_S_SHARP_IS "Sharp: finest detail, least fluid"
 #define CPL_MSG_S_BALANCED_IS "Balanced: softer, more fluid"
-#define CPL_MSG_S_SMOOTH_IS "Smooth: softest, most fluid"
+#define CPL_MSG_S_SMOOTH_IS "Smooth: softer, steadiest motion"
 #define CPL_MSG_S_CHARGE_ROW "Charging by cable: "
 #define CPL_MSG_S_CHARGE "Charging by cable"
 #define CPL_MSG_S_OFF "Off"
