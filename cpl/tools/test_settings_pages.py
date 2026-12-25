@@ -30,6 +30,7 @@ code = r"""
 #include "common/cpl_settings.h"
 #include "bt/bt_phones.h"
 #include "plugin/cpl_switch.h"
+#include "plugin/cpl_clamp.h"
 #include "cic/cpl_paths.h"
 #undef CPL_VERSION
 #define CPL_VERSION "1.2.3"
@@ -37,7 +38,7 @@ code = r"""
 #define CPL_AUTO_COOLDOWN_MS 5000
 #define PHONE_TEXT_MAX (BT_PHONE_NAME + 96)
 enum { MODEL_STATUS = 382, MODEL_BTN_CONNECT = 440, EVENT_MAIN = 406, JOB_SWITCH = 256, JOB_SETTINGS = 512 };
-enum { SET_NONE, SET_SOON, SET_CALL, SET_RESTART, SET_BACK, SET_FAILED, SET_LATER };   /* cpl_hmi.cpp's */
+enum { SET_NONE, SET_SOON, SET_CALL, SET_RESTART, SET_BACK, SET_FAILED, SET_LATER, SET_CABLE };   /* cpl_hmi.cpp's */
 enum { DARK_NEVER, DARK_LIGHTS };
 typedef int (*fn_int)(); typedef const char* (*fn_str)();
 /* ---- cpl_hmi.cpp's helpers ---- */
@@ -76,7 +77,8 @@ static int connected() { return active; } static int voice_lib() { return 1; } s
 static fn_int g_cp_via = via, g_cp_wired = wired, g_cp_busy = session_busy, g_cp_connected = connected, g_cp_voice_wanted = siri_talks; static int (*g_cp_input)(int, int, int) = input;
 static CplSwitch g_sw; static char g_sw_mac[18], g_sw_name[128], g_sw_note[96]; static int g_sw_connecting;
 static int auto_busy_control() { return busy_control; } static int close_left() { return 0; } static int close_retry(void*) { return 0; }
-static void clamp_user() {} static void clamp_delay_load() { delay_loads++; }
+static CplClamp g_clamp; static int g_sw_auto, g_sw_drop, clamp_users;
+static void clamp_user() { clamp_users++; cpl_clamp_user(&g_clamp); } static void clamp_delay_load() { delay_loads++; }
 static void state_show(void* app, int again);
 static int cp_live();
 static int g_phone_page_old;
@@ -85,7 +87,7 @@ static unsigned status_text(char* b, unsigned cap) { return put_cap(b, 0, cap, g
 static void set_session_begin();
 static int posted; static int hmi_post(int j) { posted |= j; return 1; }
 static void sw_cancel(const char*);
-static int do_connect(void*, int) { assert(!g_cp_polling); if (!g_sw_connecting) sw_cancel(""); set_session_begin(); starts++; g_cp_polling = 1; g_bye = 0; g_dark_told = g_dark_mode != DARK_NEVER; g_live_user = !(g_sw_connecting && g_sw_hide); transport = cable ? 1 : 2; state_show(g_app, 0); return 1; }
+static int do_connect(void*, int) { assert(!g_cp_polling); if (!g_sw_connecting) sw_cancel(""); set_session_begin(); starts++; g_cp_polling = 1; g_bye = 0; if (!(g_sw_connecting && g_sw_auto)) clamp_user(); g_dark_told = g_dark_mode != DARK_NEVER; g_live_user = !(g_sw_connecting && g_sw_hide); transport = cable ? 1 : 2; state_show(g_app, 0); return 1; }
 static void hmi_on_connect(void* a) { do_connect(a, 0); }
 struct bt_phone_list { const char* mac; const char* name; int here; } phones[2] = {{"AA:AA:AA:AA:AA:01", "iPhone 1A", 0}, {"AA:AA:AA:AA:AA:02", "iPhone 1B", 0}};
 typedef struct bt_phone bt_phone;
@@ -173,6 +175,44 @@ static void auto_restart() {
     }
     cable = 0; seconds(10); starts = ends = only_calls = 0;
 }
+/* A wireless session with an iPhone on USB, too. */
+static void cable_too() {
+    cable = 0; transport = 2; now_ms += 60000; live(0); cable = 1; set_values_read(); starts = ends = 0;
+    pick(SV_PICTURE); pick(g_sv[CPL_SET_PICTURE] == 2 ? 713 : 714); seconds(60);
+    assert(!ends && g_cp_polling && g_set_st == SET_CABLE && note_is(CPL_MSG_SWITCH_CABLE) && page_is(CPL_MSG_SWITCH_CABLE));
+    pick(SV_AGAIN); assert(!ends && !strcmp(g_text[746], CPL_MSG_SWITCH_CABLE) && g_set_st == SET_CABLE && g_sw.st == CPL_SW_IDLE);
+    cable = 0; seconds(7); assert(ends == 1 && g_set_st == SET_RESTART);
+    /* put in again while the session closes: the new one is by cable */
+    cable = 1; end_session(); seconds(8); assert(starts == 1 && g_cp_polling && g_sw.st == CPL_SW_IDLE);
+    active = 1; second(); assert(g_set_st == SET_BACK && note_is(CPL_MSG_S_BACK)); end_session(); cable = 0; sw_cancel(""); g_set_st = SET_NONE;
+}
+/* Clamp R and a restart by itself: none while it is off, and the disconnect delay goes on. */
+static int clamp(int v) { return cpl_clamp_seen(&g_clamp, v, g_cp_polling, 0, now_ms, 5000); }
+static void clamp_off() {
+    for (cable = 0; cable < 2; ++cable) {
+        now_ms += 60000; g_clamp = CplClamp(); clamp(1); live(0); starts = ends = clamp_users = 0;
+        /* changed, then off before the restart: the session is the delay's to end */
+        int v = g_sv[CPL_SET_PICTURE] == 2 ? 713 : 714;
+        pick(v); second(); assert(clamp(0) == CPL_CLAMP_WAIT); seconds(4); assert(cpl_clamp_tick(&g_clamp, 1, 0, now_ms, 5000) == CPL_CLAMP_NONE);
+        seconds(30); assert(!ends && !starts && !clamp_users && g_clamp.waiting);
+        assert(cpl_clamp_tick(&g_clamp, 1, 0, now_ms, 5000) == CPL_CLAMP_END); end_session(); seconds(60); assert(!starts && g_set_st == SET_NONE);
+        assert(clamp(1) == CPL_CLAMP_AGAIN);
+        /* on again within the delay: then it restarts */
+        live(0); starts = ends = clamp_users = 0; pick(v == 713 ? 714 : 713); second(); clamp(0); seconds(3); assert(clamp(1) == CPL_CLAMP_RESUME);
+        seconds(9); assert(ends == 1 && !clamp_users);
+        /* off while the old session closes: no new one, until Clamp R is on */
+        assert(clamp(0) == CPL_CLAMP_WAIT); second(); end_session(); seconds(60);
+        assert(!starts && !g_cp_polling && g_sw.st == CPL_SW_IDLE && g_set_st == SET_NONE && !g_clamp.waiting && clamp(1) == CPL_CLAMP_AGAIN);
+        /* off when the job is on its way already */
+        live(0); starts = ends = 0; pick(v); seconds(6); assert(ends == 1); end_session();
+        while (g_sw.st == CPL_SW_CLOSING) { now_ms += 1000; sw_tick(); }
+        assert(g_sw.st == CPL_SW_POSTED); clamp(0); sw_job(g_app); posted = 0; seconds(30); assert(!starts && g_sw.st == CPL_SW_IDLE);
+        /* Reconnect now, pressed with Clamp R off: the user's word */
+        g_clamp = CplClamp(); clamp(1); live(0); clamp(0); starts = ends = 0; pick(SV_AGAIN); assert(ends == 1 && clamp_users); end_session(); seconds(7); assert(starts == 1);
+        end_session(); seconds(3); sw_cancel(""); g_set_st = SET_NONE;
+    }
+    g_clamp = CplClamp(); cable = 0; transport = 2; pick(713); seconds(10); starts = ends = only_calls = 0;
+}
 static void open_button() {
     state_show(g_app, 1); assert(button("Connect"));
     do_connect(g_app, 0); second(); assert(button("Connect"));                            /* connecting */
@@ -215,6 +255,8 @@ int main(int, char** v) {
     pick(710); pick(SV_POPUPS); pick(SV_GPS); pick(722);
     open_button();
     auto_restart();
+    cable_too();
+    clamp_off();
 
     /* Reconnect now, wireless: the phone that is here, alone */
     do_connect(g_app, 0); phones[0].here = 1;

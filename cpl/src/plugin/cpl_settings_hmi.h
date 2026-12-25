@@ -79,13 +79,15 @@ static int set_pending() {
 }
 static void set_dark_changed() { g_set_dirty = 1; }
 static int set_in_call() { return tel_call_state() != CPL_CALL_IDLE || (voice_lib() && g_cp_voice_wanted()); }
-/* What a pending change waits for: SET_SOON, SET_CALL, SET_LATER (this HmiMain cannot be asked to connect), SET_NONE:
- * nothing. */
+/* What a pending change waits for: SET_SOON, SET_CALL, SET_LATER (this HmiMain cannot be asked to connect), SET_CABLE (an
+ * iPhone on USB beside a wireless session, sw_cable_in_way), SET_NONE: nothing. With Clamp R off, too, it waits. */
 static int set_waits(long now) {
     unsigned long quiet = (unsigned long)(now - g_set_touch_ms);
     if (!g_iba_marshal_ok) return SET_LATER;
     if (g_sw.st != CPL_SW_IDLE || quiet < (unsigned long)SET_QUIET_MS) return SET_SOON;
+    if (sw_clamp_off()) return SET_SOON;
     if (set_in_call()) return SET_CALL;
+    if (sw_cable_in_way()) return SET_CABLE;
     /* a cabled iPhone on its way: cut off now it would only take longer */
     if (!cp_live() && g_cp_wired && g_cp_wired() && quiet < (unsigned long)(SET_QUIET_MS + SET_CONNECTING_MS)) return SET_SOON;
     return SET_NONE;
@@ -103,15 +105,16 @@ static void set_apply_tick() {
         int w = set_waits(now);
         if (w != SET_NONE) st = w;
         else { st = SET_SOON; hmi_post(JOB_SETTINGS); }
-    } else if (st == SET_SOON || st == SET_CALL || st == SET_LATER) st = SET_NONE;   /* the old value again, or the session ended */
+    } else if (st == SET_SOON || st == SET_CALL || st == SET_LATER || st == SET_CABLE) st = SET_NONE;   /* the old value again, or the session ended */
     if (st == g_set_st) return;
     g_set_st = st;
     if (st == SET_CALL) clog("settings: the new session waits for the end of the call or of Siri");
+    if (st == SET_CABLE) clog("settings: the new session waits until the iPhone on USB is unplugged");
 }
 static void set_apply_job(void* app) {
     if (!app || g_set_st == SET_RESTART || !set_pending() || set_waits(mono_ms()) != SET_NONE) return;
     int hide = !(g_live_disp && g_live_user);
-    if (hmi_switch_phone(0) != CPL_SWITCH_STARTED) return;   /* asked again in a second */
+    if (sw_start(0, 1) != CPL_SWITCH_STARTED) return;   /* asked again in a second */
     g_sw_hide = hide;
     g_set_restart_ms = mono_ms();
     g_set_st = SET_RESTART;
@@ -125,7 +128,7 @@ static unsigned set_state_text(char* b, unsigned cap) {
     if (st == SET_FAILED) return status_text(b, cap);
     return st == SET_NONE ? 0
          : tr_append(b, 0, cap, st == SET_SOON ? CPL_MSG_S_SOON : st == SET_CALL ? CPL_MSG_S_CALL : st == SET_RESTART ? CPL_MSG_S_RESTARTS
-                              : st == SET_BACK ? CPL_MSG_S_BACK : CPL_MSG_S_NEXT);
+                              : st == SET_CABLE ? CPL_MSG_SWITCH_CABLE : st == SET_BACK ? CPL_MSG_S_BACK : CPL_MSG_S_NEXT);
 }
 /* The line under Settings' rows, when nothing went wrong: how far a change is, else the version. */
 static unsigned set_note(char* b, unsigned cap) {
@@ -182,7 +185,15 @@ static void hmi_on_action(void* app, int a) {
     if (a == AB_ROW) { about_show(app); host_trigger(app, AB_EVENT); return; }
     if (a == SV_AGAIN) {
         if (!g_cp_polling) hmi_on_connect(app);
-        else if (hmi_switch_phone(0) != CPL_SWITCH_STARTED) { ui(app, SV_AGAIN + SV_ROW_TEXT, CPL_MSG_PHONE_CONNECT_BUSY); return; }
+        else {
+            int rc = hmi_switch_phone(0);
+            if (rc != CPL_SWITCH_STARTED) {
+                char b[200];
+                b[tr_append(b, 0, sizeof b, rc == CPL_SWITCH_CABLE ? CPL_MSG_SWITCH_CABLE : CPL_MSG_PHONE_CONNECT_BUSY)] = 0;
+                ui(app, SV_AGAIN + SV_ROW_TEXT, b);
+                return;
+            }
+        }
         host_trigger(app, EVENT_MAIN);   /* its status line follows */
         return;
     }

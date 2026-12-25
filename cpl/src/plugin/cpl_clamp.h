@@ -78,4 +78,9 @@ static int cpl_clamp_tick(CplClamp* c, int busy, int call, long now, long delay_
 /* Connect or Disconnect pressed: the user decides from here on; nothing is ended or connected for an earlier Clamp R. */
 static void cpl_clamp_user(CplClamp* c) { c->held = 0; c->waiting = 0; c->ended = 0; }
 
+/* Clamp R is known to be off: no session begins by itself. */
+static int cpl_clamp_off(const CplClamp* c) { return c->known && !c->on; }
+/* A session that ended only to begin again, and Clamp R is off now: it stays ended, as one ended for Clamp R off. */
+static void cpl_clamp_dropped(CplClamp* c) { c->held = 0; c->waiting = 0; c->ended = 1; }
+
 #endif

@@ -18,7 +18,9 @@ enum { CPL_SW_VIA_NONE, CPL_SW_VIA_CABLE, CPL_SW_VIA_WIFI };   /* cicplay_transp
 #define CPL_SW_POST_MS 20000L      /* the HMI executor drops a job after 15 s */
 #define CPL_SW_CALL_MS 60000L      /* the dongle's firmware (~10 s), then calls of ~5 s each */
 
-typedef struct { int st; long since; int wireless; } CplSwitch;   /* wireless: a certain phone; 0: whatever is on the cable */
+/* wireless: a certain phone; 0: whatever is on the cable. again: the session was to come back as it was, not another phone's:
+ * an iPhone put on the cable while it closed is taken then, as by any Connect, rather than leave no session at all. */
+typedef struct { int st; long since; int wireless, again; } CplSwitch;
 typedef struct {
     long now;
     int quiet;            /* no session, no display, no worker left */
@@ -29,13 +31,14 @@ typedef struct {
     int here;             /* the phone asked for is connected */
 } CplSwitchIn;
 
-static void cpl_switch_begin(CplSwitch* s, int wireless, long now) { s->st = CPL_SW_CLOSING; s->since = now; s->wireless = wireless; }
+static void cpl_switch_begin(CplSwitch* s, int wireless, int again, long now) { s->st = CPL_SW_CLOSING; s->since = now; s->wireless = wireless; s->again = again; }
 static void cpl_switch_connected(CplSwitch* s, long now) { s->st = s->wireless ? CPL_SW_CALLING : CPL_SW_IDLE; s->since = now; }
 static int cpl_switch_tick(CplSwitch* s, const CplSwitchIn* in) {
     unsigned long age = (unsigned long)(in->now - s->since);
     int act = CPL_SW_NONE;
     switch (s->st) {
     case CPL_SW_CLOSING:
+        if (in->quiet && s->wireless && in->cable && s->again) s->wireless = 0;
         if (in->quiet && s->wireless && in->cable) act = CPL_SW_FAIL_CABLE;
         else if (in->quiet && (s->wireless || in->cooled)) { s->st = CPL_SW_POSTED; s->since = in->now; return CPL_SW_POST; }
         else if (age > (unsigned long)CPL_SW_CLOSE_MS) act = CPL_SW_FAIL_CLOSING;

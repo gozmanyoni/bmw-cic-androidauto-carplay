@@ -1874,11 +1874,12 @@ static void phone_page_job(void* app);
 static void state_show(void* app, int again);
 static int cp_live();
 static volatile int g_phone_page_old = 0;      /* the Phone page's button is to be sent again, on the HMI thread */
-enum { SET_NONE, SET_SOON, SET_CALL, SET_RESTART, SET_BACK, SET_FAILED, SET_LATER };
+enum { SET_NONE, SET_SOON, SET_CALL, SET_RESTART, SET_BACK, SET_FAILED, SET_LATER, SET_CABLE };
 static volatile int g_set_st = SET_NONE;       /* SET_*: how far changed settings are with their new session (cpl_settings_hmi.h) */
 static CplSwitch g_sw;                         /* these four: g_auto_mtx */
 static char g_sw_mac[18], g_sw_name[64 + BT_PHONE_NAME], g_sw_note[96];   /* note: before the status line while it says something */
 static int g_sw_connecting = 0;                /* sw_job is in do_connect (HMI thread) */
+static int g_sw_auto = 0, g_sw_drop = 0;        /* the switch began by itself (HMI thread); it is dropped if Clamp R goes off (under g_auto_mtx) */
 static int g_sw_hide = 0;                      /* the picture was not on screen: the new session leaves the user where he is (HMI thread) */
 static void pair_job(void* app);
 static void pair_poll();
@@ -2452,6 +2453,7 @@ static void display_begin(NativeBackend& b, long now) {
 }
 static int do_connect(void* app, int automatic);
 static void clamp_user();
+static void clamp_delay_load();
 static void close_shown(void* app);
 static void src_app_job();
 static void src_back_job();
@@ -3121,7 +3123,8 @@ static int do_connect(void* app, int automatic) {
     ahead = ao_ahead_claim() && ahead;
     g_usb_again = 0; g_dongle_again = 0; g_bye = 0;
     if (!g_sw_connecting) sw_cancel("switch: another Connect came first");
-    clamp_user();
+    if (g_sw_connecting && g_sw_auto) clamp_delay_load();   /* nobody pressed Connect */
+    else clamp_user();
     if (!load_lib(app)) { if (automatic) ao_cancel("auto-open: libcicplay not loaded"); return 0; }
     if (g_logs) mkdir(CPL_LOGDIR, 0755);
     clog_val("connect: native route exports found", rgb_lib());
