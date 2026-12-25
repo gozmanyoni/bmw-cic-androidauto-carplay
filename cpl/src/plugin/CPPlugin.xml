@@ -221,15 +221,15 @@
       </hmiState>
       <hmiState id="600" text="Settings" textModel="550">
         <components>
-          <checkbox id="602" action="521" model="560" textModel="551" />
+          <button id="842" action="702" text="Picture" model="742" />
           <checkbox id="603" action="522" model="561" textModel="552" />
           <button id="605" action="525" text="Dark mode" model="554" />
           <button id="840" action="700" text="Driver's side" model="740" />
           <checkbox id="841" action="701" model="760" textModel="741" />
-          <button id="842" action="702" text="Frame rate" model="742" />
           <button id="843" action="703" text="Charging by cable" model="743" />
           <button id="844" action="704" text="Disconnect delay" model="744" />
           <checkbox id="845" action="705" model="761" textModel="745" />
+          <checkbox id="602" action="521" model="560" textModel="551" />
           <button id="846" action="706" text="Reconnect now" model="746" />
           <label id="604" text="" model="553">
             <properties><property id="2" value="false" /></properties>
@@ -344,13 +344,11 @@
           </label>
         </components>
       </hmiState>
-      <hmiState id="901" text="Frame rate" textModel="751">
+      <hmiState id="901" text="Picture" textModel="751">
         <components>
           <radiobutton id="912" action="712" model="802" textModel="772" />
           <radiobutton id="913" action="713" model="803" textModel="773" />
           <radiobutton id="914" action="714" model="804" textModel="774" />
-          <radiobutton id="915" action="715" model="805" textModel="775" />
-          <radiobutton id="916" action="716" model="806" textModel="776" />
           <separator id="931" />
           <label id="936" text="" model="755">
             <properties><property id="2" value="false" /></properties>

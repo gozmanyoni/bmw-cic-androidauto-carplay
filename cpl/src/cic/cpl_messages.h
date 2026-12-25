@@ -52,9 +52,14 @@
 #define CPL_MSG_S_DRIVE "Driver's side"
 #define CPL_MSG_S_LEFT "Left"
 #define CPL_MSG_S_RIGHT "Right"
-#define CPL_MSG_S_FPS_ROW "Frame rate: "
-#define CPL_MSG_S_FPS "Frame rate"
-#define CPL_MSG_S_BY_FILE "set by a test file"
+#define CPL_MSG_S_PIC_ROW "Picture: " /* + the mode's name; the page's buttons say what it gives, too (cpl_picture.h) */
+#define CPL_MSG_S_PIC "Picture"
+#define CPL_MSG_S_SHARP "Sharp"
+#define CPL_MSG_S_BALANCED "Balanced"
+#define CPL_MSG_S_SMOOTH "Smooth"
+#define CPL_MSG_S_SHARP_IS "Sharp: finest detail, least fluid"
+#define CPL_MSG_S_BALANCED_IS "Balanced: softer, more fluid"
+#define CPL_MSG_S_SMOOTH_IS "Smooth: softest, most fluid"
 #define CPL_MSG_S_CHARGE_ROW "Charging by cable: "
 #define CPL_MSG_S_CHARGE "Charging by cable"
 #define CPL_MSG_S_OFF "Off"
@@ -68,6 +73,7 @@
 #define CPL_MSG_S_PENDING "Applies after Reconnect now"
 #define CPL_MSG_S_RESTART "Messages: after a restart of the CIC"
 #define CPL_MSG_S_NOW "Now: "
+#define CPL_MSG_S_VERSION "Version " /* + CPL_VERSION, where there is no note to show */
 
 /* Switching phones (cpl_switch_hmi.h): before the status, + the phone's name where it ends in a blank */
 #define CPL_MSG_SWITCH_TO "Switching to "

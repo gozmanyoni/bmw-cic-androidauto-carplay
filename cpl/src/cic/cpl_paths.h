@@ -11,7 +11,7 @@
  * CPPlugin), sent to the phone as the accessory's firmware version, written to
  * the stick's VERSION by cpl/tools/build.py (the installer's first line). Set
  * it for every stick. */
-#define CPL_VERSION "2026.12.19"
+#define CPL_VERSION "2026.12.25"
 #define CPL_DIR                                                                \
   "/mnt/hbdebug/cpl" /* HDD: binaries + MFi identity (installer) */
 #define CPL_LOGS_ON CPL_DIR "/logs.on" /* exists = logging enabled */
@@ -260,8 +260,8 @@
 #define CPL_MODEL "CIC HIGH"
 #define CPL_MANUFACTURER "bmw-cic-carplay"
 
-/* Screen offered to the phone (read at each Connect, cicplay.c): always
- * 1280x480 with one 1280x480 view area (CPL_WIDE_WIDTH), the native L1 route.
+/* Screen offered to the phone: the picture mode's (common/cpl_picture.h), one
+ * view area of the same size, on the native L1 route.
  * CPL_WIDTH / CPL_UI_WIDTH are only the video ring header's nominal size
  * (video_dsp.c) and the offer's starting values, which cicplay.c replaces.
  * Physical size: the 8.8" 8:3 panel, 209 x 78 mm (computed from the diagonal:
@@ -273,36 +273,11 @@
 #define CPL_WIDE_WIDTH 1280
 #define CPL_WIDE_MM_W 209
 #define CPL_WIDE_MM_H 78
-/* Measurement mode (cpl/README.md "Display cadence measurement"): while this
- * file exists each Connect offers the phone a small CPL_F50_WIDTH x
- * CPL_F50_HEIGHT display (view area and safe area the same, physical size
- * unchanged) at maxFPS CPL_F50_FPS whatever the setting says, logs the screen
- * SETUP and the offered display list at INFO, and L1's set-up logs Carmine's
- * display timing registers once. Without it nothing changes. The picture is
- * shown at the top of L1's window, centred; the rows below it are not cleared.
- * 720x272: 45x17 macroblocks, no cropping, a width that is a multiple of 8
- * (rgbout.c's row-wise path) and 16, close to the panel's 8:3. */
-#define CPL_FIELD50_ON CPL_DIR "/field50.on"
-#define CPL_F50_WIDTH 720
-#define CPL_F50_HEIGHT 272
-#define CPL_F50_FPS 50
-/* Experiment (cpl/README.md "Decoding without tvo's pace"): while this file
- * exists each stream sets CPR_HF_TVOFREE in the DSP's host block, and a
- * measuring DSP blob (STAGET=1) stops reporting L1 pictures to BMW's video
- * player while that has enough frames queued. Other blobs ignore the flag.
- * Without the file nothing changes. */
-#define CPL_TVOFREE_ON CPL_DIR "/tvofree.on"
-/* Experiment (cpl/README.md "Full screen from a smaller picture"): while this
- * file exists with 4 in it, a 720 wide CarPlay picture is widened by the DSP
- * and made 480 lines high by Carmine's 2D engine (l1_quad.h). 1: the first test of the up-scaler (l1_scale.h), known
- * not to enlarge. 2: retired (the up-scaler in L1's capture mode, l1_capmode.h):
- * logged, off. Empty, 0 or anything else: off. Read when L1 is set up. Without
- * it nothing changes. */
 #define CPL_L1SCALE_ON CPL_DIR "/l1scale.on"
 /* On the hard disk, written only when the graphics chip was seen to hang on
  * such a drawing: the stretch stays off in the CIC's next start, which deletes
- * it (l1_quad.c). Also deleted when CarPlay is opened with l1scale.on not at 4,
- * and when it is an older build's. */
+ * it (l1_quad.c). Also deleted, at a later start of the CIC, when CarPlay is
+ * opened without the stretch, and when it is an older build's. */
 #define CPL_L1SCALE_MARK CPL_DIR "/l1scale.test"
 /* RAM: the capture unit's registers from before that mode 2, while it has them:
  * put back at the next start if HmiMain was killed meanwhile. */
@@ -324,10 +299,6 @@
 /* RAM: the number of the port while the companion has it, for the next start
  * if HmiMain was killed meanwhile. */
 #define CPL_USBFS_RAM "/dev/shmem/cpl.usbfs"
-/* The display size offered to the phone, "WxH" or "WxH@FPS" (cpl_res.h),
- * instead of 1280x480 (and of field50.on's). A size below 1280x480 without a
- * rate gets CPL_F50_FPS; a rate replaces the setting. */
-#define CPL_RES_TXT CPL_DIR "/res.txt"
 /* outputLatencyMicros declared in /info for the media streams (100 "media",
  * 102). 0 as DiPlay and Apple's receiver SDK stub declare, although the DRA300
  * path adds its 200 ms FIFO, up to 147 ms with the DSP (pull) and the DSP's own

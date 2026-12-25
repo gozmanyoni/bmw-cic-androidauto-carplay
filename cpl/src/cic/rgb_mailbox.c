@@ -15,6 +15,7 @@
 
 #include "cp_log.h"
 #include "cpl_paths.h"
+#include "cpl_plan.h"
 #include "rgb_mailbox.h"
 
 #undef TAG                               /* the host tests include several of these files */
@@ -301,7 +302,7 @@ static void clock_control(uint32_t s)
 uint32_t cpr_session_begin(void)
 {
     struct timespec t;
-    uint32_t s, flags = access(CPL_TVOFREE_ON, F_OK) == 0 ? CPR_HF_TVOFREE : 0;
+    uint32_t s, flags = cpl_plan()->tvofree ? CPR_HF_TVOFREE : 0;
     pthread_mutex_lock(&g_lock);
     if (!g_stream_on || !g_mb) {
         if (g_mb && g_clock_on)
@@ -347,8 +348,8 @@ uint32_t cpr_session_begin(void)
     LOGI(TAG, "stream session 0x%08X (mailbox bus 0x%08X); DSP clock block control on, period %u ms",
          (unsigned)s, (unsigned)g_phys, (unsigned)CPC_PERIOD_MS);
     if (flags)
-        LOGI(TAG, "tvofree: EXPERIMENT (" CPL_TVOFREE_ON "): host flags 0x%x, a STAGET DSP blob withholds pictures "
-             "from tvo while it has enough (avc: vw lines); other blobs ignore it", (unsigned)flags);
+        LOGI(TAG, "tvofree: host flags 0x%x, a STAGET DSP blob withholds pictures "
+             "from tvo while it has enough (avc: vw lines); other blobs ignore it and decode at most 25 pictures/s", (unsigned)flags);
     return s;
 }
 

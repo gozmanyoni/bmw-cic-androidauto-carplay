@@ -60,7 +60,7 @@
 #include "cp_mfi.h"
 #include "cpl_messages.h"
 #include "cpl_paths.h"
-#include "cpl_res.h"
+#include "cpl_plan.h"
 #include "../plugin/dark_mode.h"
 #include "dsp_hooks.h"
 #include "file_writer.h"
@@ -221,9 +221,6 @@ static volatile int g_prompt_conn = 0;     /* plugin: connection 0x58 granted (f
 /* This Connect offered the native 1280x480 route (rgb_route.c, L1): set by the worker before
  * the phone is reached, read by CPPlugin at display start (cicplay_rgb_offered). */
 static volatile int g_rgb_offered = 0;
-/* This Connect offers CarPlay another display than the normal one (CPL_FIELD50_ON, CPL_RES_TXT; set by the worker
- * before the receivers start): on, and the width and maxFPS the normal offer had, which screen mirroring keeps. */
-static struct { int on, width_px, max_fps; } g_other_size;
 
 /* The name the phone shows, read again at each Connect. */
 static const char *car_name(void)
@@ -1041,13 +1038,9 @@ static int mirror_start(struct session *s, const struct airplay_config *ac, stru
     mc.listen_address = ac->listen_address;
     /* Offer a square 1040x1040 box (above iOS's 720p floor) so 19.5:9 phones fit to 1040x480 in landscape
      * and 480x1040 in portrait (which the DSP rotates 90 deg CCW to 1040x480), filling full 480px height. */
-    mc.width_px = ac->width_px >= 1040 ? 1040 : ac->width_px;
+    mc.width_px = 1040;                  /* the same whatever CarPlay's own display is (cpl_plan.h) */
     mc.height_px = 1040;
-    mc.max_fps = ac->max_fps;
-    if (g_other_size.on) {               /* field50.on, res.txt: mirroring keeps the normal offer */
-        mc.width_px = g_other_size.width_px >= 1040 ? 1040 : g_other_size.width_px;
-        mc.max_fps = g_other_size.max_fps;
-    }
+    mc.max_fps = CPL_PIC_MIRROR_FPS;
     g_mirror_live = 0;
     g_mirror_ready = 0;
     g_mirror = ap_mirror_start(&mc, &mcb, s);
@@ -1878,6 +1871,8 @@ static void *worker(void *arg)
 
     log_setup();
     LOGI(TAG, "=== libcicplay " CPL_VERSION " ===");
+    LOGI(TAG, "picture mode of this session: %s, %dx%d, at most %d pictures/s, %s", cpl_plan()->name, cpl_plan()->w, cpl_plan()->h,
+         cpl_plan()->fps, cpl_plan()->stretch ? "stretched" : "not stretched");
     g_start_sent_ms = 0;
     g_dongle_lost = 0;
     g_phone_came = 0;
@@ -1918,6 +1913,7 @@ static void *worker(void *arg)
     g_route_on = 0;
     video_dsp_set_key_frame_request(on_key_frame_request, NULL);
 
+    const struct cpl_picture *plan = cpl_plan();
     struct airplay_config ac;
     memset(&ac, 0, sizeof(ac));
     ac.name = car_name();
@@ -1937,8 +1933,6 @@ static void *worker(void *arg)
             g_night = -1;          /* what an earlier session was told is not for this one */
         LOGI(TAG, "dark mode: %s", ac.automatic_look ? "on" : "never");
     }
-    ac.max_fps = cpl_settings_get(CPL_SET_FPS);
-    LOGI(TAG, "maxFPS offered: %d", ac.max_fps);
     ac.media_output_latency_us = CPL_MEDIA_LATENCY_US;
     LOGI(TAG, "media outputLatencyMicros offered: %d", ac.media_output_latency_us);
     ac.view_areas[0].x = 0;
@@ -1957,57 +1951,18 @@ static void *worker(void *arg)
         status(CPL_MSG_NO_DSP_ROUTE);
         goto out;
     }
+    /* The session's picture mode: the display, one view area of its size. The physical size stays the panel's, so the phone
+     * lays out for that. Before the plugin may set up the route (g_rgb_offered). */
+    ac.width_px = ac.view_areas[0].width = plan->w;
+    ac.height_px = ac.view_areas[0].height = plan->h;
+    ac.max_fps = plan->fps;
+    l1_quad_offer((unsigned)ac.width_px, (unsigned)ac.height_px, (unsigned)ac.max_fps);
     g_rgb_offered = 1;
     cpr_set_stream_on(g_rgb_offered);
-    /* The phone lays out for the 1280x480 panel. */
-    ac.width_px = CPL_WIDE_WIDTH;
-    ac.view_areas[0].width = CPL_WIDE_WIDTH;
     ac.width_mm = CPL_WIDE_MM_W;
     ac.height_mm = CPL_WIDE_MM_H;
-    LOGI(TAG, "display offered %dx%d (native, L1), view area %dx%d, %dx%d mm", ac.width_px, ac.height_px,
-         ac.view_areas[0].width, ac.view_areas[0].height, ac.width_mm, ac.height_mm);
-    /* Another display than that: res.txt's size, or the measurement mode's (cpl_paths.h CPL_RES_TXT, CPL_FIELD50_ON).
-     * Without the files nothing here changes the offer. The physical size stays, so the phone lays out for the same
-     * panel. */
-    {
-        struct cpl_res res = {CPL_F50_WIDTH, CPL_F50_HEIGHT, CPL_F50_FPS};
-        int f50 = access(CPL_FIELD50_ON, F_OK) == 0, own = 0;
-        char text[32];
-        FILE *f = fopen(CPL_RES_TXT, "r");
-        if (f) {
-            own = cpl_res_parse(text, (int)fread(text, 1, sizeof(text), f), (int)sizeof(text), &res) == 0;
-            fclose(f);
-            if (!own)
-                LOGW(TAG, "display size: " CPL_RES_TXT " ignored: want WxH or WxH@FPS, W %d..%d in steps of 16, H %d..%d "
-                          "even, FPS %d..%d", CPL_RES_W_MIN, CPL_RES_W_MAX, CPL_RES_H_MIN, CPL_RES_H_MAX,
-                     CPL_RES_FPS_MIN, CPL_RES_FPS_MAX);
-        }
-        g_other_size.on = f50 || own;
-        if (g_other_size.on) {
-            g_other_size.width_px = ac.width_px;
-            g_other_size.max_fps = ac.max_fps;
-            if (!res.fps)
-                res.fps = f50 || res.w < ac.width_px || res.h < ac.height_px ? CPL_F50_FPS : ac.max_fps;
-            ac.width_px = res.w;
-            ac.height_px = res.h;
-            ac.view_areas[0].x = 0;
-            ac.view_areas[0].y = 0;
-            ac.view_areas[0].width = res.w;
-            ac.view_areas[0].height = res.h;
-            ac.max_fps = res.fps;
-            ac.log_video_setup = true;
-        }
-        if (own)
-            LOGI(TAG, "display size: %dx%d offered (" CPL_RES_TXT "), view area = safe area, %dx%d mm, maxFPS %d", res.w,
-                 res.h, ac.width_mm, ac.height_mm, ac.max_fps);
-        if (f50)
-            LOGI(TAG, "field50: MEASUREMENT MODE (" CPL_FIELD50_ON "): display offered %dx%d, view area = safe area "
-                      "%dx%d at 0,0, %dx%d mm, maxFPS %d (the setting is ignored); the picture is shown small, at the top "
-                      "of L1, centred, unless l1scale.on stretches it",
-                 ac.width_px, ac.height_px, ac.view_areas[0].width, ac.view_areas[0].height, ac.width_mm, ac.height_mm,
-                 ac.max_fps);
-    }
-    l1_quad_offer((unsigned)ac.width_px, (unsigned)ac.height_px, (unsigned)ac.max_fps);
+    LOGI(TAG, "display offered %dx%d at maxFPS %d, view area the same, %dx%d mm", ac.width_px, ac.height_px, ac.max_fps,
+         ac.width_mm, ac.height_mm);
     /* iDrive, no touchscreen: declare the display knob-only (no touch) so iOS uses knob-navigation UI
      * (declaring touch alongside knob causes directional pushes to pan maps instead of moving focus). */
     ac.knob_primary = true;
@@ -2479,6 +2434,7 @@ int cicplay_start(void)
     pthread_mutex_unlock(&g_lock);
     if (busy)
         return 1;
+    cpl_plan_take();                     /* not in the worker: the plugin may ask for the display as soon as this returns */
     g_stop = 0;
     g_closed = 0;
     g_screen_visible = 1;

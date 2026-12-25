@@ -48,6 +48,7 @@
 
 #include "cp_log.h"
 #include "cpl_paths.h"
+#include "cpl_plan.h"
 #include "l1_layer.h"
 #include "l1_quad.h"
 #include "l1_scale.h"
@@ -363,7 +364,7 @@ static int regs_map_locked(const char **code)
     LOGI(TAG, "Carmine display 0 registers mapped: HDP %u, DCM2 0x%x (RUM %u), L1M 0x%08x, L1EM 0x%08x", hdp,
          (unsigned)(r[L1R_DCM2] & 0xffffu), (unsigned)(r[L1R_DCM2] & 1u), (unsigned)r[L1R_L1M],
          (unsigned)r[L1R_L1EM]);
-    if (access(CPL_FIELD50_ON, F_OK) == 0) {
+    if (0) {
         /* Measurement mode only (cpl_paths.h CPL_FIELD50_ON), once per process: display 0's timing block, read only
          * (plain configuration registers, the same page as HDP above), raw. Only HDP's place (+0x08, bits 11-0) is
          * known from this repo; the rest is the Fujitsu GDC family's layout, not confirmed here: 16-bit HTP
@@ -500,28 +501,6 @@ static void cap_dump(volatile uint32_t *c, const char *when)
 
 #include "l1_capmode.h"
 
-/* l1scale.on's mode (l1_scale.h): 0 without the file, or with a text that is none. */
-static int scale_switch(void)
-{
-    char text[16];
-    FILE *f = fopen(CPL_L1SCALE_ON, "r");
-    int n, m;
-    if (!f)
-        return 0;
-    n = (int)fread(text, 1, sizeof text, f);
-    fclose(f);
-    m = l1_scale_mode(text, n);
-    if (m < 0)
-        LOGW(TAG, "stretch: " CPL_L1SCALE_ON " is %s: OFF. Write 4 in it (Carmine's 2D engine) or 1 (the old test, known "
-                  "not to enlarge)", n ? "neither 0, 1 nor 4" : "empty");
-    if (m == 2) {
-        LOGW(TAG, "stretch: " CPL_L1SCALE_ON " is 2, the capture mode, which did not enlarge the picture in the car: "
-                  "retired, OFF, nothing written to the capture unit. Write 4 in it for Carmine's 2D engine");
-        m = 0;
-    }
-    return m < 0 ? 0 : m;
-}
-
 /* A picture of w x h (the lowest bits do not count, nor what is above 16) is one that l1_quad.h stretches. */
 static int quad_fits(unsigned w, unsigned h)
 {
@@ -541,13 +520,13 @@ static unsigned quad_expect(void)
  * set-up. */
 static void scale_setup_locked(void)
 {
-    int sw = scale_switch();
+    int sw = cpl_plan()->stretch ? 4 : 0;
     L1S.sc.on = L1S.sc.want = L1S.sc.em_miss = 0;
     cap_setup_locked(0);
     L1S.quad = sw == 4;
     L1S.quad_h = 0;
     if (L1S.quad) {
-        LOGI(TAG, "stretch: " CPL_L1SCALE_ON ": 4: a CarPlay picture 720 px wide with %u to %u lines, or 800x%u, is to be "
+        LOGI(TAG, "stretch: a CarPlay picture 720 px wide with %u to %u lines, or 800x%u, is to be "
                   "widened by the DSP and stretched to %d lines by Carmine's 2D engine (quad: lines)", L1Q_H_MIN, L1Q_H_720, L1Q_H_MAX, L1_H);
         L1S.quad_exp = quad_expect();
         if (l1_quad_start())
@@ -568,7 +547,7 @@ static void scale_setup_locked(void)
                   "full screen by Carmine's up-scaler, L1 in normal mode (known not to enlarge)",
              L1_W, L1_H);
         cap_dump(L1S.sc.cap, "at the set-up");
-    } else if (access(CPL_FIELD50_ON, F_OK) == 0) {
+    } else if (0) {
         volatile uint32_t *c = L1S.sc.cap ? L1S.sc.cap : cap_map(0);
         if (!c)
             return;
@@ -1948,9 +1927,10 @@ void l1_set_mirror(int on) { L1S.mirror = on; }
 void l1_quad_offer(unsigned w, unsigned h, unsigned fps)
 {
     pthread_mutex_lock(&g_l1m);
+    L1S.sps_wh = 0;                      /* the last session's, which may have had another picture mode */
     L1S.offer_wh = (uint32_t)w << 16 | (h & 0xffffu);
     L1S.offer_fps = fps;
-    if (quad_fits(w, h) && scale_switch() == 4) {
+    if (quad_fits(w, h) && cpl_plan()->stretch) {
         handlers_install();              /* before anything is drawn: l1_quad_emergency() */
         l1_quad_early();
     }

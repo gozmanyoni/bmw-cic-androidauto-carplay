@@ -244,6 +244,8 @@ static volatile struct q_state *g_st = &g_st_none;
 static void state_map(void)
 {
     void *p = MAP_FAILED;
+    if (g_st != &g_st_none)
+        return;
 #ifdef __QNXNTO__
     int fd = shm_open(Q_STATE_SHM, O_RDWR | O_CREAT, 0666);
 #else
@@ -330,10 +332,17 @@ static int guard_check(void)
     return 0;
 }
 
+/* Not while the CIC still runs in which the engine hung: the mark is for its next start, whatever mode is chosen now. */
 void l1_quad_unmark(void)
 {
-    if (access(Q_MARK_FILE, F_OK) == 0 && unlink(Q_MARK_FILE) == 0)
-        LOGI(TAG, "quad: the switch is not 4: the mark of a hang is deleted");
+    if (access(Q_MARK_FILE, F_OK) != 0)
+        return;
+    pthread_mutex_lock(&Q.lock);
+    if (!Q.up)
+        state_map();                     /* else the worker does it */
+    if (!Q.up && !g_st->off && unlink(Q_MARK_FILE) == 0)
+        LOGI(TAG, "quad: a picture mode without the stretch: the mark of a hang in an earlier start is deleted");
+    pthread_mutex_unlock(&Q.lock);
 }
 
 /* The process is ending (a signal handler, or exit()): nothing here but what POSIX allows in one. Whoever dies with

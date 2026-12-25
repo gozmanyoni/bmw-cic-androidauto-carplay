@@ -5869,7 +5869,7 @@ static void set_send(void* app) {
     b[tr_append(b, n, sizeof b, kDarkText[g_dark_mode])] = 0;
     ui(app, SET_M_DARK, b);
     set_values_send(app);
-    b[g_set_failed ? cpl_set_put(b, 0, sizeof b, CPL_S_NOT_SAVED, g_lang) : tr_append(b, 0, sizeof b, set_note())] = 0;
+    b[g_set_failed ? cpl_set_put(b, 0, sizeof b, CPL_S_NOT_SAVED, g_lang) : set_note(b, sizeof b)] = 0;
     ui(app, SET_M_NOTE, b);
 }
 /* Called after every change, by the HMI thread and the auto-open thread: the one that sees another's change come in

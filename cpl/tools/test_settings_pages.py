@@ -30,8 +30,7 @@ code = r"""
 #include "common/cpl_settings.h"
 #include "bt/bt_phones.h"
 #include "plugin/cpl_switch.h"
-#define CPL_RES_TXT "/nonexistent"
-#define CPL_FIELD50_ON "/nonexistent"
+#define CPL_VERSION "1.2.3"
 #define CPL_STATE_DIR ""
 #define CPL_AUTO_COOLDOWN_MS 5000
 #define PHONE_TEXT_MAX (BT_PHONE_NAME + 96)
@@ -88,7 +87,7 @@ extern "C" int bt_phones_only(const char* m, int) { assert(!phones[0].here && !p
 static int phone_same(const char* a, const char* b) { return !strcmp(a, b); }
 static unsigned put_phone(char* t, unsigned n, const bt_phone& p) { return put_str(t, n, p.name); }
 static void set_values_send(void*);
-static const char* set_note();
+static unsigned set_note(char*, unsigned);
 static void set_show(void* a) { set_values_send(a); }
 #include "plugin/cpl_switch_hmi.h"
 #include "plugin/cpl_settings_hmi.h"
@@ -97,12 +96,16 @@ static void second() { now_ms += 1000; sw_tick(); if (posted) { posted = 0; busy
 static void end_session() { g_cp_polling = 0; phones[0].here = phones[1].here = 0; g_ao_last_end = now_ms; }
 static int note(const char* s) { return !strncmp(g_text[MODEL_STATUS], s, strlen(s)); }
 
+static int note_is(const char* s) { char b[99]; b[set_note(b, 99)] = 0; return !strcmp(b, s); }
+
 int main(int, char** v) {
     cpl_settings_dir(v[1]);
     for (g_lang = CPL_LANGS - 1; g_lang >= 0; --g_lang) { set_values_read(); set_values_send(g_app); for (int k = 0; k < SET_PAGES; ++k) set_page_show(g_app, k, 0); }
     g_lang = 0;
-    assert(!strcmp(g_text[740], "Driver's side: Left") && !strcmp(g_text[742], "Frame rate: 25 fps") && !strcmp(g_text[746], "Connect"));
-    assert(g_tick[760] == 1 && g_tick[761] == 0 && g_tick[803 + 2] == 1);   /* 25 fps: 712 + 3 + 90 */
+    assert(!strcmp(g_text[740], "Driver's side: Left") && !strcmp(g_text[742], "Picture: Balanced") && !strcmp(g_text[746], "Connect"));
+    assert(g_tick[760] == 1 && g_tick[761] == 0 && g_tick[803] == 1);   /* Balanced: 712 + 1 + 90 */
+    { char b[99]; b[set_note(b, 99)] = 0; assert(!strcmp(b, "Version 1.2.3")); }
+    assert(!strcmp(g_text[772], "Sharp: finest detail, least fluid") && !strcmp(g_text[SV_TITLE + 1], "Picture") && !strcmp(g_text[SV_NOTE + 1], "From the next connection"));
     /* every radio button: saved, the only one ticked, in the row */
     for (int k = 0; k < SET_PAGES; ++k) {
         const SetPage& p = kSetPage[k];
@@ -116,15 +119,18 @@ int main(int, char** v) {
     }
     assert(!strcmp(g_text[740], "Driver's side: Right") && !strcmp(g_text[744], "Disconnect delay: 30 s") && delay_loads == 7);
     hmi_on_action(g_app, SV_GPS); assert(!g_tick[760] && cpl_settings_get(CPL_SET_GPS) == 0);
-    hmi_on_action(g_app, SV_POPUPS); assert(g_tick[761] && !strcmp(set_note(), CPL_MSG_S_RESTART));
+    hmi_on_action(g_app, SV_POPUPS); assert(g_tick[761] && note_is(CPL_MSG_S_RESTART));
     hmi_on_action(g_app, 739);   /* a spare one: nothing */
     /* a value no button has is shown as it is */
-    cpl_settings_set(CPL_SET_FPS, 45); hmi_on_action(g_app, SV_FPS);
-    assert(!strcmp(g_text[SV_NOTE + 1], "Now: 45 fps")); for (int j = 712; j < 717; ++j) assert(!g_tick[j + 90]);
+    cpl_settings_set(CPL_SET_CHARGE, 200); hmi_on_action(g_app, SV_CHARGE);
+    assert(!strcmp(g_text[SV_NOTE + 2], "Now: 200 mA")); for (int j = 717; j < 720; ++j) assert(!g_tick[j + 90]);
+    /* the picture during a session: saved, and said to wait for the next connection */
+    do_connect(g_app, 0); hmi_on_action(g_app, 712); assert(g_set_pending && note_is(CPL_MSG_S_PENDING) && !strcmp(g_text[742], "Picture: Sharp"));
+    end_session();
 
     /* Reconnect now, wireless: the phone that is here, alone */
     do_connect(g_app, 0); phones[0].here = 1;
-    hmi_on_action(g_app, 710); assert(g_set_pending && !strcmp(set_note(), CPL_MSG_S_PENDING) && !strcmp(g_text[746], "Reconnect now"));
+    hmi_on_action(g_app, 710); assert(g_set_pending && note_is(CPL_MSG_S_PENDING) && !strcmp(g_text[746], "Reconnect now"));
     hmi_on_action(g_app, SV_AGAIN); assert(g_bye && g_event == EVENT_MAIN && note("Reconnecting..."));
     second(); assert(!only_calls); end_session(); second();
     assert(only_calls == 1 && !strcmp(only_mac, phones[0].mac) && g_cp_polling && !g_set_pending && g_sw.st == CPL_SW_CALLING);

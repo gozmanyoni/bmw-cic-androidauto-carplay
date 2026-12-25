@@ -18,7 +18,7 @@ static char g_text[CPL_SET_TEXT_MAX], g_new[CPL_SET_TEXT_MAX], g_back[CPL_SET_TE
 
 /* The old files; popups.on had no text: there was on. */
 static const struct { const char *file; int key; } kLegacy[] = {
-    {"maxfps.txt", CPL_SET_FPS},          {"drive.txt", CPL_SET_DRIVE},   {"charge.txt", CPL_SET_CHARGE},
+    {"maxfps.txt", CPL_SET_PICTURE},      {"drive.txt", CPL_SET_DRIVE},   {"charge.txt", CPL_SET_CHARGE},
     {"offdelay.txt", CPL_SET_OFF_DELAY},  {"popups.on", CPL_SET_POPUPS},  {"name.txt", CPL_SET_KEYS},
 };
 #define LEGACY_N ((int)(sizeof(kLegacy) / sizeof(kLegacy[0])))
@@ -86,7 +86,8 @@ static int take_legacy(int i, char *text)
     const char *v, *next;
     char value[8];
     unsigned n = 0, a = 0;
-    if (cpls_find(g_text, key, &v, &n, &next))
+    if (cpls_find(g_text, key, &v, &n, &next) ||
+        (kLegacy[i].key == CPL_SET_PICTURE && cpls_find(g_text, CPL_SET_FPS_KEY, &v, &n, &next)))
         return 0;
     if (kLegacy[i].key == CPL_SET_KEYS)             /* the first line */
         text[strcspn(text, "\n")] = 0;
@@ -101,7 +102,8 @@ static int take_legacy(int i, char *text)
         if (!cpls_name_ok(text, n))
             return 0;
     } else {
-        int num = kLegacy[i].key == CPL_SET_POPUPS ? 1 : cpls_check(kLegacy[i].key, text, n);
+        int num = kLegacy[i].key == CPL_SET_POPUPS ? 1 :
+                  kLegacy[i].key == CPL_SET_PICTURE ? cpls_old_fps(text, n) : cpls_check(kLegacy[i].key, text, n);
         if (num < 0)
             return 0;                               /* what it held never counted: the default */
         snprintf(value, sizeof(value), "%d", num);

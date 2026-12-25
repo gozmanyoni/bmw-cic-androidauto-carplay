@@ -4,8 +4,10 @@
 #ifndef CPL_SETTINGS_TEXT_H
 #define CPL_SETTINGS_TEXT_H
 
+#include "cpl_picture.h"
+
 enum {
-    CPL_SET_FPS,       /* fps: highest frame rate offered to the iPhone */
+    CPL_SET_PICTURE,   /* picture: CPL_PIC_*, the picture mode */
     CPL_SET_DRIVE,     /* drive: the driver sits 0 left, 1 right */
     CPL_SET_GPS,       /* gps: 1 the iPhone may ask for the car's position, 0 it is not told that there is one */
     CPL_SET_CHARGE,    /* charge_ma: current offered to a wired iPhone */
@@ -13,6 +15,7 @@ enum {
     CPL_SET_POPUPS,    /* popups: 1 the CIC's own popups show over CarPlay */
     CPL_SET_KEYS
 };
+#define CPL_SET_FPS_KEY "fps"   /* before the picture modes: counts while there is no "picture" (cpl_picture_of_fps) */
 #define CPL_SET_NAME_KEY "name" /* the car's name on the iPhone: 1..31 ASCII characters */
 #define CPL_SET_NAME_DEFAULT "BMW"
 #define CPL_SET_NAME_MAX 32     /* with its 0 */
@@ -20,7 +23,7 @@ enum {
 
 struct cpls_def { const char *key; int def, min, max, step; };   /* between two steps: rounded down */
 static const struct cpls_def kCplSetDefs[CPL_SET_KEYS] = {
-    {"fps", 25, 5, 60, 5},       {"drive", 0, 0, 1, 1},      {"gps", 1, 0, 1, 1},
+    {"picture", CPL_PIC_DEFAULT, 0, CPL_PICS - 1, 1}, {"drive", 0, 0, 1, 1}, {"gps", 1, 0, 1, 1},
     {"charge_ma", 500, 0, 500, 1}, {"offdelay_s", 5, 0, 30, 5}, {"popups", 0, 0, 1, 1},
 };
 
@@ -50,27 +53,42 @@ static inline const char *cpls_find(const char *text, const char *key, const cha
     return 0;
 }
 
-/* The number in n characters (digits only) as the key can have it, else -1. */
-static inline int cpls_check(int key, const char *s, unsigned n)
+/* The number in n characters (digits only), else -1. */
+static inline int cpls_num(const char *s, unsigned n)
 {
-    const struct cpls_def *d = &kCplSetDefs[key];
-    int v = 0, r;
+    int v = 0;
     unsigned i;
     if (!n || n > 6) return -1;
     for (i = 0; i < n; i++) {
         if (s[i] < '0' || s[i] > '9') return -1;
         v = v * 10 + (s[i] - '0');
     }
+    return v;
+}
+
+/* And as the key can have it, else -1. */
+static inline int cpls_check(int key, const char *s, unsigned n)
+{
+    const struct cpls_def *d = &kCplSetDefs[key];
+    int v = cpls_num(s, n), r;
     if (v < d->min || v > d->max) return -1;
     for (r = v; r >= d->step; r -= d->step) {}   /* no division: SH4 libgcc */
     return v - r;
+}
+
+/* The picture mode for an earlier version's frame rate; -1: it is none (5 to 60). */
+static inline int cpls_old_fps(const char *s, unsigned n)
+{
+    int v = cpls_num(s, n);
+    return v < 5 || v > 60 ? -1 : cpl_picture_of_fps(v);
 }
 
 static inline int cpls_value(const char *text, int key)
 {
     const char *v, *next;
     unsigned n;
-    int r = cpls_find(text, kCplSetDefs[key].key, &v, &n, &next) ? cpls_check(key, v, n) : -1;
+    int r = cpls_find(text, kCplSetDefs[key].key, &v, &n, &next) ? cpls_check(key, v, n)
+            : key == CPL_SET_PICTURE && cpls_find(text, CPL_SET_FPS_KEY, &v, &n, &next) ? cpls_old_fps(v, n) : -1;
     return r < 0 ? kCplSetDefs[key].def : r;
 }
 
