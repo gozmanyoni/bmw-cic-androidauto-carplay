@@ -1,6 +1,7 @@
 # cpl: CarPlay for the BMW CIC
 
-> **Free software, made by the community, for the community. If you paid for this, you have been ripped off.**
+> **Free software, made by the community, for the community. You should never have to pay for it. If someone sold it to you,
+> ask for your money back.**
 > Get it free at https://github.com/gozmanyoni/bmw-cic-androidauto-carplay.
 
 CPPlugin and libcicplay: wired and wireless Apple CarPlay on the CIC HIGH head unit (QNX 6.3.2, SH4), with its

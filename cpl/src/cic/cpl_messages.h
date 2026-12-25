@@ -82,7 +82,7 @@
 #define CPL_MSG_AB "About"
 #define CPL_MSG_AB_NAME "CarPlay for BMW CIC"
 #define CPL_MSG_AB_FREE "Free software, made by the community, for the community."
-#define CPL_MSG_AB_PAID "If you paid for this, you have been ripped off."
+#define CPL_MSG_AB_PAID "You should never have to pay for it. If someone sold it to you, ask for your money back."
 #define CPL_MSG_AB_GET "Get it free at"
 #define CPL_MSG_AB_URL "github.com/gozmanyoni/" /* a row each */
 #define CPL_MSG_AB_URL2 "bmw-cic-androidauto-carplay"

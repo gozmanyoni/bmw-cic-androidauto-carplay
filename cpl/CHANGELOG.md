@@ -1,5 +1,14 @@
 # CarPlay for the CIC: changes
 
+## 2026.12.27 (r1229)
+
+Only the text on the About page differs from 2026.12.26.
+
+- Settings > **About** says it in a friendlier way: "Free software, made by the community, for the community. You should never
+  have to pay for it. If someone sold it to you, ask for your money back."
+
+Not tried in a car yet.
+
 ## 2026.12.26 (r1228)
 
 Only the Settings menu differs from 2026.12.25.
@@ -16,7 +25,7 @@ Not tried in a car yet.
 
 ## 2026.12.25 (r1227)
 
-**Free software, made by the community, for the community. If you paid for this, you have been ripped off.** Get it free at
+**Free software, made by the community, for the community.** Get it free at
 https://github.com/gozmanyoni/bmw-cic-androidauto-carplay.
 
 - Settings > **Picture**: Sharp (full size, fewer pictures), Balanced (the default) and Smooth (softer, lightest to decode,

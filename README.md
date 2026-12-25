@@ -1,6 +1,7 @@
 # CarPlay and Android Auto for the BMW CIC
 
-> **Free software, made by the community, for the community. If you paid for this, you have been ripped off.**
+> **Free software, made by the community, for the community. You should never have to pay for it. If someone sold it to you,
+> ask for your money back.**
 > Get it free at https://github.com/gozmanyoni/bmw-cic-androidauto-carplay.
 
 Apple CarPlay and Android Auto on the original screen of a BMW with the **CIC HIGH** head unit (Navigation Professional),
@@ -9,8 +10,9 @@ used with the iDrive controller and the car's own speakers. No extra screen or v
 
 This fork works mainly on CarPlay: a smoother full-screen picture, recovery when USB stops, and settings on the CIC's screen.
 
-**Current CarPlay version: 2026.12.26** ([what changed](cpl/CHANGELOG.md)). It differs from 2026.12.25 only in
-its Settings menu and has not been in a car. 2026.12.25 worked in the car without a crash. See [Tested on](#tested-on).
+**Current CarPlay version: 2026.12.27** ([what changed](cpl/CHANGELOG.md)). It differs from 2026.12.26 only in the text of its
+About page, and 2026.12.26 from 2026.12.25 only in its Settings menu. Neither has been in a car. 2026.12.25 worked in the car
+without a crash. See [Tested on](#tested-on).
 
 > [!WARNING]
 > This is unofficial software for a car's head unit. You install it **at your own risk**. Set things up while parked.
@@ -87,6 +89,7 @@ This fork has been tested on **one unit**, with an iPhone. All sessions with log
 
 | Build | Picture | Result in the car |
 |---|---|---|
+| **2026.12.27** | all three modes | Not in a car yet. Only the text of its About page differs from 2026.12.26. |
 | **2026.12.26** | all three modes | Not in a car yet. Only its Settings menu differs from 2026.12.25. |
 | **2026.12.25** | switched between modes | Worked well, no crash: Connect, switching the picture mode, driver's side. This is the user's report of 25 December 2026. There are no logs, so no pictures per second and no count of USB hangs. |
 | r1226a, the one before | 800x320, 30 offered | One session of 4.3 minutes: 25.5 to 30.1 pictures a second, 0 USB hangs |
@@ -99,7 +102,7 @@ This fork has been tested on **one unit**, with an iPhone. All sessions with log
   in about 1 of 6 drives.
 - How many pictures a second Sharp (at most 20) and Smooth (at most 30) really show: used in the car, not measured.
 - The Open button: tried on a computer only.
-- The new Settings menu of 2026.12.26: tried on a computer only.
+- The new Settings menu of 2026.12.26 and 2026.12.27: tried on a computer only.
 - The fallback to a small picture: tried on a computer only.
 - Wireless CarPlay with this fork's changes: every session with logs was by cable.
 - Switching between two real iPhones.

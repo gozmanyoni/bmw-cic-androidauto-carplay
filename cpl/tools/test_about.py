@@ -27,8 +27,8 @@ assert "Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)" in readm
 
 for file in (cpl / "README.md", cpl.parent / "README.md"):
     top = " ".join(file.read_text()[:900].replace(">", " ").split())
-    assert "Free software, made by the community, for the community. If you paid for this, you have been ripped off." in top, file
-assert "ripped off" not in (cpl.parent / "NOTICE").read_text() + (cpl / "LICENSE").read_text()
+    assert "Free software, made by the community, for the community. You should never have to pay for it. If someone sold it to you, ask for your money back." in top, file
+assert "never have to pay" not in (cpl.parent / "NOTICE").read_text() + (cpl / "LICENSE").read_text()
 
 git = subprocess.run(["git", "-C", cpl, "log", "--format=%an%n%(trailers:key=Co-authored-by,valueonly)"], capture_output=True, text=True)
 if git.returncode == 0 and git.stdout.strip():
