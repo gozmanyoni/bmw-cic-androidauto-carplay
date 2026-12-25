@@ -89,6 +89,7 @@
  * auto-open stays off until Auto-open is set to On. */
 #define CPL_AUTO_OFF CPL_DIR "/autostart.off"
 #define CPL_DARK_TXT CPL_DIR "/dark.txt" /* the choice made on the "Dark mode" page (dark_mode.h); none: never */
+#define CPL_PICTURE_TXT CPL_DIR "/picture.txt" /* the choice made on the "Picture" page (cpl_plan.h); none: sharp */
 #define CPL_AUTO_MARK CPL_DIR "/autostart.run"
 #define CPL_AUTO_RETRY CPL_DIR "/autostart.retry"
 #define CPL_HMI_CORE "/mnt/hbdebug/core/HmiMain.core" /* its newest crash dump */
@@ -263,8 +264,8 @@
 #define CPL_MODEL "CIC HIGH"
 #define CPL_MANUFACTURER "bmw-cic-carplay"
 
-/* Screen offered to the phone (read at each Connect, cicplay.c): always
- * 1280x480 with one 1280x480 view area (CPL_WIDE_WIDTH), the native L1 route.
+/* Screen offered to the phone: the picture mode's (common/cpl_picture.h;
+ * 1280x480 by default), one view area of the same size, the native L1 route.
  * CPL_WIDTH / CPL_UI_WIDTH are only the video ring header's nominal size
  * (video_dsp.c) and the offer's starting values, which cicplay.c replaces.
  * Physical size: the 8.8" 8:3 panel, 209 x 78 mm (computed from the diagonal:
@@ -273,12 +274,11 @@
 #define CPL_WIDTH 800
 #define CPL_HEIGHT 480
 #define CPL_UI_WIDTH 720
-#define CPL_WIDE_WIDTH 1280
 #define CPL_WIDE_MM_W 209
 #define CPL_WIDE_MM_H 78
 /* maxFPS offered to the phone. 10 leaves headroom for the DM642 decoder so the
  * DSP does not saturate on complex frames. CPL_FPS_TXT (a number 5..60)
- * replaces it. */
+ * replaces it. Only for a picture mode without a rate of its own. */
 #define CPL_FPS 10
 #define CPL_FPS_TXT CPL_DIR "/maxfps.txt"
 /* Written only when the graphics chip was seen to hang on a drawing of a
@@ -298,7 +298,7 @@
 #define CPL_POPUPS_ON CPL_DIR "/popups.on"
 
 /* Native 1280x480 route, the only CarPlay video route: the phone is offered
- * 1280x480 (one 1280x480 view area, CPL_WIDE_MM_W x CPL_WIDE_MM_H), and the DSP writes YCbCr 4:2:2 into surfaces of our own on
+ * the picture mode's size (CPL_WIDE_MM_W x CPL_WIDE_MM_H), and the DSP writes YCbCr 4:2:2 into surfaces of our own on
  * hardware layer L1 (gf 6), which converts to RGB itself. A Connect is refused
  * when the mailbox or BAR2 is missing; when L1 or the DSP fails the display
  * stops with a status, the capture bound back. While the picture is shown the
