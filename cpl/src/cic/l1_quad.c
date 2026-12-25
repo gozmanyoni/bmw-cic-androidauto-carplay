@@ -1983,8 +1983,10 @@ static int q_late(void)
 
 /* Until the worker and the engine are done with the last order, at most Q_WAIT_MS: J_ORDER, J_SENT (not done), else
  * J_IDLE or J_FAILED. The first look at the marker when the engine is done at the earliest, going by its fastest time in the
- * self-test, then one each ms (a sleep of 1 ms takes 1 to 2). Not by an average of what is measured here: that has our own
+ * self-test, but Q_FIRST_MS at most (that test may have run while the CIC was busy, and its time stays), then one each ms (a
+ * sleep of 1 ms takes 1 to 2). Not by an average of what is measured here: that has our own
  * sleep in it, and kept itself at 15 ms in the car with an engine that takes 5 to 6: a vsync more for each picture. */
+#define Q_FIRST_MS 6
 static int q_wait(void)
 {
     long long t0 = q_ms();
@@ -2002,7 +2004,7 @@ static int q_wait(void)
         if (j == J_SENT && !slept) {
             slept = 1;
             ms = (int)(Q.use.eng - q_dms(Q.j_sent, cp_cycles_ns()));      /* rounded down; the sleep rounds up */
-            ms = ms < 1 ? 1 : ms > 20 ? 20 : ms;
+            ms = ms < 1 ? 1 : ms > Q_FIRST_MS ? Q_FIRST_MS : ms;
         }
         q_sleep_ms(ms);
     }

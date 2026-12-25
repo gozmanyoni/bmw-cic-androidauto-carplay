@@ -412,7 +412,9 @@ static void flip_begin(struct flip_ctx *c)
 /* 30 pictures/s on a display of 59.3 Hz: shown at the first vsync each, they stay for 1, 2 or 3 of them, as they happen to come.
  * So one that would come only one vsync after the last is held until that is over. Not if the next one is done already:
  * then it would only fall behind. */
-#define QUAD_VSYNC_US 17000              /* a little over one, 16.9 ms */
+/* Between one vsync, 16.9 ms, and two, 33.7, from the vsync the last one came with. That is seen up to 2 ms late, a sleep ends
+ * up to 2 ms late, and the flip has to be written before the second vsync. */
+#define QUAD_VSYNC_US 22000
 static void quad_pace(struct flip_ctx *c)
 {
     if (!l1_quad_paced())
