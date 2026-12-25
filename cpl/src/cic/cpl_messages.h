@@ -47,7 +47,38 @@
 #define CPL_MSG_AUTO_NO_USB "noUSB" /* no USB watch */
 #define CPL_MSG_AUTO_PAUSE "pause" /* paused: starts failed */
 
+/* settings.txt's rows and their pages (cpl_settings_hmi.h) */
+#define CPL_MSG_S_DRIVE_ROW "Driver's side: "
+#define CPL_MSG_S_DRIVE "Driver's side"
+#define CPL_MSG_S_LEFT "Left"
+#define CPL_MSG_S_RIGHT "Right"
+#define CPL_MSG_S_FPS_ROW "Frame rate: "
+#define CPL_MSG_S_FPS "Frame rate"
+#define CPL_MSG_S_BY_FILE "set by a test file"
+#define CPL_MSG_S_CHARGE_ROW "Charging by cable: "
+#define CPL_MSG_S_CHARGE "Charging by cable"
+#define CPL_MSG_S_OFF "Off"
+#define CPL_MSG_S_DELAY_ROW "Disconnect delay: "
+#define CPL_MSG_S_DELAY "Disconnect delay"
+#define CPL_MSG_S_DELAY_NOTE "After the car is switched off"
+#define CPL_MSG_S_GPS "Send car position to iPhone"
+#define CPL_MSG_S_POPUPS "CIC messages over CarPlay"
+#define CPL_MSG_S_AGAIN "Reconnect now"
+#define CPL_MSG_S_NEXT "From the next connection"
+#define CPL_MSG_S_PENDING "Applies after Reconnect now"
+#define CPL_MSG_S_RESTART "Messages: after a restart of the CIC"
+#define CPL_MSG_S_NOW "Now: "
+
+/* Switching phones (cpl_switch_hmi.h): before the status, + the phone's name where it ends in a blank */
+#define CPL_MSG_SWITCH_TO "Switching to "
+#define CPL_MSG_RECONNECTING "Reconnecting..."
+#define CPL_MSG_SWITCH_NOT_REACHED "Not reached: "
+#define CPL_MSG_SWITCH_CABLE "Unplug the iPhone from USB first"
+#define CPL_MSG_SWITCH_NO_DONGLE "No Wi-Fi adapter"
+
 /* ---- "Phones" pages ---- */
+#define CPL_MSG_PHONE_SWITCH "Switch to this phone"
+#define CPL_MSG_PHONE_CONNECTING " (connecting...)"
 #define CPL_MSG_PHONE_NONAME "iPhone " /* + the last four digits of its Bluetooth address */
 #define CPL_MSG_PHONE_HERE " (connected)"
 #define CPL_MSG_PHONE_IS_MAIN " (main)"

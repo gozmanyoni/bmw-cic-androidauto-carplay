@@ -912,6 +912,12 @@ static bool onPhoneRow(void* obj, const bmw::Parcel& p) {
     if (n != 4 || row >= CPL_PHONE_ROWS) { sh_clog_val("phones: list press not decoded, bytes", (int)avail); return true; }
     return phones(obj, CPL_PHONE_ROW + (int)row);
 }
+/* The rows that are buttons, told apart by their handler object as onSetting's are. */
+static unsigned char sh_row_obj[CPL_PHONE_ROWS];
+static bool onPhoneButton(void* obj, const bmw::Parcel&) {
+    void* app = sh_app;
+    return app ? phones(app, CPL_PHONE_ROW + (int)((unsigned char*)obj - sh_row_obj)) : true;
+}
 template <int What> static bool onPhonesFocus(void* obj, const KeyMap&) { if (sh_hmi) sh_hmi->on_phones(obj, What); return false; }
 template <int What> static bool onPhonesParcel(void* obj, const bmw::Parcel&) { if (sh_hmi) sh_hmi->on_phones(obj, What); return false; }
 
@@ -963,6 +969,13 @@ static bool onSetting(void* obj, const bmw::Parcel&) {
     int i = (int)((unsigned char*)obj - sh_set_obj);
     if (i == 0) sh_logs = sh_file_exists(CPL_LOGS_ON);   /* as libcicplay does for the tick */
     if (sh_hmi_settings && sh_hmi_settings(app, i) == 1) sh_logs_toggle(app);
+    return true;
+}
+/* The ids libcicplay alone knows (CPL_ACTION_FIRST..), told apart as the ones above. */
+static unsigned char sh_act_obj[CPL_ACTION_COUNT];
+static bool onAction(void* obj, const bmw::Parcel&) {
+    void* app = sh_app;
+    if (app && load_hmi(app)) sh_hmi->on_action(app, CPL_ACTION_FIRST + (int)((unsigned char*)obj - sh_act_obj));
     return true;
 }
 static bool onLocation(void*, const bmw::Parcel& parcel) {
@@ -1269,6 +1282,8 @@ extern "C" void* cpl_create(bmw::IDispatcher& dispatcher, const char* name,
         app->addHandler(i < ACTION_SET_ROWS ? ACTION_SET_FIRST + i : ACTION_SET_DARK, h);
     }
     for (int m = 0; m < DARK_MODES; ++m) { Handler h; h.object = &sh_dark_obj[m]; h.stub = &onDark; app->addHandler(ACTION_DARK_FIRST + m, h); }
+    for (int i = 0; i < CPL_ACTION_COUNT; ++i) { Handler h; h.object = &sh_act_obj[i]; h.stub = &onAction; app->addHandler(CPL_ACTION_FIRST + i, h); }
+    for (int i = 0; i < CPL_PHONE_ROWS; ++i) { Handler h; h.object = &sh_row_obj[i]; h.stub = &onPhoneButton; app->addHandler(CPL_PHONE_ACTION_FIRST + i, h); }
     sh_add(app, ACTION_PHONES, &onPhones<CPL_PHONES_OPEN>);
     sh_add(app, ACTION_PHONE_LIST, &onPhoneRow);
     sh_add(app, ACTION_PHONE_ADD, &onPhones<CPL_PHONES_ADD>);

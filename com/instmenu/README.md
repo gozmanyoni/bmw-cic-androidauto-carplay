@@ -25,14 +25,12 @@ the CIC; the other plugin stays. Logs not yet on the stick are saved to `UNINSTA
 
 - **Auto-open: ON / OFF** (shown when CarPlay is installed or on the stick) — toggles `/mnt/hbdebug/cpl/autostart.off` (clearing any
   stale `autostart.run` crash marker and `autostart.retry` when enabling) and mirrors it in `CPLSET/autostart.off` on the stick.
-- **Drive side: LHD / RHD** (shown as Auto-open) — the side CarPlay tells the phone the driver sits on: writes
-  `/mnt/hbdebug/cpl/drive.txt` (`0` LHD, `1` RHD) and the same in `CPLSET/drive.txt` on the stick, whose copy CarPlay's
-  install puts on the CIC.
+- **Drive side: LHD / RHD** (shown as Auto-open) — the side CarPlay tells the phone the driver sits on: `drive` in
+  `/mnt/hbdebug/cpl/settings.txt`, the file CarPlay's own Settings pages write. An install leaves it alone.
 - **Disconnect delay: N s** (shown as Auto-open) — how long CarPlay waits after the car is switched off before it
   disconnects (the phone is paused meanwhile, and plays again if the car comes back on in time). Press it, turn the
   knob (left -, right +) from 0 to 30 s in steps of 5, and press again to confirm. Writes
-  `/mnt/hbdebug/cpl/offdelay.txt` and `CPLSET/offdelay.txt` on the stick, whose copy CarPlay's install puts on the CIC.
-  Without the file it is 5 s; 0 disconnects at once.
+  `offdelay_s` in the same `settings.txt`. 5 s until it is changed; 0 disconnects at once.
 - **Clear paired phones** (shown when CarPlay is installed) — asks once more (**Back** / **Clear**), then removes
   every phone's CarPlay pairing from `/mnt/hbdebug/cpl/state` and restarts the CIC at once: the Bluetooth link keys
   (the Phones list), the wired pair records (`lockdown/`, with their RSA keys), the phones' AirPlay keys, the CIC's
@@ -41,7 +39,7 @@ the CIC; the other plugin stays. Logs not yet on the stick are saved to `UNINSTA
 - **Extract FS0** — raw copy of `/dev/fs0` to `CICVER/` on the stick (no restart).
 
 The switches apply from the next CIC start: **Close** after changing one on the CIC asks **Restart now** or **Later**.
-Before CarPlay is installed they are set on the stick only, and CarPlay's install takes them (no restart of its own);
+Before CarPlay is installed they are set on the stick only (`CPLSET/settings.txt`), and CarPlay's first install takes them (no restart of its own);
 **Close** with nothing changed just says so.
 
 Every text the menu shows is in `src/instmenu_text.h`.

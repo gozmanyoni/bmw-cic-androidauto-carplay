@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define CPL_HMI_API_VERSION 10
+#define CPL_HMI_API_VERSION 11
 
 /* What on_dark is told besides a choice (dark_mode.h's DARK_*): the page is shown, fill it. */
 #define CPL_DARK_SHOW (-1)
@@ -38,7 +38,23 @@ enum {
     CPL_ADD_NEXT,         /* its Next: Bluetooth on, the known phones kept out, waiting for the new one */
     CPL_PHONE_ROW = 16    /* + the row of the list pressed */
 };
+/* Action ids of CPPlugin.xml that CPPlugin.so hands on without knowing them (on_action), so that new rows and pages need
+ * no change on the flash. */
+#define CPL_ACTION_FIRST 700
+#define CPL_ACTION_COUNT 40
+
+/* What cicplay_hmi_switch_phone() (libcicplay.so; HMI thread) returns: under 0 nothing was changed. */
+enum {
+    CPL_SWITCH_STARTED = 0,
+    CPL_SWITCH_HERE = 1,       /* that phone is connected already */
+    CPL_SWITCH_CABLE = -1,     /* an iPhone on USB always comes first */
+    CPL_SWITCH_NO_HMI = -2,    /* no HMI executor for this HmiMain, or the plugin is ending */
+    CPL_SWITCH_UNKNOWN = -3    /* not a paired phone */
+};
+int cicplay_hmi_switch_phone(const char *mac);
+
 #define CPL_PHONE_ROWS 16 /* every phone the Bluetooth stack keeps */
+#define CPL_PHONE_ACTION_FIRST 1000 /* + the row: the Phones page's buttons (CPPlugin.xml), handed on as CPL_PHONE_ROW + row */
 
 /* Callbacks provided by CPPlugin.so (NOR flash) to libcicplay.so's HMI module. */
 typedef struct cpl_hmi_host {
@@ -66,6 +82,7 @@ typedef struct cpl_hmi_ops {
     void (*on_page_open)(void *app);
     void (*on_phones)(void *app, int what); /* CPL_PHONE*_* */
     void (*on_dark)(void *app, int what); /* "Dark mode" page: CPL_DARK_SHOW, or a radio button pressed (DARK_*) */
+    void (*on_action)(void *app, int id); /* CPL_ACTION_FIRST.. (HMI thread) */
     void (*on_keys)(const unsigned *values, unsigned valid);
     void (*on_focus)(int gained, int has_val);
     void (*on_visible)(int vis);

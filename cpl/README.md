@@ -92,26 +92,31 @@ both can be installed side by side.
 
 ## Using it
 
-**Multimedia → Apple CarPlay** shows **Connect**, **Disconnect**, **Auto-open** and **Logging**, and a status line.
+**Multimedia → Apple CarPlay** shows **Connect**, **Disconnect**, **Phones** and **Settings**, and a status line.
 
 1. Press **Connect**, then plug in the iPhone (wired), or with the dongle plugged in, pair the iPhone with the car
-   name from `CPLSET/name.txt` (default "BMW") over Bluetooth (wireless).
+   name (default "BMW") over Bluetooth (wireless).
 2. Accept the iPhone's prompts (Trust / Use CarPlay). The first pairing takes longer; it is then kept.
 3. The iDrive controller, the steering-wheel keys and the voice button (Siri) go to CarPlay; **MENU** returns to the
    car's UI and the Apple CarPlay entry brings CarPlay back. Music, calls and Siri use the car's audio.
    (TODO: steps 1 and 3 are read from the code, not yet confirmed in a car; corrections welcome.)
-4. **Auto-open** starts CarPlay by itself when an iPhone is connected (off by default: `CPLSET/autostart.off`).
+4. **Auto-open** starts CarPlay by itself when an iPhone is connected (off by default).
+5. Driver's side, GPS, frame rate and the rest: [Settings](#settings-on-the-cic-settings-button). Another phone:
+   [Phones](#phones).
 
 ## Stick settings (`CPLSET/`)
 
+Nothing here is needed for normal use: what the driver chooses is on the CIC's [Settings](#settings-on-the-cic-settings-button)
+pages and kept in the car. `settings.txt`, `autostart.off` and `logs.on` on the stick are only taken by the first install;
+after that the car's own stay, whatever the stick has. The other files are for experiments and special cases.
+
 | File | Meaning |
 |---|---|
-| `name.txt` | car name shown on the iPhone (default `BMW`) |
-| `drive.txt` | `0` left-hand drive, `1` right-hand drive |
-| `maxfps.txt` | highest frame rate offered to the iPhone, 5..60 in steps of 5 (the stick ships 25; without the file: 10) |
-| `charge.txt` | charging current offered to a wired iPhone in mA, 0..500 (without the file, or with anything else in it: 500). The value is only sent after the phone has been detected and CarPlay negotiation has started: `0` or `300` is worth trying if the link drops after connecting, but cannot help with a phone that never shows up |
-| `autostart.off` | present: Auto-open off |
-| `logs.on` | present: logging on |
+| `settings.txt` | first install only: Settings to begin with, `key=value` lines (see [Settings](#settings-on-the-cic-settings-button)) |
+| `autostart.off` | first install only: Auto-open off |
+| `logs.on` | first install only: logging on |
+| `buttons.txt` | see [Button remapping](#button-remapping-cplsetbuttonstxt) |
+| `phone.png`, `phone.default` | your own icon on the Phones page, and back to the default: see [Your own icon](#your-own-icon-cplsetphonepng) |
 | `nosvs.on` | see [Troubleshooting](#troubleshooting) |
 | `field50.on` | measurement mode only, see [Display cadence measurement](#display-cadence-measurement-cplsetfield50on) |
 | `tvofree.on` | experiment only, see [Decoding without tvo's pace](#decoding-without-tvos-pace-cplsettvofreeon) |
@@ -121,8 +126,8 @@ both can be installed side by side.
 | `usbfs.on` | experiment only: the cable's USB at 12 Mbit/s, see [USB at full speed](#usb-at-full-speed-cplsetusbfson) |
 | `l1scale.on` | experiment only, with `4` in it: stretches a smaller picture to the full screen, same section |
 
-A setting removed from the stick is removed from the car at the next install (except `name.txt`, `drive.txt` and
-`logs.on`, which are only ever set). `switches.list` names further switch files the stick manages.
+An experiment's file removed from the stick is removed from the car at the next install; `buttons.txt` and `phone.png` are only ever set.
+A `switches.list` on the stick names further switch files it manages.
 
 ## Logs
 
@@ -226,7 +231,7 @@ picture), `C64_OPT_L1P` (an L1P-friendlier order of the L2 code). For example
 
 A measurement mode, not for driving: with an empty file `field50.on` in the stick's `CPLSET/` (installed like
 `nosvs.on`; a later stick without it takes it off again) and logging on, each Connect offers the iPhone a small
-720x272 display (view area and safe area the same, the physical size unchanged) at `maxFPS` 50 whatever `maxfps.txt`
+720x272 display (view area and safe area the same, the physical size unchanged) at `maxFPS` 50 whatever the frame rate setting
 says. The picture is shown small, at the top of the screen and centred; the rows below it keep whatever was there.
 `cicplay.log` then has a `field50: MEASUREMENT MODE` line with the offer, the `/info displays` sent and the phone's
 screen `SETUP stream request (screen)`; the size the phone really sends is in the `video-dsp` `SPS:` line, its frame
@@ -302,7 +307,7 @@ like `nosvs.on`: a later stick without them takes them off again. Try them parke
 
 **`res.txt`** holds one size, `WxH` or `WxH@FPS`, for example `720x272` or `896x336@50`: the display offered to the
 iPhone at the next Connect. Width 640 to 1280 in steps of 16, height 240 to 480 and even, FPS 10 to 60 (rounded down to a
-step of 5). Without `@FPS` a size below 1280x480 gets 50; the rate replaces `maxfps.txt`. Anything else in the file is
+step of 5). Without `@FPS` a size below 1280x480 gets 50; the rate replaces the setting. Anything else in the file is
 ignored with a warning and the normal offer is made. The physical size stays the same, so sizes near the panel's 8:3
 (720x272, 768x288, 800x320 nearly, 896x336, 960x360, 1024x384) are not distorted when stretched. `field50.on` alone still means
 720x272 at 50; with `res.txt` too, that size is measured. Screen mirroring keeps its normal size. `cicplay.log` has a
@@ -472,22 +477,37 @@ touches; if it cannot be written, the mark stays on the choice before.
 
 ## Settings on the CIC (Settings button)
 
-The CarPlay page has four buttons, Connect, Disconnect, Phones and **Settings**, then a blank line and the status line
-("Waiting" while there is nothing else to say). Settings opens a page with two rows, each with BMW's own checkbox, and
-the **Dark mode** row (see [Dark mode](#dark-mode)): pushing a checkbox row switches it on or off, and the page stays
-open. Back goes to the CarPlay page:
+![The Settings page (emulator)](docs/img/settings.png)
 
-| Row | File in `/mnt/hbdebug/cpl` | Takes effect |
+The CarPlay page has four buttons, Connect, Disconnect, Phones and **Settings**, then a blank line and the status line
+("Waiting" while there is nothing else to say). Settings' rows are BMW's own checkboxes, which a push
+switches on or off, and rows that show their value and open a page of BMW's radio buttons. Back goes to the CarPlay page:
+
+| Row | In `/mnt/hbdebug/cpl` | Takes effect |
 | --- | --- | --- |
 | Logging | `logs.on` (on) | `plugin.log` and `cicplay.log` at once, also during a session; the other logs from the next Connect |
 | Auto-open | `autostart.off` (off) | at once |
+| Dark mode | `dark.txt` | see [Dark mode](#dark-mode) |
+| Driver's side: Left, Right | `settings.txt`: `drive` 0, 1 | from the next connection |
+| Send car position to iPhone | `gps` 1 (default), 0: the iPhone is not told that the car has a position | from the next connection |
+| Frame rate: 10, 15, 20, 25 (default), 30 fps | `fps`, the highest offered to the iPhone (5..60 in steps of 5) | from the next connection |
+| Charging by cable: Off, 100, 500 (default) mA | `charge_ma` 0..500, the current offered to a wired iPhone; worth trying lower if the link drops after connecting | from the next connection |
+| Disconnect delay: 0 to 30 s, 5 by default | `offdelay_s`, from the car switched off to CarPlay's disconnect | at once |
+| CIC messages over CarPlay | `popups` 0 (default), 1, see [below](#cic-messages-over-carplay) | after a restart of the CIC |
+| Reconnect now (Connect without a session) | | ends the session and connects the same phone again, with the new settings |
+
+`settings.txt` is written beside the old one and renamed, lines of other keys stay, and a missing or impossible value is
+the default. It also has `name`, the car's name on the iPhone (`BMW`; 1 to 31 ASCII characters), which no page changes yet.
+The files of earlier versions (`maxfps.txt`, `drive.txt`, `charge.txt`, `offdelay.txt`, `popups.on`, `name.txt`) are taken
+over at the first start and deleted once `settings.txt` has been read back with them. While an experiment's `res.txt` or
+`field50.on` is there, which bring a frame rate of their own, the Frame rate row says so instead of a number. The rows
+and pages are in `cpl_settings_hmi.h`; CPPlugin.so hands actions 700 to 739 on without knowing them, so a new one needs
+no change on the flash.
 
 The tick is how the setting really is: if its file cannot be written or removed, the setting and its tick stay as they
 were and the line under the rows says "Not saved". If auto-open cannot run, its row says why: "Auto-open (crash)",
-"(noHMI)", "(noUSB)" or "(pause)"; after a crash and while paused its tick is off. Auto-open is the
-same switch as **Auto-open** in the install menu's **Config**. Everything else is set from the stick (the install menu or
-`CPLSET/`). A stick installed later also sets these two: `autostart.off` as the stick has it, `logs.on` only when
-the stick has it.
+"(noHMI)", "(noUSB)" or "(pause)"; after a crash and while paused its tick is off. Auto-open, the
+driver's side and the disconnect delay are also in the install menu's **Config**. A later install changes none of these.
 
 The page is a plain RHMI state. Its rows are `checkbox` components: `model` is a `raBoolModel` (the tick, sent with
 `PluginApp::updateModel(unsigned, bool)`), `textModel` the text. HmiMain does not move the tick when a row is pushed, it
@@ -498,9 +518,8 @@ that `updateModel`, a row that is on has a `*` before its name.
 
 ## CIC messages over CarPlay
 
-An empty file `popups.on` in `CPLSET/` on the stick lets the CIC's own popups (Check Control messages, "Ignition
-switched on!", an incoming call) show over CarPlay. It is a switch: the installer copies it to
-`/mnt/hbdebug/cpl/` and removes it from there when the stick no longer has it. Off by default. While it is on and a
+**Settings > CIC messages over CarPlay** lets the CIC's own popups (Check Control messages, "Ignition switched on!", an
+incoming call) show over CarPlay. Off by default; a change applies after the CIC has restarted. While it is on and a
 CarPlay session is on screen:
 
 - HmiMain's menu layer stays shown above the CarPlay picture, so its popups draw over it.
@@ -536,7 +555,27 @@ records both language numbers and every request, answer and page update.
 
 ## Phones
 
-**Apple CarPlay > Phones** lists the phones paired for wireless CarPlay, in the order they are called: the main phone (if one is chosen), then the one used last, then the rest. Press a phone to connect it now, make it the main phone or remove it; "Add a phone" calls nobody until a new one has paired. A phone that is removed must also forget the car before it can pair again. The list is `/mnt/hbdebug/cpl/state/bt_bonds.txt`. By cable the phone that is plugged in is used.
+**Apple CarPlay > Phones** lists the phones paired for wireless CarPlay, in the order they are called: the main phone (if one is chosen), then the one used last, then the rest. Press a phone to connect it now, make it the main phone or remove it; "Add a phone" calls nobody until a new one has paired.
+
+![The Phones page with the default icon (emulator, invented names)](docs/img/phones.png)
+
+Each phone is a row with a phone icon and its name; up to 16, all that the Bluetooth stack keeps. "(main)" marks the main phone, "(last)" the one used last if it is another; a long name is shortened so that these stay readable. The icon is drawn by `tools/phone_icon.py` at build time; on a CIC that cannot show it the rows have only their text, and on one that cannot hide the unused rows the page is a plain list. It can be [your own](#your-own-icon-cplsetphonepng).
+
+With another phone connected, the button is **Switch to this phone**: the session ends, everything of it closes, then only the chosen phone is called (the others are kept out meanwhile), and the status line says "Switching to ...". The list marks the connected phone, and the one being called. If the new session cannot start, the status line gives its reason ("Invalid Certificate"). If the phone does not answer within a minute, or the closing or the dongle fails, the status line says so and nothing is connected; Disconnect stops it at any time. An iPhone on the cable always comes first: the button then says to unplug it, and the running session stays. (Not yet tried in a car.)
+
+ A phone that is removed must also forget the car before it can pair again. The list is `/mnt/hbdebug/cpl/state/bt_bonds.txt`. By cable the phone that is plugged in is used.
+
+### Your own icon (`CPLSET/phone.png`)
+
+To have another picture before the names, put it on the stick as `CPLSET/phone.png` and install. (Building the stick yourself: `cpl/stick/CPLSET/phone.png` goes onto it, is git-ignored and is left out of the release zip.)
+
+- **Format:** PNG, 8-bit RGBA (with transparency), not interlaced, under 32 KB, 16 to 48 pixels each way.
+- **Size:** 40 x 40 is best, white on transparent. Leave the upper 10 lines empty and draw in the lower 30: the CIC puts the picture a little higher than the text, and the frame around the chosen row cuts off its first lines.
+- **When:** after the restart at the end of the install; the CIC reads it once, when Phones is first opened.
+- It stays through later installs from a stick without `CPLSET/phone.png` (on the car it is `/mnt/hbdebug/cpl/phone_own.png`, apart from the default `phone.png`). A file that is no such PNG is not used: `CPLINSTALL.TXT` or, with logging on, `plugin.log` says why, and the icon from before or the default is shown.
+- **Back to the default:** an empty file `CPLSET/phone.default` on the stick at an install. Delete it before you install an icon of your own again. Uninstalling removes both.
+
+This project ships no Apple artwork. You are responsible for having the right to use the image you put there.
 
 ## Android Auto on the same CIC
 

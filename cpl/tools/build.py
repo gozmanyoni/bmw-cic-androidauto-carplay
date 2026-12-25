@@ -25,7 +25,7 @@ Usage:  python3 cpl/tools/build.py [--out DIR] [--no-blob]    (DIR defaults to c
 Result: DIR/usb/                    copy its contents to the root of a FAT32 USB stick:
           copie_scr.sh              encoded CarPlay installer (cpl/installer/copie_scr.plain.sh)
           CPL/                      CPPlugin.so, libcicplay.so, auxsrc, cicaalive, dspload,
-                                    CPPlugin.xml, CPPlugin.manifest, install.sh, fw/, h264blob*.bin
+                                    CPPlugin.xml, CPPlugin.manifest, phone.png, install.sh, fw/, h264blob*.bin
           CPLSET/                   settings from cpl/stick/CPLSET/
           ICONS/                    OEM exit icons from ICONS_DIR
           MFI/                      MFi identity from MFI_DIR (when set; not in the zip)
@@ -59,6 +59,7 @@ DSP_BUILD = Path(os.environ.get('DSP_BUILD') or REPO / ('build/dsp-staget' if ST
 # FNV-1a 32 of the data), then blob.bin. dspload (cpl/src/dsp/dspload) checks all of it.
 BLOB_FILE_MAGIC, BLOB_FILE_FORMAT = 0x42504141, 1
 BLOB_HDR_MAGIC, BLOB_HDR_VERSIONS = 0x42435641, (1, 2)   # 'AVCB'; versions dspload accepts
+OWN_ICON = 'CPLSET/phone.png'   # the user's icon for the Phones page (cpl/stick/, git-ignored)
 DSP_IMAGES = ('2356132', '2363004', '2362340', '2362232', '2026684')
 
 
@@ -512,6 +513,10 @@ def main():
     for name in ('CPPlugin.xml', 'CPPlugin.manifest'):
         shutil.copyfile(SRC / 'plugin' / name, pay / name)
 
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import phone_icon  # noqa: E402
+    phone_icon.write(pay / 'phone.png')
+
     fw_files = [REALTEK_FW / name for name in REALTEK_FW_FILES]
     missing = [f.name for f in fw_files if not f.is_file()]
     if missing:
@@ -551,6 +556,8 @@ def main():
     print(f'  ICONS/         {len(icon_files)} file(s): {", ".join(f.name for f in icon_files)}')
 
     shutil.copytree(ROOT / 'stick/CPLSET', usb / 'CPLSET')
+    if (usb / OWN_ICON).exists():
+        print('  CPLSET/        phone.png: your own icon (on this stick only, not in the zip)')
 
     (usb / 'VERSION').write_text(cp_ver + '\n')
     cpl_inst = (ROOT / 'installer/cpl_install.sh').read_text()
@@ -563,12 +570,12 @@ def main():
 
     check_no_host_paths(usb, out)
 
-    # The release zip is the stick without MFI/ (kept in out/usb/ only).
+    # The release zip is the stick without MFI/ and without the builder's own icon (kept in out/usb/ only).
     rel = out / f'cic_cpl-{cp_ver}{"-staget" if STAGET else ""}.zip'
     with zipfile.ZipFile(rel, 'w', zipfile.ZIP_DEFLATED) as z:
         for f in sorted(usb.rglob('*')):
             rel_parts = f.relative_to(usb).parts
-            if not f.is_file() or rel_parts[0] == 'MFI':
+            if not f.is_file() or rel_parts[0] == 'MFI' or f == usb / OWN_ICON:
                 continue
             z.write(f, f.relative_to(usb).as_posix())
         z.write(ROOT / 'LICENSE', 'LICENSE')
