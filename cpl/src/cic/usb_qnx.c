@@ -109,6 +109,21 @@
 /* The second time. */
 #define PORT_OFF_LONG_MS 3000
 #define PORT_BACK_LONG_MS 12000
+/* At full speed (12 Mbit/s, on an OHCI controller): the largest bulk IN transfer. devu-ohci.so moves up to 8 KB with one
+ * transfer descriptor, within two pages of memory (its OHCI_Capabilities); io-usb makes a chain of them of a longer
+ * transfer, and a short packet then ends only its own descriptor: the phone's next block would go into the rest of the
+ * same transfer, which ends with it. So one descriptor each: whole packets of 64 that fit when the buffer starts within
+ * the first 64 bytes of a page, as usbd_alloc's do. */
+#define FS_IN 8128
+#define TD_SPAN 8192
+#define PAGE_MASK 4095u
+/* The phone's port goes to the companion this often per open, the phone has this long to come back there, and then this
+ * long to come back at high speed before its port's power is switched. */
+#define FS_TRIES 2
+#define FS_BACK_MS 10000
+#define FS_AWAY_MS 6000
+/* The phone comes back from our own switch back this long after a session, not as a new one. */
+#define FS_QUIET_MS 10000
 /* For another io-usb client (the CIC's media launcher takes each Apple device as it comes) to let go of the phone:
  * attaching is tried again every 250 ms for this long before the open gives up. */
 #define BUSY_FOR_MS 10000
@@ -191,7 +206,23 @@ static volatile unsigned g_outs[2];         /* completed bulk OUT: NCM, usbmux (
 static int64_t g_out_since[2];              /* under g_mx: since when a write is out, as g_outs; 0: none */
 static int64_t g_stalled_at;                /* under g_mx: when a write that had been out for STALL_MS ended with an error */
 static unsigned g_hangs, g_moved;           /* under g_mx: hangs, and those that ended with data moving again */
-static size_t g_in_size;                    /* CP_USB_SMALL_IN, or 0 */
+static size_t g_in_size;                    /* CP_USB_SMALL_IN or FS_IN, or 0 */
+static volatile uint32_t g_in_bytes[2], g_out_bytes[2];   /* NCM, usbmux; each by one thread at a time */
+static volatile int g_slow;                 /* the open phone runs at full speed: an OHCI has it, the EHCI shows nothing */
+
+/* CPL_USBFS_ON: the phone's port is with the companion controller. Under g_mx but for the opening thread's own reads. */
+static struct {
+    int on;                                 /* we gave it away and have not taken it back */
+    int port;
+    usbd_device_instance_t was;             /* the phone on the EHCI's bus: io-usb may go on listing it there */
+    int came_up;                            /* CarPlay was there */
+    int told_no;                            /* cp_usb_qnx_no_carplay() */
+    int64_t quiet_until;                    /* see FS_QUIET_MS, 0: not */
+    int (*cancelled)(void);
+} g_fs;
+static volatile int g_fs_no;                /* it did not work: high speed until HmiMain restarts */
+static volatile int g_fs_failed;            /* cp_usb_qnx_slow_failed() */
+static volatile int g_fs_back;              /* the port came back from the companion, the phone not yet seen */
 
 static pthread_mutex_t g_cb_lock = PTHREAD_MUTEX_INITIALIZER;   /* held while arrived runs */
 static void (*g_arrived)(void *user);
@@ -209,7 +240,7 @@ static int same_dev(const usbd_device_instance_t *a, const usbd_device_instance_
 /* libusbdi's thread: record, log, tell the watcher once per attached phone. */
 static void on_insert(struct usbd_connection *c, usbd_device_instance_t *in)
 {
-    int i, fresh = 1;
+    int i, fresh = 1, quiet;
     (void)c;
     if (!IS_PHONE(in->ident.vendor, in->ident.device)) {
         LOGD(TAG, "insert %04x:%04x (not an iPhone) ignored", (unsigned)in->ident.vendor,
@@ -224,8 +255,13 @@ static void on_insert(struct usbd_connection *c, usbd_device_instance_t *in)
         g_inst[g_ninst++] = *in;
     if (in->path == g_dead_inst.path)
         g_inserts++;
-    if (fresh)
+    if (fresh && !(g_fs.on && in->path == g_fs.was.path)) {
         g_unrecovered = 0;
+        g_fs_back = 0;
+    }
+    quiet = g_fs.quiet_until && now_ms() < g_fs.quiet_until;
+    if (fresh)
+        g_fs.quiet_until = 0;
     pthread_mutex_unlock(&g_mx);
     LOGI(TAG, "insert path=%u devno=%u gen=%u %04x:%04x class=%02x/%02x/%02x cfg=%u if=%u alt=%u",
          (unsigned)in->path, (unsigned)in->devno, (unsigned)in->generation,
@@ -237,6 +273,10 @@ static void on_insert(struct usbd_connection *c, usbd_device_instance_t *in)
     if (!IS_IPHONE(in->ident.vendor, in->ident.device)) {
         LOGI(TAG, "%04x:%04x is no iPhone id: auto-open leaves it alone", (unsigned)in->ident.vendor,
              (unsigned)in->ident.device);
+        return;
+    }
+    if (quiet) {
+        LOGI(TAG, "the iPhone is back from full speed: not a new one");
         return;
     }
     pthread_mutex_lock(&g_cb_lock);
@@ -383,14 +423,14 @@ static void conn_put(void)
     pthread_mutex_unlock(&g_conn_lock);
 }
 
-/* The first iPhone in the table that is not skip; among its interfaces the
- * lowest numbered (what libcicaa attaches). */
+/* The first iPhone in the table that is not skip, nor what io-usb still lists on the EHCI's bus while the companion has
+ * the phone; among its interfaces the lowest numbered (what libcicaa attaches). */
 static int pick_phone(usbd_device_instance_t *out, const usbd_device_instance_t *skip)
 {
     int i, found = 0;
     pthread_mutex_lock(&g_mx);
     for (i = 0; i < g_ninst; i++) {
-        if (skip && same_dev(&g_inst[i], skip))
+        if ((skip && same_dev(&g_inst[i], skip)) || (g_fs.on && g_inst[i].path == g_fs.was.path))
             continue;
         if (!found) {
             *out = g_inst[i];
@@ -617,6 +657,10 @@ static void hang_evidence(const char *when, int quick)
     }
     guard_evidence();
     cp_ehci_log(when);
+    if (g_slow) {
+        cp_hangrec(CP_LOG_INFO, TAG, "at full speed: the EHCI has nothing to do with it");
+        return;
+    }
     cp_ehci_log_chip(when);
     cp_ehci_log_queues(quick);
 }
@@ -755,7 +799,7 @@ static int cycle_port(int off_ms, int back_ms, int (*cancelled)(void))
     removals = g_removals;
     pthread_mutex_unlock(&g_mx);
     LOGW(TAG, "USB hangs: switching the port off for %d ms and on", off_ms);
-    rc = cp_ehci_port_cycle(off_ms);
+    rc = g_fs_back ? cp_ehci_port_cycle_one(g_fs.port, off_ms) : cp_ehci_port_cycle(off_ms);
     pthread_mutex_lock(&g_mx);
     inserts = g_inserts;                 /* one reported while the port was off is from before */
     g_unrecovered = 1;
@@ -814,6 +858,91 @@ static int cycle_port(int off_ms, int back_ms, int (*cancelled)(void))
     }
     LOGW(TAG, "the iPhone did not come back (%s)", g_dead ? "no removal reported" : "removed, not inserted again");
     return -1;
+}
+
+/* ---------------- the phone at full speed (CPL_USBFS_ON) ---------------- */
+
+/* Takes the phone's port back from the companion: the phone comes back at high speed. Nothing may be attached. */
+static void fs_end(const char *why)
+{
+    int port, has;
+    pthread_mutex_lock(&g_mx);
+    if (!g_fs.on) {
+        pthread_mutex_unlock(&g_mx);
+        return;
+    }
+    port = g_fs.port;
+    pthread_mutex_unlock(&g_mx);
+    has = cp_ehci_companion_has(port);
+    LOGI(TAG, "full speed ends (%s): %s", why, has == 1 ? "the port goes back to the EHCI, the iPhone will come back at "
+                                                          "high speed" : "nothing on the companion's port");
+    pthread_mutex_lock(&g_mx);
+    g_fs.on = 0;
+    g_fs.quiet_until = has == 1 ? now_ms() + FS_QUIET_MS : 0;
+    g_ninst = 0;                         /* what comes back is reported anew */
+    if (g_dead)
+        g_hung_gone = 1;                 /* it leaves by our doing, but the session ended by the hang */
+    g_dead = 0;
+    g_dead_inst = g_fs.was;
+    g_unrecovered = 1;
+    g_fs_back = 1;
+    pthread_mutex_unlock(&g_mx);
+    (void)cp_ehci_port_back(port);
+}
+
+/* It does not work: high speed for the rest of this process. */
+static void fs_give_up(const char *why)
+{
+    LOGW(TAG, "full speed does not work here (%s): high speed until HmiMain restarts", why);
+    g_fs_no = 1;
+    fs_end(why);
+}
+
+/* A port an earlier process left with the companion goes back first. */
+static void fs_left(void)
+{
+    int port = cp_ehci_companion_left();
+    if (port < 0 || g_fs.on)
+        return;
+    LOGW(TAG, "full speed: an earlier process ended while the companion had port %d", port);
+    if (cp_ehci_port_back(port) == 0)
+        sleep_ms(500);                   /* io-usb looks at its ports every 100 ms */
+}
+
+/* The phone in, on the EHCI's bus and not attached, goes to the companion. 1 = it is on its way there, 0 = it comes back at
+ * high speed, -1 = left as it is. */
+static int fs_begin(const usbd_device_instance_t *in, int (*cancelled)(void))
+{
+    int port = -1, rc;
+    if (in->devno != 1) {
+        LOGW(TAG, "full speed: the iPhone is device %u of its bus, not on a port of the CIC's own: left at high speed",
+             (unsigned)in->devno);
+        return -1;
+    }
+    LOGI(TAG, "full speed (" CPL_USBFS_ON "): the iPhone is in CarPlay mode, nothing but its control pipe was open: "
+              "handing its port over");
+    pthread_mutex_lock(&g_mx);
+    g_fs.was = *in;
+    g_fs.on = 1;                         /* before it leaves: what io-usb still lists there is not looked at */
+    g_fs.port = -1;
+    g_fs.came_up = g_fs.told_no = 0;
+    g_fs.quiet_until = 0;
+    g_fs.cancelled = cancelled;
+    g_ninst = 0;
+    pthread_mutex_unlock(&g_mx);
+    rc = cp_ehci_to_companion(&port);
+    pthread_mutex_lock(&g_mx);
+    g_fs.port = port;
+    if (rc != 1)
+        g_fs.on = 0;
+    if (rc == 0) {
+        g_dead_inst = *in;
+        g_unrecovered = g_fs_back = g_ninst == 0;
+    }
+    pthread_mutex_unlock(&g_mx);
+    if (rc == -1)
+        (void)conn_renew();              /* lists it again */
+    return rc;
 }
 
 /* What recover_usb() has tried in this open. */
@@ -1175,8 +1304,25 @@ static int xfer_result(struct xfer *x)
 static void in_done(struct xfer *x, int got)
 {
     g_last_in = (uint32_t)now_ms();
-    if (x->log)
+    if (x->log) {
         in_log_add(x->log, g_last_in, (uint32_t)got);
+        if (x->log >= g_in_log && x->log < g_in_log + 2)
+            g_in_bytes[x->log - g_in_log] += (uint32_t)got;
+    }
+}
+
+/* May a bulk IN of size bytes go into buf? At full speed only as one transfer descriptor (FS_IN). */
+static int in_fits(const struct xfer *x, const uint8_t *buf, size_t size)
+{
+    uint32_t phys;
+    if (x->mps >= 512)
+        return 1;
+    phys = phys_of(buf);
+    if (phys && (phys & PAGE_MASK) + size <= TD_SPAN)
+        return 1;
+    LOGE(TAG, "%s: at full speed a read of %lu bytes at physical %08x would take more than one transfer descriptor: refused",
+         x->name, (unsigned long)size, (unsigned)phys);
+    return 0;
 }
 
 /* Aborts a submitted URB. 0 if it ended, -1 if it is still out (then x must
@@ -1354,6 +1500,10 @@ static int in_setup(struct xfer *x, size_t size, const char **mode)
         x->ib[i].buf = (uint8_t *)(((uintptr_t)x->ib[i].mem + OC_LINE - 1) & ~(uintptr_t)(OC_LINE - 1));
         x->ib[i].view = x->ib[i].buf;
         guard_add(x->ib[i].buf + size, x->name, i, size);
+        if (!in_fits(x, x->ib[i].buf, size)) {
+            in_free(x);
+            return -1;
+        }
     }
     x->cached = 0;
 #if IN_ALIAS
@@ -1605,7 +1755,11 @@ static int out_wait(struct qdev *q, struct xfer *x)
     int before = 0;
     if (xfer_wait(x, OUT_LOOK_MS))
         return 1;
-    while (!q->gone) {
+    /* At full speed an OHCI has the phone: none of the EHCI's hangs, only a plain limit. */
+    while (g_slow && !q->gone && now_ms() - t0 < OUT_TIMEOUT_MS)
+        if (xfer_wait(x, OUT_AGAIN_MS))
+            return 1;
+    while (!g_slow && !q->gone) {
         int ms = (int)(now_ms() - t0), stood = ms - before >= OUT_STOOD_MS, sure;
         unsigned n;
         if (ms >= OUT_TIMEOUT_MS && !stood)
@@ -1699,8 +1853,10 @@ static int bulk_out(struct qdev *q, struct xfer *x, const uint8_t *data, size_t 
             return -1;
         }
         g_last_out = (uint32_t)now_ms();
-        if (x->outs)
+        if (x->outs) {
             ++*x->outs;
+            g_out_bytes[x->outs - g_outs] += (uint32_t)n;
+        }
     }
     unstick_told();
     return 0;
@@ -1744,7 +1900,7 @@ static int bulk_in(struct xfer *x, uint8_t *out, size_t cap, int timeout_ms)
             if (x->guard)
                 guard_del(x->buf + x->guard);
             x->guard = 0;
-            if (xfer_room(x, req + IN_GUARD) != 0)
+            if (xfer_room(x, req + IN_GUARD) != 0 || !in_fits(x, x->buf, req))
                 return -1;
             x->guard = req;
             guard_add(x->buf + req, x->name, 0, req);
@@ -2055,12 +2211,24 @@ static int u_read(struct cp_usb *b, uint8_t *buf, size_t cap, int timeout_ms)
 static void u_free(struct cp_usb *b)
 {
     struct qusb *u = (struct qusb *)b;
+    int gone = u->q->gone && !g_dead;
     xfer_close(u->in);
     xfer_close(u->out);
     if (u->mq)
         q_put(u->mq);
     q_put(u->q);
     free(u);
+    if (!g_fs.on)
+        return;
+    if (g_fs.came_up || gone || (!g_fs.told_no && g_fs.cancelled && g_fs.cancelled())) {
+        fs_end("the session's end");
+        return;
+    }
+    fs_give_up("CarPlay did not come up");
+    if (g_fs.told_no)
+        g_hung_gone = 1;
+    else
+        g_fs_failed = 1;
 }
 
 /* ---------------- cp_usb_ncm ---------------- */
@@ -2346,9 +2514,10 @@ static struct cp_usb *finish_open(struct qdev *q, const struct cfg_info *f,
     if (!u)
         goto fail;
     u->q = q;
-    g_in_size = access(CPL_USBSMALL_OFF, F_OK) == 0 ? 0 : CP_USB_SMALL_IN;
-    LOGI(TAG, "bulk IN transfers of up to %d bytes%s", g_in_size ? CP_USB_SMALL_IN : 16384,
-         g_in_size ? "" : " (" CPL_USBSMALL_OFF ")");
+    g_slow = f->mux_in.mps < 512;
+    g_in_size = g_slow ? FS_IN : access(CPL_USBSMALL_OFF, F_OK) == 0 ? 0 : CP_USB_SMALL_IN;
+    LOGI(TAG, "%s speed: bulk IN transfers of up to %d bytes%s", g_slow ? "full" : "high",
+         g_in_size ? (int)g_in_size : 16384, g_in_size ? "" : " (" CPL_USBSMALL_OFF ")");
     g_outs[0] = g_outs[1] = 0;
     g_in_log[0].n = 0;                   /* else the last session's, if NCM does not start */
     pthread_mutex_lock(&g_mx);
@@ -2403,6 +2572,7 @@ static struct cp_usb *finish_open(struct qdev *q, const struct cfg_info *f,
             LOGW(TAG, "NCM: no usable iMACAddress (index %d, %u characters)", f->mac_index, cp_log_len(mac));
         n->base.max_segment = f->max_segment ? f->max_segment : 1514;
         n->base.in_size = g_in_size;
+        n->base.in_most = g_slow ? FS_IN : 0;
         n->base.control = n_control;
         n->base.start = n_start;
         n->base.write = n_write;
@@ -2450,11 +2620,13 @@ fail:
     return NULL;
 }
 
-struct cp_usb *cp_usb_qnx_open(int64_t deadline_ms, int (*cancelled)(void), struct cp_usb_ncm **ncm)
+static struct cp_usb *open_phone(int64_t deadline_ms, int (*cancelled)(void), struct cp_usb_ncm **ncm)
 {
     usbd_device_instance_t in, skip, scanned;
+    int fs_tries = 0, fs_over = 0;           /* fs_over: full speed was tried and ended just now */
+    int64_t fs_until = 0, fs_back_at = 0;    /* the phone has to be at full speed by then; came back from it then */
     int requested = 0, skipping = 0, announced = 0, told_no_ncm = 0, last_err = 0, have_scanned = 0;
-    int step = TRIED_NONE, listed, timed_out;    /* step: recover_usb's */
+    int step = TRIED_NONE, listed, timed_out, i;    /* step: recover_usb's */
     int64_t skip_since = 0, scanned_at = 0, busy_since = 0;    /* busy_since: the first EBUSY of a run of them */
     if (ncm)
         *ncm = NULL;
@@ -2482,6 +2654,7 @@ struct cp_usb *cp_usb_qnx_open(int64_t deadline_ms, int (*cancelled)(void), stru
     }
     memset(&skip, 0, sizeof(skip));
     memset(&scanned, 0, sizeof(scanned));
+    fs_left();
     /* The last session ended that way and the phone did not come back. */
     if (step < TRIED_IO_USB && (g_down || (g_dead && still_dead()) || still_unrecovered())) {
         if (recover_usb(&step, cancelled) != 0) {
@@ -2494,6 +2667,37 @@ struct cp_usb *cp_usb_qnx_open(int64_t deadline_ms, int (*cancelled)(void), stru
     for (;;) {
         if (skipping && (!table_has(&skip) || now_ms() - skip_since > 5000))
             skipping = 0;    /* the pre-switch phone is gone (or 5 s passed): look at all */
+        if (g_fs.on) {
+            if (cp_ehci_companion_has(g_fs.port) == 0) {    /* unplugged, or io-usb took it back */
+                fs_end("the EHCI has the port again");
+                fs_over = 1;
+            } else if (now_ms() >= fs_until) {
+                fs_give_up("the iPhone was not back and usable at full speed in time");
+                fs_over = 1;
+            }
+        }
+        if (fs_over) {
+            fs_over = 0;
+            g_hung_gone = 0;             /* not a session's */
+            sleep_ms(300);               /* what is still reported on the companion's bus is going */
+            pthread_mutex_lock(&g_mx);
+            for (i = 0; i < g_ninst; i++)
+                if (g_inst[i].path != g_fs.was.path)
+                    g_inst[i--] = g_inst[--g_ninst];
+            pthread_mutex_unlock(&g_mx);
+            fs_back_at = now_ms();
+            requested = skipping = have_scanned = announced = told_no_ncm = 0;    /* the mode is asked for again if need be */
+            if (deadline_ms < now_ms() + AFTER_RESTART_MS && !nothing_plugged_in())
+                deadline_ms = now_ms() + AFTER_RESTART_MS;
+        } else if (fs_back_at && !g_fs_back) {
+            fs_back_at = 0;
+        } else if (fs_back_at && now_ms() - fs_back_at >= FS_AWAY_MS) {
+            fs_back_at = 0;
+            if (cp_ehci_connected() == 1 && cycle_port(PORT_OFF_MS, PORT_BACK_MS, cancelled) == 0)
+                g_unrecovered = 0;
+            if (deadline_ms < now_ms() + AFTER_RESTART_MS)
+                deadline_ms = now_ms() + AFTER_RESTART_MS;
+        }
         listed = pick_phone(&in, skipping ? &skip : NULL);
         if (!listed)
             busy_since = 0;    /* unplugged while held: a later EBUSY starts a new run */
@@ -2536,7 +2740,19 @@ struct cp_usb *cp_usb_qnx_open(int64_t deadline_ms, int (*cancelled)(void), stru
                 scanned = in;
                 have_scanned = 1;
                 scanned_at = now_ms();
-                if (dd && best.value > 0 && (best.mux_out.mps < 512 || best.mux_in.mps < 512) &&
+                if (g_fs.on && (!best.value || best.mux_in.mps >= 512)) {
+                    q_put(q);
+                    fs_give_up(best.value ? "it is at high speed on the companion's bus" :
+                                            "it came back without a CarPlay configuration");
+                    fs_over = 1;
+                    continue;
+                }
+                if (g_fs.on && in.config != (_uint32)best.value)
+                    fs_until = now_ms() + FS_BACK_MS;    /* for its configuration */
+                if (g_fs.on || (best.value > 0 && best.mux_in.mps < 512 && access(CPL_USBFS_ON, F_OK) == 0))
+                    LOGI(TAG, "the iPhone is at full speed (path=%u, usbmux packets %u/%u)%s", (unsigned)in.path,
+                         (unsigned)best.mux_out.mps, (unsigned)best.mux_in.mps, g_fs.on ? "" : ", not by our doing");
+                else if (dd && best.value > 0 && (best.mux_out.mps < 512 || best.mux_in.mps < 512) &&
                     step < TRIED_IO_USB) {
                     LOGW(TAG, "iPhone path=%u is at full speed (usbmux packets %u/%u, OHCI instead of EHCI): "
                               "restarting io-usb",
@@ -2552,6 +2768,29 @@ struct cp_usb *cp_usb_qnx_open(int64_t deadline_ms, int (*cancelled)(void), stru
                     if (deadline_ms < now_ms() + AFTER_RESTART_MS)
                         deadline_ms = now_ms() + AFTER_RESTART_MS;
                     requested = skipping = have_scanned = announced = 0;
+                    continue;
+                }
+                /* The safest point for it: the phone has come back in CarPlay mode (which the change of controller
+                 * should not end, as its power stays on), and nothing but its control pipe is open. Later its
+                 * interfaces are attached and transfers are out, earlier the mode request would take it off the
+                 * companion's port again. */
+                if (dd && best.value > 0 && best.mux_in.mps >= 512 && !g_fs_no && fs_tries < FS_TRIES &&
+                    access(CPL_USBFS_ON, F_OK) == 0 && !(cancelled && cancelled())) {
+                    int rc;
+                    q_put(q);
+                    fs_tries++;
+                    rc = fs_begin(&in, cancelled);
+                    fs_until = now_ms() + FS_BACK_MS;
+                    fs_back_at = 0;
+                    fs_over = rc == 0;
+                    if (rc == -1)
+                        fs_tries = FS_TRIES;
+                    else if (rc == 0 && fs_tries == FS_TRIES)
+                        fs_give_up("the port does not stay with the companion");
+                    if (deadline_ms < now_ms() + AFTER_RESTART_MS)
+                        deadline_ms = now_ms() + AFTER_RESTART_MS;
+                    have_scanned = skipping = 0;
+                    sleep_ms(250);
                     continue;
                 }
                 if (dd && best.value > 0 && in.config != (_uint32)best.value) {
@@ -2570,6 +2809,11 @@ struct cp_usb *cp_usb_qnx_open(int64_t deadline_ms, int (*cancelled)(void), stru
                         LOGI(TAG, "iPhone switched from configuration %u to %d", (unsigned)in.config,
                              best.value);
                     q_put(q);
+                    if (rc != EOK && g_fs.on) {
+                        fs_give_up("its configuration cannot be selected");
+                        fs_over = 1;
+                        continue;
+                    }
                     if (rc != EOK)
                         break;
                     if (conn_renew() != 0)
@@ -2583,6 +2827,11 @@ struct cp_usb *cp_usb_qnx_open(int64_t deadline_ms, int (*cancelled)(void), stru
                     struct cp_usb *u;
                     g_open_hung = 0;
                     u = finish_open(q, &best, dd, ncm);
+                    if (!u && g_fs.on) {
+                        fs_give_up("it could not be opened");
+                        fs_over = 1;
+                        continue;
+                    }
                     if (u || !g_open_hung || step == TRIED_IO_USB) {
                         if (u) {
                             g_unrecovered = 0;
@@ -2647,6 +2896,17 @@ struct cp_usb *cp_usb_qnx_open(int64_t deadline_ms, int (*cancelled)(void), stru
     return NULL;
 }
 
+struct cp_usb *cp_usb_qnx_open(int64_t deadline_ms, int (*cancelled)(void), struct cp_usb_ncm **ncm)
+{
+    struct cp_usb *u;
+    g_slow = 0;
+    g_fs_failed = 0;
+    u = open_phone(deadline_ms, cancelled, ncm);
+    if (!u)
+        fs_end("the open's end");
+    return u;
+}
+
 /* ---------------- watch ---------------- */
 
 int cp_usb_qnx_watch_start(void (*arrived)(void *user), void *user)
@@ -2658,6 +2918,7 @@ int cp_usb_qnx_watch_start(void (*arrived)(void *user), void *user)
     g_arrived_user = user;
     pthread_mutex_unlock(&g_cb_lock);
     if (!g_watching) {
+        fs_left();
         if (conn_get() == 0) {
             g_watching = 1;
         } else {
@@ -2716,6 +2977,8 @@ void cp_usb_qnx_counts(struct cp_usb_qnx_counts *c)
 {
     c->in = g_in_log[0].n + g_in_log[1].n;
     c->out = g_outs[0] + g_outs[1];
+    c->in_bytes = g_in_bytes[0] + g_in_bytes[1];
+    c->out_bytes = g_out_bytes[0] + g_out_bytes[1];
     pthread_mutex_lock(&g_mx);
     c->hangs = g_hangs;
     c->moved = g_moved;
@@ -2730,8 +2993,32 @@ int cp_usb_qnx_apple_present(void)
     for (i = 0; i < g_ninst; i++)
         if (IS_IPHONE(g_inst[i].ident.vendor, g_inst[i].ident.device))
             n++;
+    if (!n && g_fs.quiet_until && now_ms() < g_fs.quiet_until)
+        n = 1;                           /* on its way back from full speed */
     pthread_mutex_unlock(&g_mx);
     return n > 0;
+}
+
+int cp_usb_qnx_slow(void)
+{
+    return g_slow;
+}
+
+void cp_usb_qnx_came_up(void)
+{
+    g_fs.came_up = 1;
+}
+
+void cp_usb_qnx_no_carplay(void)
+{
+    g_fs.told_no = 1;
+}
+
+int cp_usb_qnx_slow_failed(void)
+{
+    int f = g_fs_failed;
+    g_fs_failed = 0;
+    return f;
 }
 
 #else /* !__QNX__ */
@@ -2789,6 +3076,24 @@ void cp_usb_qnx_on_restart(void (*hook)(int up))
 void cp_usb_qnx_counts(struct cp_usb_qnx_counts *c)
 {
     memset(c, 0, sizeof(*c));
+}
+
+int cp_usb_qnx_slow(void)
+{
+    return 0;
+}
+
+void cp_usb_qnx_came_up(void)
+{
+}
+
+void cp_usb_qnx_no_carplay(void)
+{
+}
+
+int cp_usb_qnx_slow_failed(void)
+{
+    return 0;
 }
 
 #endif

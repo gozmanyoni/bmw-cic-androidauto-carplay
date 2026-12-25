@@ -49,6 +49,21 @@ int cp_ehci_port_owned(void);
 /* Takes the power from the EHCI ports with something on them for off_ms: io-usb should report the phone removed and
  * then inserted. 0 = switched off and on, -1 = not possible. */
 int cp_ehci_port_cycle(int off_ms);
+/* The same for one port alone. */
+int cp_ehci_port_cycle_one(int port, int off_ms);
+
+/* Gives the iPhone's port to its companion OHCI controller: the phone comes back there at full speed (12 Mbit/s). Only
+ * if exactly one port is in use, with a high-speed device running on it, and io-usb runs the companion. Every step is logged.
+ * No transfer may be out to the phone. 1 = the companion has *port, 0 = it does not stay there: the phone comes back on
+ * the EHCI, -1 = not tried, the phone stays as it is. */
+int cp_ehci_to_companion(int *port);
+/* Who has the port: 1 = the companion, with something on it, 2 = the companion, with nothing on it (yet), 0 = the EHCI,
+ * -1 = not known. */
+int cp_ehci_companion_has(int port);
+/* Takes the port back (the phone then comes back at high speed): 0, also if the EHCI had it already, or -1. */
+int cp_ehci_port_back(int port);
+/* The port an earlier process gave to the companion and did not take back (it was killed; the note is in RAM), else -1. */
+int cp_ehci_companion_left(void);
 
 /* Reads the program and command line of the running io-usb and looks whether it could be started with them again
  * (logged): 0, or -1 if not, or if it does not run. */

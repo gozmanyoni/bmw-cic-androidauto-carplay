@@ -1799,6 +1799,7 @@ static void cpu_log(const struct cpu_mark *a, const struct cpu_mark *b)
 struct usb_sum {
     long long ns, idle_ns, proc_ns, next_ns;
     unsigned in, out;            /* transfers in that time */
+    unsigned long long in_bytes, out_bytes;
     struct cp_usb_qnx_counts at;
 };
 
@@ -1813,6 +1814,13 @@ static void usb_sum_add(struct usb_sum *u, const struct cpu_mark *a, const struc
         u->proc_ns += b->proc_ns - a->proc_ns;
         u->in += c.in - u->at.in;
         u->out += c.out - u->at.out;
+        u->in_bytes += c.in_bytes - u->at.in_bytes;
+        u->out_bytes += c.out_bytes - u->at.out_bytes;
+        if (b->at_ns > a->at_ns)
+            LOGI(TAG, "USB at %s speed: %.0f KB/s in, %.0f KB/s out (%.1f s)", cp_usb_qnx_slow() ? "full" : "high",
+                 (c.in_bytes - u->at.in_bytes) / 1.024e3 / ((double)(b->at_ns - a->at_ns) / 1e9),
+                 (c.out_bytes - u->at.out_bytes) / 1.024e3 / ((double)(b->at_ns - a->at_ns) / 1e9),
+                 (double)(b->at_ns - a->at_ns) / 1e9);
     }
     u->at = c;
 }
@@ -1834,9 +1842,10 @@ static void usb_sum_log(struct usb_sum *u, int end)
         snprintf(ntb, sizeof(ntb), "%u agreed", cap);
     else
         snprintf(ntb, sizeof(ntb), "not agreed");
-    LOGI(TAG, "USB session %s: NTB size %s (largest received %u), usbmux reads %u | %.1f min of streaming: "
+    LOGI(TAG, "USB session %s: %s speed, %.0f KB/s in, %.0f KB/s out | NTB size %s (largest received %u), usbmux reads %u | %.1f min of streaming: "
               "%.0f IN/s, %.0f OUT/s, SH4 busy %.1f%%, HmiMain process %.1f%% | %u USB hangs, %u of them got going again",
-         end ? "end" : "so far", ntb, largest, c.mux_read, secs / 60, secs > 0 ? u->in / secs : 0.0,
+         end ? "end" : "so far", cp_usb_qnx_slow() ? "full" : "high", secs > 0 ? u->in_bytes / 1024.0 / secs : 0.0,
+         secs > 0 ? u->out_bytes / 1024.0 / secs : 0.0, ntb, largest, c.mux_read, secs / 60, secs > 0 ? u->in / secs : 0.0,
          secs > 0 ? u->out / secs : 0.0, secs > 0 ? 100.0 - 100.0 * (double)u->idle_ns / (double)u->ns : 0.0,
          secs > 0 ? 100.0 * (double)u->proc_ns / (double)u->ns : 0.0, c.hangs, c.moved);
 }
@@ -2183,6 +2192,10 @@ static void *worker(void *arg)
         status(cp_usb_qnx_dead() ? CPL_MSG_USB_RESTARTING : CPL_MSG_CONNECT_USB);
         cp_usb_qnx_on_restart(on_usb_restart);
         int urc = usb_iphone_open(NULL, CPL_STATE_DIR, 30000, &usb);
+        if (urc == -1 && !g_stop && cp_usb_qnx_slow_failed()) {
+            LOGW(TAG, "once more, at high speed");
+            urc = usb_iphone_open(NULL, CPL_STATE_DIR, 30000, &usb);
+        }
         if (urc < 0) {
             int denied = urc == USB_IPHONE_ERR_DENIED, lost = denied ? 0 : cp_usb_qnx_lost();
             const char *down = lost == 2 ? CPL_MSG_RESULT_USB_REPLUG : CPL_MSG_RESULT_USB_DOWN;
@@ -2335,6 +2348,8 @@ static void *worker(void *arg)
                                 : CPL_MSG_RESULT_NO_AIRPLAY_USB);
             pthread_mutex_unlock(&g_lock);
             status(CPL_MSG_IPHONE_NO_CONNECT);
+            if (usb_open && !came)
+                cp_usb_qnx_no_carplay();
             break;
         }
         int night_now = g_night;
@@ -2371,6 +2386,8 @@ static void *worker(void *arg)
         screen_back_watch(airplay);
         if (g_state == AIRPLAY_STATE_ACTIVE) {
             struct cpu_mark cpu_b;
+            if (usb_open)
+                cp_usb_qnx_came_up();
             cpu_read(&cpu_b);
             if (cpu_b.at_ns - cpu_a.at_ns >= CPU_WINDOW_MS * 1000000LL) {
                 cpu_log(&cpu_a, &cpu_b);

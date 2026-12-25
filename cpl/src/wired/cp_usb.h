@@ -78,6 +78,9 @@ struct cp_usb_ncm {
     const char *in_mode;
     /* The largest bulk IN transfer (and NTB) the platform wants, 0: the caller's choice. */
     size_t in_size;
+    /* The largest bulk IN transfer the platform can do at all, 0: no limit. read()'s cap stays within it; a larger NTB
+     * comes in several. */
+    size_t in_most;
     uint16_t max_segment;
 };
 

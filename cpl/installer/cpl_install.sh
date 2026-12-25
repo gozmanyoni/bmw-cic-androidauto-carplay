@@ -29,7 +29,8 @@ CPL_SET_ONLY="logs.on name.txt drive.txt buttons.txt offdelay.txt"
 # CPL_RES_TXT), likewise: without them the full-size picture as ever.
 # usbfast.off: a stopped USB controller is not got going within the session (cpl_paths.h CPL_USBFAST_OFF), likewise.
 # usbsmall.off: USB IN transfers of 16384 bytes as before, not 2048 (cpl_paths.h CPL_USBSMALL_OFF), likewise.
-CPL_SWITCHES="nosvs.on popups.on field50.on tvofree.on charge.txt l1scale.on res.txt usbfast.off usbsmall.off"
+# usbfs.on: an experiment, USB at full speed for the cable (cpl_paths.h CPL_USBFS_ON), likewise.
+CPL_SWITCHES="nosvs.on popups.on field50.on tvofree.on charge.txt l1scale.on res.txt usbfast.off usbsmall.off usbfs.on"
 [ -f "$USB/CPLSET/switches.list" ] && CPL_SWITCHES="$CPL_SWITCHES $(cat "$USB/CPLSET/switches.list")"
 
 cpl_switches() {

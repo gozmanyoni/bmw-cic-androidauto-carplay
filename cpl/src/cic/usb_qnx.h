@@ -40,8 +40,19 @@ int cp_usb_qnx_lost(void);
  * 1 = the new one is up. */
 void cp_usb_qnx_on_restart(void (*hook)(int up));
 
+/* Full speed (cpl_paths.h CPL_USBFS_ON): the opened phone's USB runs at 12 Mbit/s, not at high speed. */
+int cp_usb_qnx_slow(void);
+/* CarPlay is there on the opened phone. Without this call a session that we put at full speed counts as failed, unless
+ * the phone was unplugged or the open's cancelled() says so: high speed from then on, until HmiMain restarts. */
+void cp_usb_qnx_came_up(void);
+/* CarPlay did not come up in time. At full speed cp_usb_qnx_hung() is then 2 after the session: Connect again. */
+void cp_usb_qnx_no_carplay(void);
+/* 1, once, after such a failed session. */
+int cp_usb_qnx_slow_failed(void);
+
 /* Since the last cp_usb_qnx_open() had its phone. */
 struct cp_usb_qnx_counts {
+    uint32_t in_bytes, out_bytes;    /* modulo 2^32, over all sessions: for differences */
     unsigned in, out;            /* completed bulk transfers, NCM and usbmux together */
     unsigned hangs, moved;       /* USB hangs, and after how many of them data moved again within the session */
     unsigned mux_read;           /* the size of the usbmux reads */

@@ -330,6 +330,15 @@
  * CP_USB_SMALL_IN in usb_qnx.c), but of 16384 as before. Read at each wired
  * connect. */
 #define CPL_USBSMALL_OFF CPL_DIR "/usbsmall.off"
+/* Exists: an experiment, USB at full speed (12 Mbit/s) for the cable: at a
+ * wired connect the iPhone's port goes from the EHCI to its OHCI companion
+ * (usb_recover_qnx.h, cp_ehci_to_companion), and back at the session's end.
+ * Looked at at each wired connect. If CarPlay does not come up that way: high
+ * speed until HmiMain restarts. */
+#define CPL_USBFS_ON CPL_DIR "/usbfs.on"
+/* RAM: the number of the port while the companion has it, for the next start
+ * if HmiMain was killed meanwhile. */
+#define CPL_USBFS_RAM "/dev/shmem/cpl.usbfs"
 /* The display size offered to the phone, "WxH" or "WxH@FPS" (cpl_res.h),
  * instead of 1280x480 (and of field50.on's). A size below 1280x480 without a
  * rate gets CPL_F50_FPS; a rate replaces maxfps.txt. */

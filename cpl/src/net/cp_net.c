@@ -90,6 +90,7 @@ struct cp_net {
     char mac_text[18];
     size_t rx_cap;
     /* reader: an NTB that comes in more than one transfer (a phone that does not keep to rx_cap) */
+    size_t rx_most;                 /* the largest a transfer may be: RX_CAP, or what the platform can do */
     size_t read_cap;                /* the size the transfer that comes next was started with */
     uint8_t *part;                  /* its bytes so far, NULL: never needed yet */
     size_t part_len;
@@ -761,14 +762,15 @@ static void rx_transfer(struct cp_net *n, const uint8_t *data, size_t got, int f
 }
 
 /* Reader: the phone sends larger NTBs than it was asked for. They are all put together, but one transfer each is
- * better: from now on reads of RX_CAP. */
+ * better: from now on reads of RX_CAP (rx_most). */
 static void rx_too_big(struct cp_net *n, size_t block)
 {
-    if (n->rx_cap >= RX_CAP)
+    if (n->rx_cap >= n->rx_most)
         return;
-    LOGW(TAG, "the iPhone does not keep to the NTB size of %lu (one of %lu bytes%s): reads of %d from now on",
-         (unsigned long)n->rx_cap, (unsigned long)(block ? block : n->part_len), block ? "" : " so far", RX_CAP);
-    n->rx_cap = RX_CAP;
+    LOGW(TAG, "the iPhone does not keep to the NTB size of %lu (one of %lu bytes%s): reads of %lu from now on",
+         (unsigned long)n->rx_cap, (unsigned long)(block ? block : n->part_len), block ? "" : " so far",
+         (unsigned long)n->rx_most);
+    n->rx_cap = n->rx_most;
     n->thin = 0;
     ntb_cap = 0;
     if (n->held_us)
@@ -1080,7 +1082,9 @@ static int read_params(struct cp_net *n)
      * a start() is still there; one without has selected 1 already, so a
      * refusal is only logged. */
     {
-        size_t most = p->in_max && p->in_max < RX_CAP ? p->in_max : RX_CAP;
+        size_t most;
+        n->rx_most = n->ncm->in_most && n->ncm->in_most < RX_CAP ? n->ncm->in_most : RX_CAP;
+        most = p->in_max && p->in_max < n->rx_most ? p->in_max : n->rx_most;
         if (most < RX_CAP_MIN)
             most = RX_CAP_MIN;
         n->rx_cap = n->ncm->in_size && n->ncm->in_size < most ? n->ncm->in_size : most;
