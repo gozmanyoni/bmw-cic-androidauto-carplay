@@ -11,8 +11,7 @@ used with the iDrive controller and the car's own speakers. No extra screen or v
 This fork works mainly on CarPlay: a smoother full-screen picture, recovery when USB stops, and settings on the CIC's screen.
 
 **Current CarPlay version: 2026.12.27** ([what changed](cpl/CHANGELOG.md)). It differs from 2026.12.26 only in the text of its
-About page, and 2026.12.26 from 2026.12.25 only in its Settings menu. Neither has been in a car. 2026.12.25 worked in the car
-without a crash. See [Tested on](#tested-on).
+About page and has not been in a car. 2026.12.25 and 2026.12.26 worked in the car without a crash. See [Tested on](#tested-on).
 
 > [!WARNING]
 > This is unofficial software for a car's head unit. You install it **at your own risk**. Set things up while parked.
@@ -69,9 +68,9 @@ Details: [cpl/README.md](cpl/README.md).
 
 | Mode | Picture from the iPhone | At most, a second | What to expect |
 |---|---|---|---|
-| **Sharp** | 1280x480, the full screen size | 20 | The finest detail, the least fluid motion. Used in the car, not measured at 20 yet. |
-| **Balanced** (default) | 800x320, stretched | 30 | Softer, more fluid. Build r1226a showed 25.5 to 30.1 in the car. |
-| **Smooth** | 720x240, stretched | 30 | The softest and the lightest to decode, for the steadiest motion. Used in the car, not measured at 30 yet. |
+| **Sharp** | 1280x480, the full screen size | 20 | The finest detail, the least fluid motion. In the car for about 7 seconds only: about 18.5 a second, too short to count as measured. |
+| **Balanced** (default) | 800x320, stretched | 30 | Softer, more fluid. 25.5 to 30.1 in the car. |
+| **Smooth** | 720x240, stretched | 30 | The softest and the lightest to decode, for the steadiest motion. Not seen in the car at 30 yet. |
 
 On DSP images other than 2363004, Balanced and Smooth are limited to 25. If the stretch fails, the picture is shown small
 and centred. [More about the modes](cpl/README.md#picture-modes).
@@ -90,20 +89,19 @@ This fork has been tested on **one unit**, with an iPhone. All sessions with log
 | Build | Picture | Result in the car |
 |---|---|---|
 | **2026.12.27** | all three modes | Not in a car yet. Only the text of its About page differs from 2026.12.26. |
-| **2026.12.26** | all three modes | Not in a car yet. Only its Settings menu differs from 2026.12.25. |
-| **2026.12.25** | switched between modes | Worked well, no crash: Connect, switching the picture mode, driver's side. This is the user's report of 25 December 2026. There are no logs, so no pictures per second and no count of USB hangs. |
-| r1226a, the one before | 800x320, 30 offered | One session of 4.3 minutes: 25.5 to 30.1 pictures a second, 0 USB hangs |
+| **2026.12.26** | Balanced | 2 sessions, 2.4 minutes, new Settings menu: 26 to 29 pictures a second in motion, 0 USB hangs |
+| **2026.12.25** | Balanced, Sharp | 3 sessions, 1.7 minutes: Connect, changing the picture mode and the driver's side worked, 0 USB hangs |
+| r1226a | 800x320, 30 offered | One session of 4.3 minutes: 25.5 to 30.1 pictures a second, 0 USB hangs |
 | r1224p, r1225b | 720x240, 50 offered | About 30 pictures a second shown; USB hangs |
 | 2026.12.16, 2026.12.19 | 1280x480, 25 offered | 21 to 23 pictures a second in motion, at times 0.15 to 0.6 seconds late |
 
 **Not proven yet:**
 
-- That the USB hangs are gone. Earlier builds had about 0.4 a minute. At that rate, 4.3 minutes without one happen by luck
-  in about 1 of 6 drives.
-- How many pictures a second Sharp (at most 20) and Smooth (at most 30) really show: used in the car, not measured.
-- The Open button: tried on a computer only.
-- The new Settings menu of 2026.12.26 and 2026.12.27: tried on a computer only.
-- The fallback to a small picture: tried on a computer only.
+- That the USB hangs are gone. Earlier builds had about 0.4 a minute. The last three builds had
+  none in 8.4 minutes over 6 sessions. At the earlier rate that happens by luck in about 1 of 29 cases: encouraging, not proof.
+- Sharp for longer than a few seconds, and Smooth at 30 pictures a second.
+- That the first button reads Open while connected. Opening CarPlay again in a running session worked; the logs do not record the label.
+- The fallback to a small picture: tried on a computer only, the car has not needed it.
 - Wireless CarPlay with this fork's changes: every session with logs was by cable.
 - Switching between two real iPhones.
 - Android Auto as built from this fork.

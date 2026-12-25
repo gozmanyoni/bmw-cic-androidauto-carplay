@@ -103,7 +103,7 @@ both can be installed side by side.
 2. Accept the iPhone's prompts (Trust / Use CarPlay). The first pairing takes longer; it is then kept.
 3. The iDrive controller, the steering-wheel keys and the voice button (Siri) go to CarPlay; **MENU** returns to the
    car's UI. While the iPhone is connected the first button says **Open** instead of Connect: it brings CarPlay back. Music, calls and Siri use the car's audio.
-   (Connect is confirmed in a car. The rest of steps 1 and 3 is read from the code; Open has only been tried on a computer.)
+   (In a car Connect works, and so does opening CarPlay again in a running session. The rest of steps 1 and 3 is read from the code.)
 4. **Auto-open** starts CarPlay by itself when an iPhone is connected (off by default).
 5. Picture, driver's side, GPS and the rest: [Settings](#settings-on-the-cic-settings-button). Another phone:
    [Phones](#phones).
@@ -144,8 +144,8 @@ normally reads `00000000`.
 
 The CIC's USB controller can stop during a wired session. In cars that happened 6 times in about 13 minutes of streaming,
 5 times in 12.8 minutes with the first build that stretched the picture, and twice in 4 minutes with the one after it.
-What causes it is not known. One later drive of 4.3 minutes (r1226a, Balanced) had none; at the earlier rate that happens by
-luck about once in 6 such drives, so it proves nothing. These did not cure it: transfers of at most 2048 bytes;
+What causes it is not known. The three builds since (r1226a, 2026.12.25, 2026.12.26) had none in 8.4 minutes over 6 sessions;
+at the earlier rate of about 0.4 a minute that happens by luck in about 1 of 29 cases. Encouraging, not proof. These did not cure it: transfers of at most 2048 bytes;
 register `6C`, which does nothing here; and two PCI settings (cache line size 32 bytes, latency timer 128): one hang in 0.8
 minutes with them, one in 3.2 minutes with the CIC's own, too few to compare, but not a cure, so they are left as the CIC
 has them. In the hang with them the controller wrote 512 bytes past the end of a receive buffer.
@@ -226,9 +226,9 @@ Settings > **Picture**. Each mode is one row of a table in the code, `src/common
 
 | Mode | Size asked from the iPhone | Offered, pictures/s | On the screen | Seen in cars |
 |---|---|---|---|---|
-| Sharp | 1280x480 | 20 | as it is | offered 25, the decoder managed 21 to 23 in motion and fell up to 11 pictures (0.15 to 0.6 s) behind; at 20 used in a car (2026.12.25), not measured |
-| Balanced (default) | 800x320 | 30 | stretched | r1226a, 4.3 minutes: 25.5 to 30.1 shown, at most 3 waiting |
-| Smooth | 720x240 | 30 | stretched | offered 50: r1224p sent 38 and r1225b 46 a second (median), only 30 were shown, 90 to 330 ms late on average; at 30 used in a car (2026.12.25), not measured |
+| Sharp | 1280x480 | 20 | as it is | offered 25, the decoder managed 21 to 23 in motion and fell up to 11 pictures (0.15 to 0.6 s) behind; at 20 (2026.12.25) only about 7 seconds on the screen: about 18.5 shown, too short to count as measured |
+| Balanced (default) | 800x320 | 30 | stretched | r1226a, 4.3 minutes: 25.5 to 30.1 shown, at most 3 waiting; 2026.12.25 and 2026.12.26: 26 to 29 in motion |
+| Smooth | 720x240 | 30 | stretched | offered 50: r1224p sent 38 and r1225b 46 a second (median), only 30 were shown, 90 to 330 ms late on average; at 30 not seen in a car yet |
 
 The panel shows 59.3 pictures a second, so below 60 only 30 (and 20) are even steps. Smooth offers no more than Balanced: it has
 0.7 times the pixels, which is the lightest to decode, for the steadiest 30 when much moves.

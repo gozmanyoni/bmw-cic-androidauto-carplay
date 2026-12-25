@@ -21,7 +21,8 @@ Only the Settings menu differs from 2026.12.25.
 - **Charging by cable** is out of the menu. A value chosen before stays and works; for troubleshooting it is `charge_ma` in
   `settings.txt`, and `cicplay.log` says when it is not the default of 500.
 
-Not tried in a car yet.
+In a car on 25 December 2026, by cable: 2 sessions with 1.0 and 1.4 minutes of streaming, both Balanced, no USB hang. CarPlay
+restarted by itself after Dark mode was changed and was back in 11 seconds.
 
 ## 2026.12.25 (r1227)
 
@@ -40,12 +41,17 @@ https://github.com/gozmanyoni/bmw-cic-androidauto-carplay.
 - The switch files of the test builds are gone, from the code and, by the next install, from the car: `l1scale.on`, `res.txt`,
   `field50.on`, `tvofree.on`, `usbfast.off`, `usbsmall.off`, `usbfs.on`.
 
-In a car on 25 December 2026, by the user's report: Connect, switching between the picture modes and the driver's side worked,
-without a crash. There are no logs of it.
+In a car on 25 December 2026, by cable: 3 sessions with 0.4, 0.5 and 0.8 minutes of streaming (Balanced, Sharp, Balanced), no
+crash, no USB hang.
+
+- Connect, the picture mode and the driver's side worked. CarPlay restarted by itself after both changes and was back in about 11
+  seconds; it could then be opened again in the same session.
+- With the car switched off CarPlay paused, and disconnected after the 5 seconds set.
 
 Not proven in a car yet:
 
-- How many pictures a second Sharp at 20 and Smooth at 30 really show: used, not measured.
-- "Open": tested on a computer, not with an iPhone in a car.
-- That the USB hangs are gone. The last drive with logs (r1226a) had none, but 4.3 minutes are too few to tell.
+- Sharp at 20: only about 7 seconds on the screen, about 18.5 pictures a second. Smooth at 30: not used.
+- That the first button reads "Open": the logs do not record it.
+- That the USB hangs are gone. With r1226a, this build and 2026.12.26 there are 8.4 minutes without one; at the earlier rate that
+  happens by luck in about 1 of 29 cases.
 - The way back to the small picture: only tested on a computer.
