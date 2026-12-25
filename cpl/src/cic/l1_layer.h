@@ -175,12 +175,12 @@ struct l1_layout {
     unsigned quad;                  /* l1scale.on 4: > 0: 1280 x this into l1_quad.h's source surfaces, not into L1's */
 };
 void l1_layout(struct l1_layout *l, int commit);
-/* cicplay's worker, at each Connect, once the display's size is offered to the phone: with l1scale.on at 4 the first
- * self-test of this HmiMain runs now and not when the picture comes (l1_quad_early). fps: the offered maxFPS. */
+/* cicplay's worker, at each Connect, once the display's size is offered to the phone: with l1scale.on at 4 the stretch gets
+ * ready now and not when the picture comes (l1_quad_early). fps: the offered maxFPS. */
 void l1_quad_offer(unsigned w, unsigned h, unsigned fps);
 /* 1: at most 30 pictures/s are offered: each stretched one stays for two vsyncs (rgb_route.c quad_pace). */
 int l1_quad_paced(void);
-/* 1: whether the picture to come can be stretched is still being tested. */
+/* 1: the picture to come is to be stretched, and that is not ready yet. */
 int l1_quad_pending(void);
 /* 1: L1 shows our surface through the capture unit: l1_timer has to go on looking whether BMW wants that. */
 int l1_cap_live(void);

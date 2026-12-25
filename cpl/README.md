@@ -313,7 +313,7 @@ effect, and does not stretch screen mirroring.
 
 | Text | Meaning |
 |---|---|
-| `4` | the stretch by the sound and video processor (width) and the graphics chip's 2D engine (height), below. Tried in a car with `720x240`: it works, about 30 pictures/s; a picture takes the chip 5 to 6 ms in the self-test. (The 15 ms on average that the log gave while streaming were mostly CarPlay's own waiting.) |
+| `4` | the stretch by the sound and video processor (width) and the graphics chip's 2D engine (height), below. Tried in a car with `720x240`: it works, about 30 pictures/s; a picture takes the chip 5 to 6 ms. (The 15 ms on average that the log gave while streaming were mostly CarPlay's own waiting.) |
 | `1` | the first try with the chip's up-scaler. Tried in a car: the picture was not enlarged. Only to compare. |
 | `2` | retired: the up-scaler in the camera's mode. Tried in a car: centred, not enlarged. Now the same as `0`, with a line in the log. |
 | `0`, empty or anything else | off (the last two with a warning in `cicplay.log`) |
@@ -326,60 +326,58 @@ of `720x240`; the graphics chip is estimated to take 4.8 ms a picture. Without `
 Offered 30 or fewer, each picture is kept on the screen for two of its refreshes (59.3 a second), for an even motion; that
 costs about 17 ms of delay.
 
-With `4`, a self-test runs first, on memory that is not on the screen: it has the graphics chip draw a test pattern of the
-picture's height by copying lines, compares the bytes and measures the times. In a car it took 3 seconds. It begins at
-Connect, before the phone is there. If it is not done when the first picture comes, that picture is held back for up
-to 3.5 seconds, with CarPlay's page and its status text shown and the
-sound playing meanwhile; after that CarPlay starts with the small picture. If the
-result is right and fast enough (26 ms; up to 14 ms it holds up nothing), the picture fills the screen; a small one is configured again
-for that (it stands still for about half a second). When CarPlay is opened again, the result still
-counts and the picture is stretched from the start: until the CIC's screen restarts, the stretch is given up, or the
-picture has another height.
-The registers of the reversing camera's capture are not touched.
+With `4` the picture is stretched from the first one on. There is no self-test any more: builds up to r1226a drew test
+pictures for 3 seconds first, and found the same way right in the car each time. What the stretch needs, video memory and a
+drawing context, is made at Connect, before the phone is there: two small drawings on memory that is not on the screen, about
+20 ms in the model (`quad: ready after ... ms`). No drawing is shown before the chip has reported it done. The registers of
+the reversing camera's capture are not touched.
 
-`cicplay.log` has the answer:
+Trouble that passes never brings the small picture: the last stretched one stays, and the drawing is tried again every 20 ms
+until it, or a newer one, works. The small picture is left for these cases, each with a line in `cicplay.log`:
 
-- `quad: RESULT: 720x240: OK`: the stretch is used, with the way named there. `copied, added lines smoothed` is the best
-  quality, `copied, lines repeated` is coarser and only tried if the first is wrong or takes over 10 ms. `no new test` at
-  its end: the result of an earlier test.
-- `quad: 240 lines, copied, ...: 3.10 ms (fastest of 3); right; ...`: one line for each way, with the time, the wrong bytes
-  and how far they are off. Up to 3 of 255 counts as rounding; a single byte beyond that makes a way `WRONG`.
-- `quad: RESULT: ... OFF ...`: with the reason; the picture stays small. The lines before it tell for each way of drawing
-  how many bytes were wrong (`Y1` alone: the chip changes the fourth byte) and how long it took.
-- `quad: step 1 ..`: the self-test's steps, each only after the one before worked: the CPU reaches the surfaces (1), the
-  chip fills one (2), the small marker by which the end of a drawing is seen (3), the ways of drawing
-  (4). If the chip is idle but a step has left nothing in memory, that is not a hang: the test
-  goes on with another part of video memory (`quad: not in memory zone 1: another one is tried`), and nothing keeps `4`
-  from being tested again.
+| Case | Until |
+|---|---|
+| the graphics chip hangs: 3 s without an end of the drawing, not idle once, nothing taken from its queue in the last 2 s of them; or its queue is full and stands still for 2 s | the CIC's second start after that |
+| its surfaces, the drawing context or the chip's registers cannot be had | CarPlay is opened again |
+| the chip, idle, leaves nothing in any part of video memory at the start | CarPlay is opened again |
+| BMW's driver writes other commands than expected | CarPlay is opened again |
+| while pictures are shown, at least 10 tries in a row and 3 s: drawings refused, nothing drawn, or the driver's lists too short | CarPlay is opened again |
+| `h264blob.bin` does not widen the pictures (3 in a row): not of the same build | CarPlay is opened again |
+| the CIC's screen restarted twice in the middle of such a drawing | the CIC restarts |
+
+`cicplay.log` has:
+
+- `quad: its colour is turned left by 8 bits`: how the small marker arrives by which the end of a drawing is seen. In a known
+  order or not, all three possible ones are understood.
+- `quad: a picture of 1280x320 drawn off the screen: done, ... ms`: how long the chip takes.
+- `quad: ready after ... ms: pictures are stretched from the first one on`.
+- `quad: not ready yet: the set-up waits for it`: CarPlay was opened before that; the first picture waits, 3.5 s at most.
+- `quad: RESULT: OFF: ...` and `quad: GIVEN UP: ...`: the cases above.
+- `quad: ...: this picture is not drawn, the last one stays, tried again`: at most every 5 seconds, with the number of tries.
+- `quad: not in memory zone 1: another one is tried`: the chip was idle but had left nothing there. Not a hang.
 - `quad: not done ... ms after it was sent` and the line after it: the chip's status, command error and count of list words,
   and what is in memory at the marker.
-- `quad: the engine hangs`: not idle once, and nothing taken from its queue, for two seconds after the first.
 - `quad: memory plan 1 .. 4`: where its surfaces go. It needs 8.7 MB of video memory, or 6.7 MB if that does not fit, kept
   until the CIC's screen restarts. The menus' part of that memory (zone 2) is the last to be asked, and 4 MB must be left
   over in one piece, else it stays off. With `slog.txt`, `*** zone N: free:` lists all parts at that moment.
 - `quad: ... pictures/s stretched | engine ... lock wait ..., held ... arrival-to-flip ... | SH4: ... | DSP: ...`: every 5
-  seconds while it is used. `held` is how long the CIC's own menus could not draw because of it, per picture; `SH4` the
+  seconds while it is used. `with wrong bytes`: six words of every tenth picture are compared with the source; one that is
+  wrong three times in a row is shown all the same, and counted there.
+  `held` is how long the CIC's own menus could not draw because of it, per picture; `SH4` the
   processor time of the thread that orders the drawings; `DSP` the time for converting a picture, widening included.
 - `quad: the driver's list had no room for the copies, sent and begun again`: the CIC's own drawings had filled it. The
   picture is drawn all the same, unless `NOT DRAWN` is there.
-- `quad: ... picture not drawn in time`: the chip's queue was full. The picture is tried again every 20 ms until a newer one
-  comes, and counts once.
-- `quad: GIVEN UP: ...`: small again. For too slow or wrong bytes, until CarPlay is opened again. For what may pass (pictures
-  not finished in time, a full queue, a busy lock) it is tried again after 10 seconds, three times at most
-  (`quad: try 1 of 3 again`), but not if the chip hangs.
 - `configured again by the flip thread ... ms after enable 0`: how long the output was off in a switch between small
   and stretched, before the next picture could come.
 
 **If something goes wrong.** Should the graphics chip hang on such a drawing, the CIC's screen can freeze until the CIC
-restarts. It is not tried again after that: a small file on the hard disk, `/mnt/hbdebug/cpl/l1scale.test`, is written before each self-test and deleted after it, and while it is there `4` does
-nothing (`quad: RESULT: OFF: an earlier self-test did not come to its end ...`). One left by a build from before the
-self-test drew in this way (`test 3`) does not count: it is tested once more. The file also stays if the CIC was just switched
-off, or that test itself crashed, during those few seconds; not if the CIC's screen restarted for another reason with the chip
-done. To try again, plug in a stick without `l1scale.on` (or with `0` in it),
-open CarPlay once, then plug in the stick with `4` again; deleting the file does the same. Nothing is written while
-pictures are shown.
+restarts. Only when a hang has been seen, a small file is written to the hard disk, `/mnt/hbdebug/cpl/l1scale.test`, and
+nothing more is given to the chip. At the CIC's next start the file is deleted and the picture stays small, so that CarPlay
+can be used even if the chip should hang each time; at the start after that the stretch is tried again. No other event leaves
+such a file: not a power loss or the ignition at any moment, not a crash. Files left by earlier builds, and one that was cut
+off, are deleted and do not count. A stick without `l1scale.on` (or with `0` in it) deletes the file when CarPlay is opened.
 
-If the CIC's screen restarts because of the self-test, or twice in the middle of such a drawing, `4` does nothing
+If the CIC's screen restarts twice in the middle of such a drawing (each takes well under a millisecond), `4` does nothing
 until the CIC has restarted fully. Other crashes do not count. The log tells at the next start of CarPlay which it was:
 `quad: HmiMain ended before: ...`.
 

@@ -80,7 +80,7 @@ Decoding is the binding limit at both sizes; PCI becomes the limit once decoding
    mode nor capture mode with the capture off enlarged anything in a car. What works does without it: the DSP widens
    each row to 1280, Carmine's 2D engine makes 480 lines of it by copying each to one or two lines, `CPLSET/l1scale.on`
    with `4` in it and `res.txt` (`cpl/README.md`, "Full screen from a smaller picture"). In a car this showed 720x240 on
-   the full screen at about 30 pictures/s; the copies take 5 to 6 ms in the self-test. The 15 ms while streaming that this text
+   the full screen at about 30 pictures/s; the copies take 5 to 6 ms (measured off the screen). The 15 ms while streaming that this text
    gave before were mostly the wait for them, not the copies. For 800x320 they are estimated at 4.8 ms (as a filtered texture, 640x480 pixels of 32 bit
    took 45 to 48 ms; a fill of the same size 3 to 4 ms). Without it a narrow picture is centred.
 3. **Faster PCI** (medium risk, only worth it once decode is faster): master-write straight from L2, raise the

@@ -548,9 +548,9 @@ static void scale_setup_locked(void)
     L1S.quad_h = 0;
     if (L1S.quad) {
         LOGI(TAG, "stretch: " CPL_L1SCALE_ON ": 4: a CarPlay picture 720 px wide with %u to %u lines, or 800x%u, is to be "
-                  "widened by the DSP and stretched to %d lines by Carmine's 2D engine, if its self-test passes (quad: lines)", L1Q_H_MIN, L1Q_H_720, L1Q_H_MAX, L1_H);
+                  "widened by the DSP and stretched to %d lines by Carmine's 2D engine (quad: lines)", L1Q_H_MIN, L1Q_H_720, L1Q_H_MAX, L1_H);
         L1S.quad_exp = quad_expect();
-        if (l1_quad_start(L1S.quad_exp))
+        if (l1_quad_start())
             L1S.quad_h = L1S.quad_exp;   /* from the first picture on, also before its SPS (l1_layout) */
         return;
     }
@@ -1951,8 +1951,8 @@ void l1_quad_offer(unsigned w, unsigned h, unsigned fps)
     L1S.offer_wh = (uint32_t)w << 16 | (h & 0xffffu);
     L1S.offer_fps = fps;
     if (quad_fits(w, h) && scale_switch() == 4) {
-        handlers_install();              /* before the test: l1_quad_emergency() */
-        l1_quad_early(h);
+        handlers_install();              /* before anything is drawn: l1_quad_emergency() */
+        l1_quad_early();
     }
     pthread_mutex_unlock(&g_l1m);
 }
@@ -1963,7 +1963,7 @@ int l1_quad_pending(void)
 {
     int r;
     pthread_mutex_lock(&g_l1m);
-    r = L1S.quad && !L1S.mirror && quad_expect() && l1_quad_testing();
+    r = L1S.quad && !L1S.mirror && quad_expect() && l1_quad_preparing();
     pthread_mutex_unlock(&g_l1m);
     return r;
 }
@@ -1979,15 +1979,12 @@ void l1_layout(struct l1_layout *l, int commit)
     if (L1S.quad) {
         unsigned w = (wh >> 16) & ~1u, h = wh & 0xfffeu;
         if (!wh) {
-            /* a new stream before its SPS: as it is; none yet: as expected, if the test has passed since the set-up */
+            /* a new stream before its SPS: as it is; none yet: as expected, if it was not ready at the set-up */
             unsigned q = L1S.quad_h ? L1S.quad_h : L1S.nopic && !L1S.mirror ? L1S.quad_exp : 0;
             l->quad = l1_quad_takes(q) ? q : 0;
         } else if (!L1S.mirror && quad_fits(w, h)) {
             if (l1_quad_takes(h))
                 l->quad = h;
-            else if (!L1S.quad_h && L1S.front < L1_NSURF && !L1S.ruf_late)
-                /* the DSP does not write where the test does, and L1 no longer shows what the test draws into */
-                l1_quad_want(h);
         }
     }
     if (commit)

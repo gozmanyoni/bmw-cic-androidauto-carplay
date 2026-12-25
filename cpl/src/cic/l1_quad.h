@@ -8,10 +8,10 @@
  *   L1       shows that surface, by registers, as it shows the DSP's own surfaces otherwise (l1_flip)
  *
  * Four bytes Cb Y0 Cr Y1 go as one ARGB8888 pixel: right as long as the stretch is vertical only and the engine passes or
- * mixes each byte by itself. A self-test on surfaces that are not on the screen decides which way of drawing is right and
- * fast enough for the picture's height, if any (a "quad: RESULT" line in the log). What it found counts for as long as
- * HmiMain runs, unless the stretch was given up since, or the height is another. Until it has passed, or after any later
- * doubt, the picture is shown small as without the switch.
+ * mixes each byte by itself. It is on from the first picture on: the surfaces and the drawing context are made at the
+ * Connect. What does not work out for a while leaves the last picture on the screen, and is tried again. The picture is shown
+ * small as without the switch only if the engine hangs, the surfaces cannot be had, or the driver or the DSP is not the one
+ * this was made for (a "quad: RESULT: OFF" or "GIVEN UP" line in the log).
  *
  * Threads: a worker of its own makes every libgf call, on its own device handle: gf_draw_begin waits for a lock that all
  * processes drawing with libgf share. Nobody else waits for it without a limit. The other way round: while the worker holds
@@ -57,37 +57,29 @@ struct l1q_api {
 };
 extern struct l1q_api g_l1qapi;
 
-/* HMI thread, at each set-up of the route with the switch at 4, the DSP idle. h: the height expected of the pictures, 0 not
- * known. 1: ready at once, by an earlier test. 0: a self-test runs on the worker, or waits for l1_quad_want(). */
-int l1_quad_start(unsigned h);
-/* Any thread, before the first set-up: the phone is offered pictures of h lines, the switch is at 4. Starts the self-test
- * unless there has been one in this HmiMain: then the DSP may be writing where a test does. Returns at once. */
-void l1_quad_early(unsigned h);
-/* A self-test runs, or is about to. */
-int l1_quad_testing(void);
-/* The pictures are h lines high, and the DSP does not write into the source surfaces: a self-test if the last one was for
- * others and nothing has been given up. Returns at once. */
-void l1_quad_want(unsigned h);
-/* 1: the self-test passed and nothing has gone wrong since. */
+/* HMI thread, at each set-up of the route with the switch at 4. 1: ready. 0: the worker is getting ready, or it cannot be had. */
+int l1_quad_start(void);
+/* Any thread, before the first set-up, with the switch at 4: the worker gets ready. Returns at once. */
+void l1_quad_early(void);
+/* It is at that, or about to be. */
+int l1_quad_preparing(void);
+/* 1: pictures can be drawn. */
 int l1_quad_ready(void);
-/* And it was for pictures of h lines. */
+/* Those of h lines. */
 int l1_quad_takes(unsigned h);
 /* The PCI bus address of source surface i. */
 uint32_t l1_quad_src_bus(int i);
 /* Destination i: its handle and its place in VRAM (L1DA). */
 gf_handle l1_quad_dst(int i, uint32_t *da);
-/* HMI thread, at a set-up with the switch not at 4: deletes the mark an unfinished self-test left (cpl_paths.h
- * CPL_L1SCALE_MARK), so that 4 tests again. */
+/* HMI thread, at a set-up with the switch not at 4: deletes the mark that a hang left (cpl_paths.h CPL_L1SCALE_MARK). */
 void l1_quad_unmark(void);
 /* HmiMain is ending, by a signal (from its handler) or by exit() (0): no more drawing, and up to 20 ms for the worker to
- * give libgf's lock back, unless it is the worker that crashed. A self-test cut off so leaves no mark if the engine is
- * done. */
+ * give libgf's lock back, unless it is the worker that crashed. */
 void l1_quad_emergency(int sig);
 
-/* Flip thread: source src, h lines, stretched into the destination that is not on the screen (*dst). Bounded. 0: drawn.
- * Else nothing is to be shown: 1 this one did not get done, 2 given up (l1_quad_ready 0, for good or for some seconds).
- * again: the same picture as at the last call, which gave 1. The limits count pictures, not calls,
- * but for the waits for libgf's lock. */
+/* Flip thread: source src, h lines, stretched into the destination that is not on the screen (*dst). Bounded. 0: drawn, and the
+ * engine is done with it. Else nothing is to be shown: 1 this one did not get done, to be tried again, 2 it cannot be had any
+ * more (l1_quad_ready 0). again: the same picture as at the last call, which gave 1. */
 int l1_quad_draw(int src, unsigned h, int again, int *dst);
 /* Flip thread, right before L1 is given that destination: the next drawing goes to the other one. None may be ordered
  * until l1_flip says that it is applied. */

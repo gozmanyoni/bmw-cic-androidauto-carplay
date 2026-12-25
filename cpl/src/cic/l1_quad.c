@@ -4,9 +4,10 @@
  * but with wrong bytes for 272 lines. So rectangles are copied, from one line of the source to one of the destination: 5
  * to 6 ms in the car, all bytes right. gf_draw_blit2 with ARGB8888 on both
  * sides is one BltCopyAlternateP in the list (manual 6.4, 0x0f440000), with a row length of its own for either side. With
- * twice the destination's row length it writes every other line: W_COPY. In W_SMOOTH the added lines are then blended half
+ * twice the destination's row length it writes every other line. The added lines are then blended half
  * and half with the source line below (MDR4.BM 1, ALF 0x80, as the driver's own alpha blits). The byte that the chip takes
- * for alpha comes from that line alone: still between the two.
+ * for alpha comes from that line alone: still between the two. The self-test of the builds up to r1226a found this right
+ * and fast in the car each time; there is none any more, only prepare(), which shows nothing and takes well under 0.1 s.
  *
  * What the calls do in this car's libraries (devg-carmine.so carmine_ctx_blit 0xc2e0, carmine_ctx_scaled_blit 0xc920 and
  * its textured quad 0xbe40, libgf.so.1), as far as this file relies on it:
@@ -24,8 +25,8 @@
  * list, into rows of the first source that no picture uses. That colour does not arrive in memory as it was given: the
  * driver fills with MDR0.CO = 0 (0x80010300), and then Carmine turns 0xAARRGGBB into 0xRRGGBBAA (manual, FC register). The
  * copies' words are not turned. The first build looked for the count in the wrong
- * bytes and took a drawing that was done for a hang (log r1224m). So the count is accepted in each order, until the
- * self-test has seen which one it is.
+ * bytes and took a drawing that was done for a hang (log r1224m). So the count is accepted in each order, until
+ * prepare() has seen which one it is.
  *
  * The memory. The driver cuts VRAM into zones (config "memzones"), and libgf gives system memory, with rc 0 and sid -1,
  * when the zone asked for is full; gf_dev_get_meminfo's figure is the sum of all zones, and makes the driver write each
@@ -79,39 +80,20 @@
 #define Q_FIFO_WAIT 37u              /* the driver waits, without a limit, while no more words than that are free */
 #define Q_FIFO_MS 20
 
-#define Q_TEST_PRIO 8                /* below HmiMain's executor (9) */
+#define Q_PREP_PRIO 8                /* below HmiMain's executor (9) */
 #define Q_FIRST_PRIO 10              /* below USB and network (11): the first drawing may turn out to be the CPU's, 0.5 s */
 #define Q_LIVE_PRIO 12               /* the flip thread's, which waits for it */
-#define Q_REPEATS 12
-#define Q_TRIES 3                    /* drawings of each way: the fastest counts */
-/* The limits. A picture waits for the engine, then for the display's next vsync, 16.7 ms apart. Up to about 14 ms it still
- * makes the first one, and the engine does not hold up the pictures; up to 26 (and the 5 to 6 ms of getting there) the
- * second one: 30 pictures/s. That does not fall behind: the DSP goes on decoding, and always the newest picture is drawn, the
- * ones between are left out. Slower than that it would be 20 a second, less than it is worth, and the engine, which
- * the menus need, too, would never rest. */
-#define Q_NICE_MS 10.0               /* the best looking way that is this fast is taken, else the fastest */
-#define Q_MEDIAN_MS 26.0
-#define Q_POLL_MS 2.0                /* times differ by that without a reason: we look only so often */
-#define Q_SW_MS 100.0                /* a call that long was drawn by the CPU */
 #define Q_WAIT_MS 120                /* one picture, from the order to the end */
-#define Q_AVG_MS 28.0                /* engine and lock, over Q_AVG_N pictures */
-#define Q_AVG_N 50
-#define Q_BAD_MAX 3                  /* pictures not done, or wrong ones, in Q_BAD_MS */
-#define Q_BAD_MS 60000
-#define Q_AGAIN_MS 300               /* the same picture that still does not work out counts again after that */
-#define Q_PACE_MS 20                 /* and is tried again so often */
-#define Q_LOCK_MAX 5                 /* waits for libgf's lock over Q_WAIT_MS, in Q_BAD_MS */
-#define Q_FULL_MAX 30                /* pictures left out as the engine's queue was full, in Q_BAD_MS */
-#define Q_FULL_ROW 3                 /* that many tries in a row: the worker looks whether the engine still works */
+#define Q_FIRST_MS 6                 /* the first look at the marker after that at most */
+#define Q_PACE_MS 20                 /* a picture that did not work out is tried again so often */
+#define Q_LOG_MS 5000                /* and told about so often */
+#define Q_ODD_MAX 10                 /* so many tries in a row for so long, and libgf refuses or the driver's list is another: */
+#define Q_ODD_MS 3000                /* the stretch cannot be had */
+#define Q_WRONG_MAX 2                /* a picture with wrong bytes is drawn again so often, then shown */
+#define Q_FULL_ROW 3                 /* tries in a row without room in the queue: the worker looks whether the engine works */
 #define Q_STILL_MS 2000              /* busy, and no word of any list taken for that long: it hangs */
-#define Q_RETRY_MS 10000             /* after a give-up for something that may pass: tried again, */
-#define Q_RETRY_MAX 3                /* so often in a set-up of the route */
 #define Q_LONG_MS 1000               /* a drawing not done by then: q_outcome() looks at the engine itself */
 #define Q_HANG_MS 3000               /* and not idle once, nor a word of any list taken since, until then: it hangs */
-#define Q_FAR_MS 300                 /* one picture of the self-test: no need to time more of them */
-#ifndef Q_RETRY_NOW
-#define Q_RETRY_NOW Q_RETRY_MS       /* the host tests shorten it */
-#endif
 #define Q_IDLE_N 5                   /* looks in a row, 1 ms apart: idle */
 #define Q_EXIT_MS 20                 /* HmiMain is ending: how long for the worker to give libgf's lock back */
 #define Q_STATS_MS 5000
@@ -126,19 +108,8 @@ struct q_surf {
     uint32_t len;                    /* mapped at px; 0: part of another one, as is h */
 };
 
-/* The ways of drawing, the best looking first. */
-enum { W_SMOOTH, W_COPY, WAYS };
-static const char *const k_way[WAYS] = {"copied, added lines smoothed", "copied, lines repeated"};
-
-/* What a self-test found for pictures of h lines (0: nothing), in the memory of plan. */
-struct q_use { unsigned h, plan; int way; double eng; };
-
 /* How a word given as a fill colour arrives in memory. */
 enum { ORD_ANY, ORD_SAME, ORD_ROL8, ORD_ROR8 };
-
-#define Q_FILL 0xffffffffu           /* Q.sent: not a count but t_fill()'s */
-#define Q_FILL_COLOR 0x11223344u
-#define Q_UNDONE 0x5a5a5a5au
 
 enum { J_IDLE, J_ORDER, J_SENT, J_FAILED };
 
@@ -165,10 +136,12 @@ static struct {
     pthread_mutex_t lock;
     pthread_cond_t cond;
     volatile int up;                 /* the worker runs */
-    int dead;                        /* objects cannot be had in this process */
     pthread_t tid;                   /* the worker */
-    volatile int test_want, testing, ready, off;
-    int hang_want;                   /* a picture was not finished: the worker is to see whether it ever is (lock) */
+    volatile int prep_want, preparing;   /* prepare() is to run, runs */
+    volatile int ready;              /* it is done: pictures can be drawn */
+    volatile int off;                /* OFF_*: no stretch */
+    volatile int look;               /* a picture was not finished, or the engine's queue stays full: the worker looks whether
+                                      * the engine works, nothing is drawn meanwhile */
     volatile int inlock;             /* the worker may hold libgf's lock */
     volatile int stop;               /* the process is ending: no more drawing */
     /* made once */
@@ -176,20 +149,12 @@ static struct {
     gf_handle dev, ctx;
     struct q_surf src[L1Q_NSRC], dst[L1Q_NDST];
     int src_h;                       /* lines of a source surface; Q_SLICE_H: all sources are in src[0]'s */
-    int hw;                          /* the engine has drawn */
-    struct q_use use;                /* what the last test chose; written by the worker while testing */
-    unsigned test_h;                 /* the height that is, or was last, tested (lock) */
-    int spoiled;                     /* given up since the test: the next set-up tests again (lock) */
-    int closed;                      /* given up in this set-up: no test for another height (lock) */
-    volatile int look;               /* the engine's queue stays full: the worker looks, no picture is drawn meanwhile */
-    int retry;                       /* lock: 1 once hang_want is dealt with, 2 at retry_ms */
-    long long retry_ms;
-    unsigned retries;                /* lock */
+    double eng;                      /* ms for the picture that prepare() drew, 0: none */
     unsigned room_n;                 /* worker: times the driver's list had no room */
     int room_used, room_free;        /* what was in it then */
     uint32_t n;                      /* the marker's count */
     volatile uint32_t sent;          /* worker: that of the last drawing sent, 0 none */
-    volatile int order;              /* ORD_*, as the self-test saw it */
+    volatile int order;              /* ORD_*, as prepare() saw it */
     unsigned plan;                   /* k_plan's that is used, from 0 */
     /* the order: written by the flip thread, taken by the worker (lock) */
     volatile int job;
@@ -203,20 +168,18 @@ static struct {
     int front;                       /* destination L1 was last given, -1 none */
     unsigned pics;
     int fresh;                       /* the picture has not had its turn yet, the one before may be unfinished */
-    int counted;                     /* the picture is counted in one of those below, at */
-    long long count_ms, fail_ms;     /* and when it last did not work out */
-    unsigned bad;
-    long long bad_ms;
-    int wrong;                       /* one of them had wrong bytes */
-    unsigned late;                   /* waits for libgf's lock given up */
-    long long late_ms;
-    unsigned full, full_row;         /* pictures left out as the engine's queue was full; tries in a row */
-    long long full_ms;
-    double avg_sum;
-    unsigned avg_n;
+    int failed;                      /* the picture did not work out the last time, at */
+    long long fail_ms;
+    long long log_ms;                /* that was last told about */
+    unsigned fails;                  /* so often since */
+    unsigned odd;                    /* tries in a row that libgf refused, or with another list than expected, from */
+    long long odd_ms;
+    unsigned full_row;               /* tries in a row without room in the engine's queue */
+    volatile int lost;               /* the worker: the engine was done and the marker did not come */
+    unsigned wrong;                  /* the picture had wrong bytes so often */
     struct {
         long long t0;
-        unsigned n, shown, late, lat_n;
+        unsigned n, shown, wrong, lat_n;
         unsigned gap[4];             /* pictures shown 1, 2, 3, more vsyncs after the last one */
         double eng, eng_min, eng_max, lockw, lock_max, hold, hold_max, lat, lat_max, dsp;
         uint64_t cpu0;
@@ -231,7 +194,7 @@ const char *l1q_test_file = "./quad.state";
 const char *l1q_test_mark = "./quad.mark";
 volatile uint32_t *l1q_test_gctr;
 #define Q_MARK_FILE l1q_test_mark
-int l1q_test_busy(void) { return l1_quad_testing(); }
+int l1q_test_busy(void) { return l1_quad_preparing(); }
 #else
 #define Q_MARK_FILE CPL_L1SCALE_MARK
 struct l1q_list { uint32_t *base; int *count, *room; };
@@ -264,11 +227,15 @@ static uint64_t q_cpu_us(void)
 
 static double q_dms(uint64_t a, uint64_t b) { return (double)(int64_t)(b - a) / 1e6; }
 
+/* No stretch: until the next set-up, until HmiMain ends. */
+enum { OFF_NOT, OFF_SETUP, OFF_GOOD };
+
 /* ---------------- the crash guard ----------------
- * In RAM, gone at a restart of the CIC: what the worker was at when HmiMain ended. Only an end during a drawing or a
- * self-test counts. */
-struct q_state { uint32_t magic, test, draw, died, off, sig, who; };
-#define Q_MAGIC 0x51554435u          /* counted up with Q_TEST_VER: what an older test did does not count */
+ * In RAM, gone at a restart of the CIC: whether the worker was drawing when HmiMain ended, which counts, and whether the
+ * engine hung. A handler gives the drawing 20 ms to end, and it takes well under 1: what is found here crashed in it, or
+ * was stuck in it, or was killed in that very moment. */
+struct q_state { uint32_t magic, draw, died, off, sig, who; };
+#define Q_MAGIC 0x51554436u          /* counted up with the struct and its meaning */
 enum { WHO_NONE, WHO_WORKER, WHO_OTHER };
 
 static struct q_state g_st_none;         /* the RAM cannot be had: good for this process only */
@@ -298,26 +265,61 @@ static void state_map(void)
     g_st = p;
 }
 
-/* Worker, once per process, before the first test: 0 go on. */
+/* The mark on the hard disk (CPL_L1SCALE_MARK): written when the engine was seen to hang, and only then. Nothing else can
+ * leave one: no power loss, no crash. The engine is reset by a restart of the CIC, so the mark is good for one start of it,
+ * in which the stretch stays off (a CIC that hung at each start would be of no use); it is deleted then, and the start
+ * after that tries again. Anything else in that file is an older build's, or cut off: deleted, no matter. */
+#define Q_MARK_TEXT "engine hang\n"
+static int mark_put(void)
+{
+    static const char what[] = Q_MARK_TEXT;
+    int fd = open(Q_MARK_FILE, O_WRONLY | O_CREAT | O_TRUNC, 0644), ok;
+    if (fd < 0)
+        return -1;
+    ok = write(fd, what, sizeof what - 1) == (int)sizeof what - 1;
+    ok = fsync(fd) == 0 && ok;
+    ok = close(fd) == 0 && ok;
+    return ok ? 0 : -1;
+}
+
+/* 1: the engine hung in the CIC's last start. The mark is gone after this. */
+static int mark_take(void)
+{
+    char b[64];
+    int fd = open(Q_MARK_FILE, O_RDONLY), n;
+    if (fd < 0)
+        return 0;
+    n = (int)read(fd, b, sizeof b - 1);
+    close(fd);
+    b[n > 0 ? n : 0] = 0;
+    if (unlink(Q_MARK_FILE) != 0)
+        LOGW(TAG, "quad: %s cannot be deleted (errno %d)", Q_MARK_FILE, errno);
+    if (strcmp(b, Q_MARK_TEXT) == 0)
+        return 1;
+    LOGI(TAG, "quad: %s is from an older build: deleted, it does not count", Q_MARK_FILE);
+    return 0;
+}
+
+/* Worker, once per process, before anything is drawn: 0 go on. */
 static int guard_check(void)
 {
-    unsigned test, draw;
     state_map();
-    test = g_st->test;
-    draw = g_st->draw;
-    if (test || draw || g_st->sig)
+    if (g_st->draw || g_st->sig)
         LOGW(TAG, "quad: HmiMain ended before: %s, signal %u%s (0: none seen, killed or its exit): %s",
-             test && draw ? "in a drawing of the self-test" : test ? "during the self-test" :
-             draw ? "in a drawing" : "not in a drawing", (unsigned)g_st->sig,
+             g_st->draw ? "in a drawing" : "not in a drawing", (unsigned)g_st->sig,
              g_st->who == WHO_WORKER ? " in the stretch's own thread" : g_st->who == WHO_OTHER ? " in another thread" : "",
-             test || draw ? "counted" : "not counted");
-    if (test || draw)
+             g_st->draw ? "counted" : "not counted");
+    if (g_st->draw)
         g_st->died++;
-    if (test)
-        g_st->off = 1;
-    g_st->test = g_st->draw = g_st->sig = g_st->who = 0;
+    g_st->draw = g_st->sig = g_st->who = 0;
     if (g_st->off) {
-        LOGW(TAG, "quad: RESULT: OFF: HmiMain ended during an earlier self-test: not tried again until the CIC restarts");
+        LOGW(TAG, "quad: RESULT: OFF: the engine hung: not used again until the CIC restarts");
+        return -1;
+    }
+    if (mark_take()) {
+        g_st->off = 1;
+        LOGW(TAG, "quad: RESULT: OFF: the engine hung when the CIC last ran: not used this time, tried again after the next "
+                  "restart of the CIC");
         return -1;
     }
     if (g_st->died >= 2) {
@@ -328,49 +330,14 @@ static int guard_check(void)
     return 0;
 }
 
-/* The mark on the hard disk (CPL_L1SCALE_MARK): there while a self-test runs, and left there if the engine hung, also
- * past a restart. Written at a self-test only, never for a picture. It names the test's version: one from an older test
- * says nothing about this one. To be counted up when the test is changed so that an old failure no longer counts. */
-#define Q_TEST_VER "test 4"
-static int mark_put(const char *what)
-{
-    int fd = open(Q_MARK_FILE, O_WRONLY | O_CREAT | O_TRUNC, 0644), ok, n = (int)strlen(what);
-    if (fd < 0)
-        return -1;
-    ok = write(fd, what, (size_t)n) == n;
-    ok = fsync(fd) == 0 && ok;
-    ok = close(fd) == 0 && ok;
-    return ok ? 0 : -1;
-}
-
-/* 0 none, 1 this test's (also one that cannot be read, or was cut off while written), 2 an older test's (the first one
- * wrote no version). */
-static int mark_look(void)
-{
-    char b[64];
-    int fd = open(Q_MARK_FILE, O_RDONLY), n;
-    if (fd < 0)
-        return errno == ENOENT ? 0 : 1;
-    n = (int)read(fd, b, sizeof b - 1);
-    close(fd);
-    if (n <= 0)
-        return 1;
-    b[n] = 0;
-    return strcmp(b, "self-test\n") == 0 || strcmp(b, "picture\n") == 0 || strstr(b, ", test 2\n") ||
-           strstr(b, ", test 3\n") ? 2 : 1;
-}
-
 void l1_quad_unmark(void)
 {
     if (access(Q_MARK_FILE, F_OK) == 0 && unlink(Q_MARK_FILE) == 0)
-        LOGI(TAG, "quad: the switch is not 4: the mark of an unfinished self-test is deleted, 4 will test again");
+        LOGI(TAG, "quad: the switch is not 4: the mark of a hang is deleted");
 }
 
-static int q_idle(void);
-
 /* The process is ending (a signal handler, or exit()): nothing here but what POSIX allows in one. Whoever dies with
- * libgf's lock leaves it locked for all of the HMI. A self-test that is cut off by this, not by a fault in the worker, and
- * whose last drawing the engine has done, proved nothing: its marks go, so that it runs again. */
+ * libgf's lock leaves it locked for all of the HMI. */
 void l1_quad_emergency(int sig)
 {
     struct timespec t, a, b;
@@ -385,18 +352,13 @@ void l1_quad_emergency(int sig)
         g_st->who = own ? WHO_WORKER : WHO_OTHER;
     }
     clock_gettime(CLOCK_MONOTONIC, &a);
-    while (!own && (Q_GET(Q.inlock) || (Q_GET(g_st->test) && !q_idle()))) {
+    while (!own && Q_GET(Q.inlock)) {
         clock_gettime(CLOCK_MONOTONIC, &b);
         if ((b.tv_sec - a.tv_sec) * 1000L + (b.tv_nsec - a.tv_nsec) / 1000000L >= Q_EXIT_MS)
             break;
         t.tv_sec = 0;
         t.tv_nsec = 1000000L;
         nanosleep(&t, NULL);
-    }
-    /* with stop set and inlock 0 nothing more is drawn, so what q_idle() says stays */
-    if (!own && Q_GET(g_st->test) && !Q_GET(Q.inlock) && q_idle()) {
-        unlink(Q_MARK_FILE);
-        Q_SET(g_st->test, 0);
     }
     errno = err;
 }
@@ -599,25 +561,12 @@ static int q_order(uint32_t w, uint32_t c)
     return w == c ? ORD_SAME : w == q_turn(c, ORD_ROL8) ? ORD_ROL8 : w == q_turn(c, ORD_ROR8) ? ORD_ROR8 : ORD_ANY;
 }
 
-/* t_fill()'s rectangle's last pixel. */
-static volatile uint32_t *fill_px(void) { return Q.dst[0].px + (L1_H - 1) * (L1_STRIDE / 4u) + Q_TEX_W - 1; }
-
-/* The drawing with that count (or Q_FILL) is done. */
+/* The drawing with that count is done. */
 static int q_done(uint32_t mark)
 {
     int o = Q_GET(Q.order);
-    uint32_t w;
-    if (mark == Q_FILL)
-        return Q_GET(*fill_px()) != Q_UNDONE;
-    w = Q_GET(*mark_px());
+    uint32_t w = Q_GET(*mark_px());
     return o != ORD_ANY ? w == q_turn(mark_color(mark), o) : q_order(w, mark_color(mark)) != ORD_ANY;
-}
-
-/* The engine has done the last drawing sent, if there was one. */
-static int q_idle(void)
-{
-    uint32_t n = Q_GET(Q.sent);
-    return !n || q_done(n);
 }
 
 static volatile uint32_t *g_gctr;
@@ -657,16 +606,14 @@ static int q_eng_idle(uint32_t gctr) { return Q_FIFO_FREE(gctr) == 64u && (gctr 
 
 static int q_room(void) { return Q_FIFO_FREE(Q_GET(*g_gctr)) >= Q_FIFO_MIN; }
 
-/* Worker, once per process. They stay: a flip, the DSP or the engine may be using any of them when a route ends. */
+/* Worker, once per process. They stay: a flip, the DSP or the engine may be using any of them when a route ends. 0; -1: not
+ * now, may be had at the next set-up. */
 static int objs_get(void)
 {
     unsigned char info[256];
     int rc;
     if (Q.objs)
         return 0;
-    if (Q.dead)
-        return -1;
-    Q.dead = 1;                          /* cleared at the end */
     if (q_load() != 0) {
         LOGW(TAG, "quad: RESULT: OFF: libgf's drawing calls are not there");
         return -1;
@@ -679,14 +626,13 @@ static int objs_get(void)
     }
     if (surfs_get(0, 0) != 0) {
         LOGW(TAG, "quad: RESULT: OFF: its surfaces cannot be had (above); tried again when CarPlay is opened again");
-        Q.dead = 0;
         return -1;
     }
     if (gctr_map() != 0) {
         LOGW(TAG, "quad: RESULT: OFF: the engine's status register cannot be read");
         goto gone;
     }
-    rc = g_l1qapi.ctx_create(&Q.ctx);
+    rc = Q.ctx ? 0 : g_l1qapi.ctx_create(&Q.ctx);
     if (rc == 0 && Q.ctx)
         rc = g_l1qapi.ctx_surface(Q.ctx, Q.src[0].h);
     if (rc != 0 || !Q.ctx) {
@@ -696,7 +642,6 @@ static int objs_get(void)
     g_l1qapi.ctx_filter(Q.ctx, 2);
     *mark_px() = 0;                      /* no count: they start at 1 */
     Q.objs = 1;
-    Q.dead = 0;
     return 0;
 gone:                                    /* nothing was drawn yet */
     surfs_free();
@@ -768,28 +713,27 @@ static unsigned copy_line(unsigned y, unsigned h, int *again)
  * blend: half and half with what is there. */
 struct q_rect { unsigned short s, d, n, blend; };
 #define Q_RECTS (3 * (2 * L1Q_H_720 - L1_H + 1))    /* a run of lines ends with each one that comes only once */
-static struct { unsigned h, n, ss, ds; int smooth; struct q_rect r[Q_RECTS]; } g_rects;     /* the worker's */
+static struct { unsigned h, n, ss, ds; struct q_rect r[Q_RECTS]; } g_rects;     /* the worker's */
 
-static void rects_make(unsigned h, int smooth)
+static void rects_make(unsigned h)
 {
     unsigned pass, y, s, a, k, len, twice;
     int again;
-    if (g_rects.h == h && g_rects.smooth == smooth)
+    if (g_rects.h == h)
         return;
     g_rects.h = h;
-    g_rects.smooth = smooth;
     g_rects.n = 0;
     g_rects.ss = 1;
     g_rects.ds = 2;
     if (3 * h == 2 * L1_H) {
         static const struct q_rect k_two[4] = {{0, 0, L1_H / 3, 0}, {0, 1, L1_H / 3, 0}, {1, 2, L1_H / 3, 0}, {1, 1, L1_H / 3, 1}};
-        g_rects.n = smooth ? 4 : 3;      /* the blended one is last: over the second */
+        g_rects.n = 4;                   /* the blended one is last: over the second */
         g_rects.ss = 2;
         g_rects.ds = 3;
         memcpy(g_rects.r, k_two, sizeof k_two);
         return;
     }
-    for (pass = 0; pass < (smooth ? 2u : 1u); pass++)
+    for (pass = 0; pass < 2; pass++)
         for (y = 0; y < L1_H; y += len + twice) {
             a = copy_line(y, h, &again);         /* y: the first of its line, and of a run */
             for (len = twice = 0; y + len + twice < L1_H;) {
@@ -909,7 +853,7 @@ static int q_enter(struct q_time *t)
         Q_SET(Q.inlock, 0);
         return rc;
     }
-    if (Q_GET(Q.stop) || (Q_GET(Q.off) && !Q_GET(Q.testing)))
+    if (Q_GET(Q.stop) || Q_GET(Q.off))
         p = E_STOP;                      /* that may have been a long wait */
     else if (!q_room())
         p = E_FIFO;
@@ -976,12 +920,12 @@ static int copy_draw(int si, int di, unsigned h)
 }
 
 /* 0 sent: the marker will show *mark. Else E_*, or libgf's error; *mark 0: nothing was sent. */
-static int q_send(int si, int di, unsigned h, int way, uint32_t *mark, struct q_time *t)
+static int q_send(int si, int di, unsigned h, uint32_t *mark, struct q_time *t)
 {
     unsigned room_n = Q.room_n;
     int rc;
     *mark = 0;
-    rects_make(h, way == W_SMOOTH);
+    rects_make(h);
     rc = q_enter(t);
     if (rc != 0)
         return rc;
@@ -1028,18 +972,10 @@ static int q_outcome(void)
 }
 
 /* ---------------- checking pixels ---------------- */
-static uint32_t q_word(uint32_t seed, unsigned x, unsigned y)
-{
-    uint32_t v = (x * 0x9e3779b1u) ^ (y * 0x85ebca77u) ^ seed;
-    v ^= v >> 15;
-    v *= 0x2c1b3c6du;
-    return v ^ v >> 12;
-}
-
 /* The source lines that are in screen line y (first, last), and whether as a mixture of them (1) or as one of them. */
-static int q_rows(unsigned y, unsigned h, int way, int *r0, int *r1)
+static int q_rows(unsigned y, unsigned h, int *r0, int *r1)
 {
-    int again, s = (int)copy_line(y, h, &again), linear = way == W_SMOOTH && again && s < (int)h - 1;
+    int again, s = (int)copy_line(y, h, &again), linear = again && s < (int)h - 1;
     *r0 = s;
     *r1 = s + linear;
     return linear;
@@ -1071,66 +1007,7 @@ static int q_wrong(uint32_t out, const uint32_t *s, int n, int linear)
     return 0;
 }
 
-/* bad: wrong bytes by lane. hist: bytes that are off by 1 to 3, 4 to 8, 9 to 32, more. */
-struct q_judge { unsigned words, bad[4], hist[4], max; };
-
-/* The words of destination 0 that the ways of drawing are judged by, read once: every Q_XSTEP-th of every line. */
-#define Q_XSTEP 64u
-#define Q_XMORE 4u                   /* and the way that is chosen: a quarter of the picture, some of each line (reading
-                                      * all of it took over 2 s in a car) */
-static uint32_t g_few[L1_H * (Q_TEX_W / Q_XSTEP)];
-
-static void q_few(void)
-{
-    unsigned x, y, n = 0;
-    for (y = 0; y < L1_H; y++)
-        for (x = y % Q_XSTEP; x < Q_TEX_W; x += Q_XSTEP)
-            g_few[n++] = Q.dst[0].px[y * (L1_STRIDE / 4u) + x];
-}
-
-/* The pattern of seed, h lines stretched that way, against g_few (few) or a quarter of destination di. */
-static void q_check(int di, uint32_t seed, unsigned h, int way, int few, struct q_judge *g)
-{
-    unsigned x, y, i, xstep = few ? Q_XSTEP : Q_XMORE, at = 0;
-    memset(g, 0, sizeof *g);
-    for (y = 0; y < L1_H; y++) {
-        volatile uint32_t *p = Q.dst[di].px + y * (L1_STRIDE / 4u);
-        int r0, r1, r, linear = q_rows(y, h, way, &r0, &r1);
-        for (x = y % xstep; x < Q_TEX_W; x += xstep) {
-            uint32_t s[4], o = few ? g_few[at++] : p[x];
-            int n = 0;
-            for (r = r0; r <= r1 && n < 4; r++)
-                s[n++] = q_word(seed, x, (unsigned)r);
-            for (i = 0; i < 4; i++) {
-                unsigned d = (unsigned)q_far(o, s, n, linear, i);
-                if (d) {
-                    g->hist[d <= Q_ROUND ? 0 : d <= 8 ? 1 : d <= 32 ? 2 : 3]++;
-                    g->max = d > g->max ? d : g->max;
-                }
-                g->bad[i] += d > Q_ROUND;
-            }
-            g->words++;
-        }
-        if (!few && y % 16 == 15)
-            q_sleep();                   /* reads over PCI are slow, and hold up the bus */
-    }
-}
-
-static unsigned q_sum(const struct q_judge *g) { return g->bad[0] + g->bad[1] + g->bad[2] + g->bad[3]; }
-
-static void q_fill(int si, uint32_t seed, unsigned y0, unsigned y1)
-{
-    unsigned x, y;
-    for (y = y0; y < y1; y++) {
-        volatile uint32_t *p = Q.src[si].px + y * (L1Q_STRIDE / 4u);
-        for (x = 0; x < Q_TEX_W; x++)
-            p[x] = q_word(seed, x, y);
-        if (y % 16 == 15)
-            q_sleep();
-    }
-}
-
-/* ---------------- the self-test (worker) ---------------- */
+/* ---------------- getting ready (worker) ---------------- */
 /* A step's result: 0, E_*, or */
 #define T_HUNG 1
 #define T_GF 2                       /* libgf refused */
@@ -1155,7 +1032,7 @@ static int t_wait(int rc, struct q_time *t, uint64_t *done, int sent)
 {
     int w = sent ? q_outcome() : W_DONE;
     *done = cp_cycles_ns();
-    q_prio(Q_TEST_PRIO);
+    q_prio(Q_PREP_PRIO);
     if (rc > 0)
         LOGW(TAG, "quad: libgf rc %d", rc);
     if (w != W_DONE) {
@@ -1168,29 +1045,13 @@ static int t_wait(int rc, struct q_time *t, uint64_t *done, int sent)
     return rc > 0 ? T_GF : rc;
 }
 
-#define T_TRIES 20                   /* 50 ms apart: others keep the engine, or the driver's list, full */
+#define T_TRIES 10                   /* 50 ms apart: others keep the engine, or the driver's list, full */
 static int t_enter(struct q_time *t)
 {
     int i, rc;
     for (i = 1; (rc = q_enter(t)) == E_FIFO && i < T_TRIES; i++)
         q_sleep_ms(50);
     return rc;
-}
-
-/* A picture of h lines, waited for. */
-static int t_draw(int si, int di, unsigned h, int way, struct q_time *t, uint64_t *done)
-{
-    uint32_t mark = 0;
-    int rc, i;
-    q_prio(Q.hw ? Q_LIVE_PRIO : Q_FIRST_PRIO);   /* not to be kept from giving the lock back, or from seeing the end */
-    for (i = 1; ((rc = q_send(si, di, h, way, &mark, t)) == E_FIFO || rc == E_ROOM) && i < T_TRIES; i++) {
-        if (mark && q_outcome() != W_DONE)
-            break;
-        q_sleep_ms(50);
-    }
-    if (rc == 0)
-        Q.hw = 1;
-    return t_wait(rc, t, done, mark != 0);
 }
 
 static const char *t_why(int rc)
@@ -1206,97 +1067,26 @@ static const char *t_why(int rc)
            rc == T_SLOW ? "the engine works, but was not done in 3 s" : "libgf refused the drawing";
 }
 
-static int cmp_d(const void *a, const void *b)
-{
-    double x = *(const double *)a, y = *(const double *)b;
-    return x < y ? -1 : x > y;
-}
-
-/* Step 1: what the CPU writes into a surface is there. No drawing. */
+/* What the CPU writes into a surface is there: its first and last word. No drawing. */
 static int t_cpu(void)
 {
     unsigned i, k, bad = 0;
     for (i = 0; i < L1Q_NSRC + L1Q_NDST; i++) {
         struct q_surf *s = i < L1Q_NSRC ? &Q.src[i] : &Q.dst[i - L1Q_NSRC];
-        unsigned last = i < L1Q_NSRC ? (L1Q_H_MAX - 1) * (L1Q_STRIDE / 4u) + Q_TEX_W - 1 : L1_STRIDE / 4u * L1_H - 1;
-        unsigned at[2];
-        at[0] = 0;
-        at[1] = last;
+        unsigned at[2] = {0, i < L1Q_NSRC ? (L1Q_H_MAX - 1) * (L1Q_STRIDE / 4u) + Q_TEX_W - 1 : L1_STRIDE / 4u * L1_H - 1};
         for (k = 0; k < 2; k++)
-            s->px[at[k]] = q_word(i, k, 7u);
+            s->px[at[k]] = 0x5a3c0000u | i << 8 | k;
         for (k = 0; k < 2; k++)
-            if (s->px[at[k]] != q_word(i, k, 7u)) {
-                LOGW(TAG, "quad: step 1: surface %u word %u: 0x%08x written, 0x%08x read", i, at[k],
-                     (unsigned)q_word(i, k, 7u), (unsigned)s->px[at[k]]);
+            if (s->px[at[k]] != (0x5a3c0000u | i << 8 | k)) {
+                LOGW(TAG, "quad: surface %u word %u: 0x%08x written, 0x%08x read", i, at[k], 0x5a3c0000u | i << 8 | k,
+                     (unsigned)s->px[at[k]]);
                 bad++;
             }
-#ifdef __QNXNTO__
-        {
-            off64_t off;
-            long long pa = -1;
-            size_t contig = 0;
-            if (mem_offset64((const void *)s->px, NOFD, 4, &off, &contig) == 0)
-                pa = (long long)off;
-            if (pa != -1 && (uint32_t)pa != s->info.paddr_lo)    /* only said: step 2 is the proof */
-                LOGI(TAG, "quad: step 1: surface %u: the system names 0x%llx for the mapping of 0x%x", i, pa,
-                     s->info.paddr_lo);
-        }
-#endif
     }
-    LOGI(TAG, "quad: step 1, the CPU writes and reads all surfaces: %s", bad ? "WRONG" : "right");
     return bad ? -1 : 0;
 }
 
-/* Step 2: the engine fills a destination, in a list without a marker. */
-static int t_fill(void)
-{
-    static const struct { int x, y; } k_at[] = {{0, 0}, {Q_TEX_W - 1, 0}, {Q_TEX_W / 2, L1_H / 2}, {0, L1_H - 1}, {Q_TEX_W - 1, L1_H - 1}};
-    struct q_time t;
-    uint64_t done;
-    uint32_t w[5];
-    unsigned i, k, bad = 0;
-    int rc, gf = 0, sent = 0;
-    for (i = 0; i < 5; i++)
-        Q.dst[0].px[(unsigned)k_at[i].y * (L1_STRIDE / 4u) + (unsigned)k_at[i].x] = Q_UNDONE;
-    rc = g_l1qapi.ctx_surface(Q.ctx, Q.dst[0].h);       /* the clip is that of the context's surface */
-    if (rc != 0) {
-        LOGW(TAG, "quad: step 2: gf_context_set_surface rc %d", rc);
-        return T_GF;
-    }
-    q_prio(Q_FIRST_PRIO);
-    rc = t_enter(&t);
-    if (rc == 0) {
-        Q_SET(Q.sent, Q_FILL);
-        sent = 1;
-        g_l1qapi.ctx_fgcolor(Q.ctx, Q_FILL_COLOR);
-        gf = g_l1qapi.rect(Q.ctx, 0, 0, Q_TEX_W - 1, L1_H - 1);
-        g_l1qapi.flush(Q.ctx);
-        q_leave(&t);
-    }
-    if (gf != 0)
-        LOGW(TAG, "quad: step 2: gf_draw_rect rc %d", gf);   /* what is in memory decides */
-    rc = t_wait(rc, &t, &done, sent);
-    if (rc != T_HUNG && rc != T_SLOW)
-        Q_SET(Q.sent, 0);
-    i = (unsigned)g_l1qapi.ctx_surface(Q.ctx, Q.src[0].h);
-    if (rc == 0 && i != 0)
-        rc = T_GF;
-    for (k = 0; k < 20; k++) {           /* the last pixel need not be the last one written */
-        for (bad = i = 0; i < 5; i++) {
-            w[i] = Q.dst[0].px[(unsigned)k_at[i].y * (L1_STRIDE / 4u) + (unsigned)k_at[i].x];
-            bad += q_order(w[i], Q_FILL_COLOR) == ORD_ANY;
-        }
-        if (!bad || rc != 0)
-            break;
-        q_sleep();
-    }
-    LOGI(TAG, "quad: step 2, the engine fills a destination with 0x%08x: %s, %.2f ms; in memory 0x%08x 0x%08x 0x%08x 0x%08x "
-              "0x%08x: %s", Q_FILL_COLOR, rc ? "NOT DONE" : bad ? "WRONG" : "done", q_dms(t.sent, done), (unsigned)w[0],
-         (unsigned)w[1], (unsigned)w[2], (unsigned)w[3], (unsigned)w[4], k_order[q_order(w[4], Q_FILL_COLOR)]);
-    return rc ? rc : bad ? T_LOST : 0;
-}
-
-/* Step 3: the marker alone, and in which order its colour arrives. */
+/* The marker alone, and in which order its colour arrives. */
 static int t_marker(void)
 {
     struct q_time t;
@@ -1315,202 +1105,38 @@ static int t_marker(void)
         struct l1q_list l;
         if (list_get(Q.ctx, &l) == 0)    /* read without the lock: only for the log */
             LOGI(TAG, "quad: the driver's list: %d words used, room for %d", *l.count, *l.room);
-        t_state("step 3, the marker alone: done");
+        t_state("the marker alone: done");
         Q_SET(Q.order, q_order(*mark_px(), mark_color(Q.n)));
-        LOGI(TAG, "quad: step 3: its colour is %s in memory; %.2f ms", k_order[Q.order], q_dms(t.sent, done));
+        LOGI(TAG, "quad: its colour is %s in memory; %.2f ms", k_order[Q.order], q_dms(t.sent, done));
     } else {
-        LOGW(TAG, "quad: step 3, the marker alone: NOT DONE: %s", t_why(rc));
+        LOGW(TAG, "quad: the marker alone: NOT DONE: %s", t_why(rc));
     }
     return rc;
 }
 
-/* One way of drawing for pictures of h lines, *ms the fastest time. 0 right, 1 not, or not to be had, else a T_* or E_*
- * that ends the test. */
-#define T_WAY 1000
-static int t_way(unsigned h, int way, double *ms)
+/* A picture as large as they come, from a source nobody has written to a destination nobody sees: that the driver's list is as
+ * expected, and the time. */
+static int t_picture(void)
 {
-    struct q_judge g;
     struct q_time t;
-    uint64_t done = 0;
-    unsigned i, x;
-    double call = 0, lock = 0;
-    int rc;
-    memset(&g, 0, sizeof g);
-    memset(&t, 0, sizeof t);
-    *ms = 0;
-    for (i = 0; i < L1_H; i++)           /* what an undone or partial drawing leaves is not the last one's */
-        for (x = i % Q_XSTEP; x < Q_TEX_W; x += Q_XSTEP)
-            Q.dst[0].px[i * (L1_STRIDE / 4u) + x] = Q_UNDONE;
-    for (i = 0; i < Q_TRIES; i++) {
-        double e;
-        rc = t_draw(0, 0, h, way, &t, &done);
-        if (rc == E_CPU || rc == E_LIST || rc == E_ROOM || rc == T_LOST) {
-            LOGW(TAG, "quad: %u lines, %s: %s (call %.1f ms)", h, k_way[way], t_why(rc), q_dms(t.locked, t.called));
-            return rc == T_LOST ? rc : T_WAY;
-        }
-        if (rc != 0) {
-            LOGW(TAG, "quad: %u lines, %s: %s (call %.1f ms)", h, k_way[way], t_why(rc), q_dms(t.locked, t.called));
-            return rc;
-        }
-        e = q_dms(t.sent, done);
-        if (!i || e < *ms)
-            *ms = e;
-        call = q_dms(t.locked, t.called);
-        lock = q_dms(t.begin, t.locked);
-        if (call > Q_SW_MS) {
-            LOGW(TAG, "quad: %u lines, %s: the call took %.0f ms: drawn by the CPU", h, k_way[way], call);
-            return T_WAY;
-        }
-        if (e > Q_FAR_MS)
+    uint64_t done;
+    uint32_t mark = 0;
+    int rc, i;
+    q_prio(Q_FIRST_PRIO);                /* not to be kept from giving the lock back, or from seeing the end */
+    for (i = 1; ((rc = q_send(0, 0, L1Q_H_MAX, &mark, &t)) == E_FIFO || rc == E_ROOM) && i < T_TRIES; i++) {
+        if (mark && q_outcome() != W_DONE)
             break;
+        q_sleep_ms(50);
     }
-    q_few();
-    q_check(0, 1u, h, way, 1, &g);
-    LOGI(TAG, "quad: %u lines, %s: %.2f ms (fastest of %u); %s; %u words looked at, wrong bytes Cb %u Y0 %u Cr %u Y1 %u; off by "
-              "1-3: %u, 4-8: %u, 9-32: %u, more: %u, at most %u; call %.2f ms, lock %.2f ms", h, k_way[way], *ms, Q_TRIES,
-         q_sum(&g) ? "WRONG" : "right", g.words, g.bad[0], g.bad[1], g.bad[2], g.bad[3], g.hist[0], g.hist[1], g.hist[2],
-         g.hist[3], g.max, call, lock);
-    return q_sum(&g) ? T_WAY : 0;
-}
-
-/* The way chosen, again and again: many bytes, the time, and whether a source written again is read again (the engine has
- * caches). *best: its time. 0: OK. */
-static int t_repeat(unsigned h, int way, double *best)
-{
-    struct q_judge g;
-    struct q_time t;
-    uint64_t done = 0;
-    double eng[Q_REPEATS], sorted[Q_REPEATS], sum = 0, lockw = 0, lock_max = 0, hold = 0, hold_max = 0, med;
-    unsigned i, stale = 0;
-    int rc;
-    rc = t_draw(0, 1, h, way, &t, &done);
-    if (rc != 0)
-        return rc;
-    q_check(1, 1u, h, way, 0, &g);
-    LOGI(TAG, "quad: %u lines, %s, %u words of the whole picture: wrong bytes Cb %u Y0 %u Cr %u Y1 %u; off by 1-3: %u, at most %u", h,
-         k_way[way], g.words, g.bad[0], g.bad[1], g.bad[2], g.bad[3], g.hist[0], g.max);
-    if (q_sum(&g)) {
-        LOGW(TAG, "quad: RESULT: %ux%u: OFF: wrong bytes in the whole picture", l1_quad_width(h), h);
-        return T_WAY;
-    }
-    for (i = 0; i < Q_REPEATS; i++) {
-        unsigned r0 = 16 * (i % 14), y;
-        double lw, ho;
-        q_fill((int)(i % 3), 100u + i, r0, r0 + 8);      /* only these lines are looked at */
-        rc = t_draw((int)(i % 3), (int)(i & 1), h, way, &t, &done);   /* the time: up to a sleep, 1 to 2 ms, too long */
-        if (rc != 0)
-            return rc;
-        eng[i] = q_dms(t.sent, done);
-        lw = q_dms(t.begin, t.locked);
-        sum += eng[i];
-        lockw += lw;
-        lock_max = lw > lock_max ? lw : lock_max;
-        ho = q_dms(t.locked, t.sent);
-        hold += ho;
-        hold_max = ho > hold_max ? ho : hold_max;
-        for (y = 0; y < L1_H; y++) {
-            int a, b, k, n = 0, linear = q_rows(y, h, way, &a, &b);
-            uint32_t s[4];
-            unsigned x = (y * 37u) % Q_TEX_W;
-            if (a < (int)r0 || b >= (int)r0 + 8)
-                continue;
-            for (k = a; k <= b && n < 4; k++)
-                s[n++] = q_word(100u + i, x, (unsigned)k);
-            stale += (unsigned)q_wrong(Q.dst[i & 1].px[y * (L1_STRIDE / 4u) + x], s, n, linear);
-        }
-        q_sleep();
-    }
-    memcpy(sorted, eng, sizeof sorted);
-    qsort(sorted, Q_REPEATS, sizeof sorted[0], cmp_d);
-    med = sorted[Q_REPEATS / 2];
-    *best = sorted[0];
-    rc = stale == 0 && med <= Q_MEDIAN_MS;
-    LOGI(TAG, "quad: RESULT: %ux%u: %s: %s; engine min %.2f median %.2f avg %.2f max %.2f ms over %d (limit %.0f, up to 14 "
-              "it holds nothing up%s), lock wait avg %.2f max %.2f, held avg %.2f max %.2f ms, old lines seen %u", l1_quad_width(h), h,
-         rc ? "OK, stretched to the full screen" : stale ? "OFF, the engine reads old lines" : "OFF, too slow",
-         k_way[way], sorted[0], med, sum / Q_REPEATS, sorted[Q_REPEATS - 1], Q_REPEATS, Q_MEDIAN_MS,
-         rc && med > 14.0 ? ": this one allows 30 pictures/s at most" : "", lockw / Q_REPEATS, lock_max, hold / Q_REPEATS,
-         hold_max, stale);
-    return rc ? 0 : T_WAY;
-}
-
-/* For pictures of h lines: 0 passed, -1 not, 1 the engine hangs, 2 it does nothing in this part of video memory. */
-#define T_FAILED(rc) ((rc) == T_HUNG ? 1 : -1)
-#define T_FAILED_MEM(rc) ((rc) == T_LOST ? 2 : T_FAILED(rc))
-static int self_test(unsigned h)
-{
-    double ms[WAYS], eng = 0;
-    int rc, way, lost = 0, best = -1;
-    unsigned right = 0;
-    long long t0 = q_ms();
-
-    Q.use.h = 0;
-    LOGI(TAG, "quad: self-test (" Q_TEST_VER "), memory zone %d: 1280x%u -> %dx%d off the screen, nothing visible changes; each "
-              "time is up to 2 ms too long", k_plan[Q.plan].zone, h, L1_W, L1_H);
-    t_state("before");
-    rc = q_outcome();                    /* one from before the route was stopped still reads a source */
-    if (rc == W_HUNG || rc == W_SLOW) {
-        t_state("then");
-        LOGW(TAG, "quad: RESULT: OFF: %s%s", t_why(E_PREV), rc == W_HUNG ? ", and stands still" : "");
-        return rc == W_HUNG ? 1 : -1;
-    }
-    Q_SET(Q.sent, 0);                    /* done or lost: not to be looked for in memory that is written below */
-    if (t_cpu() != 0) {
-        LOGW(TAG, "quad: the CPU does not reach these surfaces");
-        return 2;
-    }
-    rc = t_fill();
+    rc = t_wait(rc, &t, &done, mark != 0);
     if (rc == 0)
-        rc = t_marker();
-    if (rc != 0) {
-        LOGW(TAG, "quad: %s%s", rc == T_LOST ? "" : "RESULT: OFF: ", t_why(rc));
-        return T_FAILED_MEM(rc);
-    }
-    q_fill(0, 1u, 0, h + 1);             /* a line more than there are: it must not show up. The other sources: t_repeat() */
-    LOGI(TAG, "quad: step 4, the ways of drawing");
-    for (way = 0; way < WAYS && best < 0; way++) {
-        rc = t_way(h, way, &ms[way]);
-        if (rc != 0 && rc != T_WAY && rc != T_LOST) {
-            LOGW(TAG, "quad: RESULT: OFF: %s", t_why(rc));
-            return T_FAILED(rc);
-        }
-        lost += rc == T_LOST;
-        if (rc == 0) {
-            right |= 1u << way;
-            if (ms[way] <= Q_NICE_MS)
-                best = way;              /* no need for the next, which looks worse */
-        }
-    }
-    if (lost == WAYS)
-        return 2;                        /* nor any marker of theirs: other memory may do */
-    if (best < 0)
-        for (way = 0; way < WAYS; way++)
-            if ((right >> way & 1u) && (best < 0 || ms[way] < ms[best] - Q_POLL_MS))
-                best = way;
-    if (best < 0) {
-        LOGW(TAG, "quad: RESULT: %ux%u: OFF: no way of drawing gave the right bytes (above)", l1_quad_width(h), h);
-    } else {
-        rc = t_repeat(h, best, &eng);
-        if (rc != 0 && rc != T_WAY) {
-            LOGW(TAG, "quad: RESULT: OFF: %s", t_why(rc));
-            return T_FAILED(rc);
-        }
-        if (rc == 0) {
-            Q.use.way = best;
-            Q.use.eng = eng;
-            Q.use.plan = Q.plan;
-            Q.use.h = h;
-        }
-    }
-    t_state("after them");
-    LOGI(TAG, "quad: self-test over after %lld ms: pictures %ux%u are %sstretched", q_ms() - t0, l1_quad_width(h), h,
-         Q.use.h ? "" : "not ");
-    return Q.use.h ? 0 : -1;
+        Q.eng = q_dms(t.sent, done);
+    LOGI(TAG, "quad: a picture of 1280x%u drawn off the screen: %s, %.2f ms, call %.2f ms", L1Q_H_MAX, rc ? t_why(rc) : "done",
+         q_dms(t.sent, done), q_dms(t.locked, t.called));
+    return rc;
 }
 
 /* ---------------- the worker ---------------- */
-static void give_up(const char *why, int may_pass);
-
 static void q_prio(int p)
 {
 #ifdef __QNXNTO__
@@ -1557,51 +1183,53 @@ static int next_zone(unsigned *bad)
     return 0;
 }
 
-/* One test, the mark on the disk around it. 1: passed. */
-static int test_marked(unsigned h)
+/* The engine hangs: nothing more is given to it until the CIC restarts, and the disk says so for the next start. */
+static void hung(void)
 {
-    unsigned bad = 0;
-    int rc = -1, old = mark_look();
-    Q.use.h = 0;
-    if (old == 2)
-        LOGI(TAG, "quad: %s is from an older self-test, which drew in another way: it does not count", Q_MARK_FILE);
-    if (old == 1) {
-        LOGW(TAG, "quad: RESULT: OFF: an earlier self-test did not come to its end, or the engine hung (%s is there): not "
-                  "tried again. To try again: take l1scale.on away or write 0 in it, open CarPlay, then write 4; or delete "
-                  "that file", Q_MARK_FILE);
-        return 0;
-    }
-    Q_SET(g_st->test, 1);                /* before the mark, which takes the disk's time */
-    Q_BAR();                             /* then stop is read; l1_quad_emergency() the other way round */
-    if (Q_GET(Q.stop)) {
-        Q_SET(g_st->test, 0);
-        return 0;
-    }
-    if (mark_put("self-test, " Q_TEST_VER "\n") != 0) {
-        LOGW(TAG, "quad: RESULT: OFF: %s cannot be written (errno %d): not tested without it", Q_MARK_FILE, errno);
-        unlink(Q_MARK_FILE);
-        Q_SET(g_st->test, 0);
-        return 0;
-    }
-    if (!Q_GET(Q.stop) && objs_get() == 0) {
-        while ((rc = self_test(h)) == 2 && !Q_GET(Q.stop)) {
-            LOGW(TAG, "quad: not in memory zone %d: another one is tried", k_plan[Q.plan].zone);
-            if (next_zone(&bad) != 0) {
-                LOGW(TAG, "quad: RESULT: OFF: the step above works in none of the memory tried; the engine does not hang");
-                break;
-            }
-        }
-    }
-    Q_SET(g_st->test, 0);
-    if (rc == 1)
-        LOGW(TAG, "quad: the engine hangs: %s stays, no more tests until it is deleted", Q_MARK_FILE);
-    else if (unlink(Q_MARK_FILE) != 0 && errno != ENOENT)    /* l1_quad_emergency() may have been first */
-        LOGW(TAG, "quad: %s cannot be deleted (errno %d): no test the next time", Q_MARK_FILE, errno);
-    return rc == 0;
+    int rc;
+    g_st->off = 1;
+    Q_SET(Q.off, OFF_GOOD);
+    rc = mark_put();
+    LOGE(TAG, "quad: RESULT: OFF: the engine hangs: the picture is shown small until the CIC has restarted twice (%s %s)",
+         Q_MARK_FILE, rc == 0 ? "written" : "could not be written");
 }
 
-/* The engine's queue is full, or was: does it still work? 0: there is room again, or it does; 1: it stands still; 2: it
- * works, but with a picture waiting (Q.look) there was no room for Q_STILL_MS. */
+/* All that a picture needs, before the first one: memory, context, and in which order the marker's colour arrives. Whatever
+ * may pass is left to the first picture. 0: pictures can be drawn. */
+static int prepare(void)
+{
+    unsigned bad = 0;
+    int rc = 0, i;
+    long long t0 = q_ms();
+    if (objs_get() != 0)
+        return -1;
+    while (t_cpu() != 0 || (rc = t_marker()) == T_LOST) {
+        LOGW(TAG, "quad: not in memory zone %d: another one is tried", k_plan[Q.plan].zone);
+        if (next_zone(&bad) != 0) {
+            LOGW(TAG, "quad: RESULT: OFF: the engine draws in none of the memory tried; it does not hang");
+            return -1;
+        }
+    }
+    for (i = 0; rc == 0 && i < 3; i++)
+        if ((rc = t_picture()) == E_CPU || rc == E_LIST)
+            rc = i < 2 ? 0 : rc;
+        else
+            break;
+    if (rc == T_HUNG) {
+        hung();
+        return -1;
+    }
+    if (rc == E_CPU || rc == E_LIST) {
+        LOGW(TAG, "quad: RESULT: OFF: %s: another driver than this was made for", t_why(rc));
+        return -1;
+    }
+    LOGI(TAG, "quad: ready after %lld ms%s%s: pictures are stretched from the first one on", q_ms() - t0, rc ? ", but " : "",
+         rc ? t_why(rc) : "");
+    return 0;
+}
+
+/* The engine's queue is full, or was: does it still work? 0: there is room again, or it works (there was no room for
+ * Q_STILL_MS); 1: it stands still. */
 static int eng_still(void)
 {
     long long t0 = q_ms(), start = t0;
@@ -1611,77 +1239,31 @@ static int eng_still(void)
         if (v != cnt || q_eng_idle(q_reg(0))) {
             cnt = v;
             t0 = q_ms();
-            if (!Q_GET(Q.look))
-                return 0;
             if (t0 - start > Q_STILL_MS)
-                return 2;
+                return 0;
         } else if (q_ms() - t0 > Q_STILL_MS) {
             return 1;
         }
         q_sleep();
-        if (Q_GET(Q.stop) || Q_GET(Q.test_want))
+        if (Q_GET(Q.stop))
             return 0;
     }
     return 0;
 }
 
-/* Pictures were not finished, or could not be drawn: only slow, or for ever? 1: the engine hangs; 2: as eng_still(). */
+/* Pictures were not finished, or could not be drawn: only slow, or for ever? 1: the engine hangs. */
 static int hang_look(void)
 {
-    int w = q_outcome(), rc = w == W_DONE ? eng_still() : 0;
-    if (w == W_DONE && rc != 1)
-        return rc;
-    t_state("pictures could not be drawn; now");
-    if (w != W_HUNG && w != W_DONE) {
-        LOGW(TAG, "quad: %s: no hang", t_why(w == W_LOST ? T_LOST : T_SLOW));
+    int w = q_outcome(), still = w == W_DONE && eng_still();
+    if (w == W_DONE && !still)
         return 0;
-    }
-    rc = mark_put("picture, " Q_TEST_VER "\n");
-    LOGW(TAG, "quad: the engine hangs: %s %s, no more tests until it is deleted", Q_MARK_FILE,
-         rc == 0 ? "written" : "could not be written");
-    return 1;
-}
-
-/* Worker, Q.lock held: Q_RETRY_MS after a give-up for something that may pass. */
-static void q_retry(void)
-{
-    Q.retry = 0;
-    if (!Q_GET(Q.off) || !Q_GET(Q.ready) || !Q.use.h)
-        return;
-    Q.retries++;
-    if (!q_idle() || !q_room()) {
-        if (Q.retries < Q_RETRY_MAX) {
-            Q.retry = 2;
-            Q.retry_ms = q_ms() + Q_RETRY_NOW;
-        }
-        LOGW(TAG, "quad: try %u of %d again: the engine is not free: %s", Q.retries, Q_RETRY_MAX,
-             Q.retry ? "later" : "no more until CarPlay is opened again");
-        return;
-    }
-    Q.job = J_IDLE;                      /* the one that was lost: its marker never comes */
-    Q.bad = Q.late = Q.full = Q.full_row = 0;    /* the flip thread's: it draws nothing while off is set */
-    Q.avg_n = 0;
-    Q.avg_sum = 0;
-    Q_SET(Q.off, 0);
-    LOGI(TAG, "quad: try %u of %d again: the picture is to be stretched", Q.retries, Q_RETRY_MAX);
-}
-
-/* Q.lock held: for a signal, at most until the next try is due. */
-static void q_rest(void)
-{
-    struct timespec t;
-    if (Q.retry != 2) {
-        pthread_cond_wait(&Q.cond, &Q.lock);
-        return;
-    }
-    clock_gettime(CLOCK_REALTIME, &t);   /* the condition's clock; it may be set meanwhile: a second at a time */
-    t.tv_sec += Q_RETRY_NOW >= 1000;
-    t.tv_nsec += Q_RETRY_NOW >= 1000 ? 0 : 10000000L;
-    if (t.tv_nsec >= 1000000000L) {
-        t.tv_sec++;
-        t.tv_nsec -= 1000000000L;
-    }
-    pthread_cond_timedwait(&Q.cond, &Q.lock, &t);
+    t_state("pictures could not be drawn; now");
+    if (w == W_HUNG || still)
+        return 1;
+    if (w == W_LOST)
+        Q_SET(Q.lost, 1);
+    LOGW(TAG, "quad: %s: no hang", t_why(w == W_LOST ? T_LOST : T_SLOW));
+    return 0;
 }
 
 /* Signals sent to the process (SIGTERM) go to a thread that does not block them: not to this one, which could not give
@@ -1699,56 +1281,36 @@ static void q_sigmask(void)
 
 static void *q_main(void *arg)
 {
-    int guard;
     (void)arg;
     q_sigmask();
-    pthread_mutex_lock(&Q.lock);         /* l1_quad_start() has set tid */
+    pthread_mutex_lock(&Q.lock);         /* worker_up() has set tid */
     pthread_mutex_unlock(&Q.lock);
-    guard = guard_check();
+    if (guard_check() != 0)
+        Q_SET(Q.off, OFF_GOOD);
     pthread_mutex_lock(&Q.lock);
     for (;;) {
-        if (Q.test_want) {
+        if (Q.prep_want) {
             int ok = 0;
-            unsigned h = Q.test_h;
-            Q_SET(Q.testing, 1);
-            Q_SET(Q.test_want, 0);
+            Q_SET(Q.preparing, 1);
+            Q_SET(Q.prep_want, 0);
             pthread_mutex_unlock(&Q.lock);
-            if (guard == 0) {
-                q_prio(Q_TEST_PRIO);
-                ok = test_marked(h);
+            if (!Q_GET(Q.off)) {
+                q_prio(Q_PREP_PRIO);
+                ok = prepare() == 0;
                 q_prio(Q_LIVE_PRIO);
             }
             pthread_mutex_lock(&Q.lock);
-            Q.job = J_IDLE;              /* one from before is out of date, and so is its count */
-            Q.hang_want = Q.retry = 0;
-            Q_SET(Q.look, 0);
-            if (!Q.test_want) {
-                Q.spoiled = 0;
-                Q_SET(Q.off, 0);
-                Q_SET(Q.ready, ok);
-            }
-            Q_SET(Q.testing, 0);
-        } else if (Q.hang_want) {
-            int hung;
-            Q.hang_want = 0;
-            pthread_mutex_unlock(&Q.lock);
-            hung = hang_look();
-            pthread_mutex_lock(&Q.lock);
-            if (Q.retry && hung) {
-                Q.retry = 0;
-                LOGW(TAG, "quad: not tried again");
-            } else if (Q.retry) {
-                Q.retry = 2;
-                Q.retry_ms = q_ms() + Q_RETRY_NOW;
-            }
+            Q_SET(Q.ready, ok);
+            Q_SET(Q.preparing, 0);
         } else if (Q_GET(Q.look)) {
-            int hung;
             pthread_mutex_unlock(&Q.lock);
-            hung = hang_look();
-            if (hung)
-                give_up(hung == 1 ? "the engine stands still" : t_why(E_FIFO), hung != 1);
+            if (hang_look())
+                hung();
             pthread_mutex_lock(&Q.lock);
-            Q_SET(Q.look, 0);            /* after a give-up, hang_want is next: it starts the time until the next try */
+            /* else the marker of the last one has come, or never will; if it still may, the next picture is refused with
+             * E_PREV and this looks again */
+            Q.job = J_IDLE;
+            Q_SET(Q.look, 0);
         } else if (Q.job == J_ORDER) {
             int s = Q.jsrc, d = Q.jdst, rc;
             unsigned h = Q.jh;
@@ -1756,7 +1318,7 @@ static void *q_main(void *arg)
             struct q_time t;
             uint64_t t_cpu;
             pthread_mutex_unlock(&Q.lock);
-            rc = q_send(s, d, h, Q.use.way, &mark, &t);
+            rc = q_send(s, d, h, &mark, &t);
             t_cpu = q_cpu_us();
             pthread_mutex_lock(&Q.lock);
             Q.cpu_us = t_cpu;
@@ -1766,108 +1328,61 @@ static void *q_main(void *arg)
             Q.j_rc = rc;
             Q.jn = mark;
             Q.job = rc ? J_FAILED : J_SENT;
-        } else if (Q.retry == 2 && q_ms() >= Q.retry_ms) {
-            q_retry();
         } else {
-            q_rest();
+            pthread_cond_wait(&Q.cond, &Q.lock);
         }
     }
     return NULL;
 }
 
 /* ---------------- the route's side ---------------- */
-/* Q.lock held: a test for pictures of h lines. */
-static void test_order(unsigned h)
+/* Q.lock held: the worker runs, and gets ready if it is not yet. */
+static void worker_up(void)
 {
-    Q_SET(Q.ready, 0);
-    Q.test_h = h;
-    Q_SET(Q.test_want, 1);
+    if (!Q.up) {
+        if (pthread_create(&Q.tid, NULL, q_main, NULL) != 0) {
+            LOGW(TAG, "quad: RESULT: OFF: no thread for it");
+            return;
+        }
+        pthread_detach(Q.tid);           /* for the process, idle on Q.cond */
+        Q_SET(Q.up, 1);
+    }
+    if (Q_GET(Q.ready) || Q_GET(Q.off) || Q_GET(Q.preparing) || Q_GET(Q.prep_want))
+        return;
+    Q_SET(Q.prep_want, 1);
     pthread_cond_signal(&Q.cond);
 }
 
-/* Q.lock held: the worker, 0: it runs. */
-static int worker_up(void)
-{
-    if (Q.up)
-        return 0;
-    if (pthread_create(&Q.tid, NULL, q_main, NULL) != 0) {
-        LOGW(TAG, "quad: RESULT: OFF: no thread for it");
-        return -1;
-    }
-    pthread_detach(Q.tid);               /* for the process, idle on Q.cond */
-    Q_SET(Q.up, 1);
-    return 0;
-}
-
-void l1_quad_early(unsigned h)
+void l1_quad_early(void)
 {
     pthread_mutex_lock(&Q.lock);
-    if (l1_quad_width(h) && !Q.up && worker_up() == 0) {
-        LOGI(TAG, "quad: pictures of %ux%u are offered: tested now, before the first one", l1_quad_width(h), h);
-        test_order(h);
-    }
+    worker_up();
     pthread_mutex_unlock(&Q.lock);
 }
 
-int l1_quad_testing(void) { return Q_GET(Q.testing) || Q_GET(Q.test_want); }
+int l1_quad_preparing(void) { return Q_GET(Q.preparing) || Q_GET(Q.prep_want); }
 
-int l1_quad_start(unsigned h)
+int l1_quad_start(void)
 {
-    int now = 0, old;
-    if (!l1_quad_width(h))
-        h = 0;
     pthread_mutex_lock(&Q.lock);
-    Q.closed = 0;
-    Q.retry = 0;
-    Q.retries = 0;
     Q.front = -1;
     memset(&Q.st, 0, sizeof Q.st);
-    if (h && Q.test_h == h && (Q_GET(Q.testing) || Q_GET(Q.test_want))) {
-        LOGI(TAG, "quad: the self-test for %ux%u, begun at the connect or the last time CarPlay was open, still runs: its "
-                  "result counts", l1_quad_width(h), h);
-        goto out;
-    }
-    Q.bad = Q.late = Q.full = Q.full_row = 0;
-    Q.wrong = 0;
-    Q.avg_n = 0;
-    Q.avg_sum = 0;
-    if (worker_up() != 0)
-        goto out;
-    old = l1_quad_ready() && !Q.spoiled && !Q.hang_want && !Q_GET(Q.look) && Q.use.plan == Q.plan;
-    if (old && (!h || Q.use.h == h)) {
-        now = h != 0;                    /* h 0: l1_quad_takes() or l1_quad_want() once it is known */
-        LOGI(TAG, "quad: RESULT: %ux%u: OK, stretched to the full screen: %s, as tested before in this HmiMain: no new test",
-             l1_quad_width(Q.use.h), Q.use.h, k_way[Q.use.way]);
-    } else if (h) {
-        test_order(h);
-    } else {
-        Q_SET(Q.ready, 0);
-        Q.test_h = 0;
-        LOGI(TAG, "quad: tested once the picture's size is known");
-    }
-out:
+    Q.failed = 0;
+    Q.odd = Q.fails = Q.full_row = Q.wrong = 0;
+    Q.log_ms = 0;
+    if (Q_GET(Q.off) == OFF_SETUP)
+        Q_SET(Q.off, OFF_NOT);
+    worker_up();
     pthread_mutex_unlock(&Q.lock);
-    return now;
-}
-
-void l1_quad_want(unsigned h)
-{
-    if (!l1_quad_width(h) || Q_GET(Q.testing) || Q_GET(Q.test_want))
-        return;
-    pthread_mutex_lock(&Q.lock);
-    if (Q.up && !Q.closed && Q.test_h != h && !Q_GET(Q.testing) && !Q_GET(Q.test_want)) {
-        LOGI(TAG, "quad: pictures of %u lines: tested for these", h);
-        test_order(h);
-    }
-    pthread_mutex_unlock(&Q.lock);
+    return l1_quad_ready();
 }
 
 int l1_quad_ready(void)
 {
-    return Q_GET(Q.ready) && !Q_GET(Q.off) && !Q_GET(Q.test_want) && !Q_GET(Q.testing) && !Q_GET(Q.stop);
+    return Q_GET(Q.ready) && !Q_GET(Q.off) && !Q_GET(Q.stop);
 }
 
-int l1_quad_takes(unsigned h) { return l1_quad_ready() && Q.use.h && Q.use.h == h; }
+int l1_quad_takes(unsigned h) { return l1_quad_width(h) && l1_quad_ready(); }
 
 uint32_t l1_quad_src_bus(int i) { return Q.src[i].bus; }
 
@@ -1877,116 +1392,62 @@ gf_handle l1_quad_dst(int i, uint32_t *da)
     return Q.dst[i].h;
 }
 
-/* may_pass: it is tried again after a while, if the engine does not hang. */
-static void give_up(const char *why, int may_pass)
+void l1_quad_give_up(const char *why)
 {
-    unsigned n = 0;
     pthread_mutex_lock(&Q.lock);
-    if (Q_GET(Q.off) || !Q_GET(Q.ready)) {
-        pthread_mutex_unlock(&Q.lock);
-        return;
+    if (l1_quad_ready()) {
+        Q_SET(Q.off, OFF_SETUP);
+        LOGW(TAG, "quad: GIVEN UP: %s: the picture is shown small until CarPlay is opened again", why);
     }
-    Q_SET(Q.off, 1);
-    Q.closed = Q.spoiled = 1;
-    if (may_pass && Q.retries < Q_RETRY_MAX) {
-        Q.retry = 1;
-        n = Q.retries + 1;
+    pthread_mutex_unlock(&Q.lock);
+}
+
+/* The picture did not work out: 1. What was shown last stays, and the picture, or a newer one, is tried again until it does.
+ * However often: what the engine or the CIC's own drawing is busy with passes, and an engine that hangs is found by the
+ * worker. */
+static int q_failed(const char *why)
+{
+    long long now = q_ms();
+    Q.failed = 1;
+    Q.fail_ms = now;
+    Q.fails++;
+    if (!Q.log_ms || now - Q.log_ms > Q_LOG_MS) {
+        LOGW(TAG, "quad: %s: this picture is not drawn, the last one stays, tried again (%u since the last such line)", why, Q.fails);
+        Q.log_ms = now;
+        Q.fails = 0;
     }
-    Q.hang_want = 1;                     /* the worker sees whether the engine is done with the last one */
+    return 1;
+}
+
+/* And the worker is to see whether the engine still works. Until it has, nothing is drawn. */
+static int q_look(const char *why)
+{
+    pthread_mutex_lock(&Q.lock);
+    Q_SET(Q.look, 1);
     pthread_cond_signal(&Q.cond);
     pthread_mutex_unlock(&Q.lock);
-    if (n)
-        LOGW(TAG, "quad: GIVEN UP: %s: the picture is shown small (tried again in %d s, %u of %d)", why, Q_RETRY_MS / 1000, n,
-             Q_RETRY_MAX);
-    else
-        LOGW(TAG, "quad: GIVEN UP: %s: the picture is shown small from here on (until CarPlay is opened again)", why);
+    return q_failed(why);
 }
 
-void l1_quad_give_up(const char *why) { give_up(why, 0); }
-
-/* The picture did not work out. 1: to be counted. It is tried again until a newer one comes, on a still screen perhaps
- * for ever, but the limits are in pictures: once each, and again only after Q_AGAIN_MS. */
-static int q_counts(long long now)
-{
-    Q.fail_ms = now;
-    if (Q.counted && now - Q.count_ms < Q_AGAIN_MS)
-        return 0;
-    Q.counted = 1;
-    Q.count_ms = now;
-    return 1;
-}
-
-/* A picture that did not work out: 1, or 2 with too many of them. wrong: not something that may pass. */
-static int q_bad(const char *why, int wrong)
+/* libgf refused it, the driver's list was not what was made here for or is too short, or the engine did not draw. Not once
+ * otherwise for that long: 2. */
+static int q_odd(const char *why)
 {
     long long now = q_ms();
-    if (!q_counts(now) && !wrong)        /* wrong bytes are always kept in mind */
-        return 1;
-    if (!Q.bad || now - Q.bad_ms > Q_BAD_MS) {
-        Q.bad = 0;
-        Q.wrong = 0;
-        Q.bad_ms = now;
-    }
-    Q.wrong |= wrong;
-    if (++Q.bad >= Q_BAD_MAX) {
-        give_up(why, !Q.wrong);
+    if (!Q.odd++)
+        Q.odd_ms = now;
+    if (Q.odd >= Q_ODD_MAX && now - Q.odd_ms >= Q_ODD_MS) {
+        l1_quad_give_up(why);
         return 2;
     }
-    LOGW(TAG, "quad: %s (%u of %d)", why, Q.bad, Q_BAD_MAX);
-    return 1;
-}
-
-/* The engine's queue had no room: others draw, or it stands still. Nothing was drawn, the picture is left out. */
-static int q_full(void)
-{
-    long long now = q_ms();
-    if (q_counts(now)) {
-        if (!Q.full || now - Q.full_ms > Q_BAD_MS) {
-            Q.full = 0;
-            Q.full_ms = now;
-        }
-        if (++Q.full >= Q_FULL_MAX) {
-            give_up(t_why(E_FIFO), 1);
-            return 2;
-        }
-        if (Q.full == 1 || Q.full % 10 == 0)
-            LOGW(TAG, "quad: %s: picture not drawn in time (%u of %d)", t_why(E_FIFO), Q.full, Q_FULL_MAX);
-    }
-    if (++Q.full_row == Q_FULL_ROW) {
-        pthread_mutex_lock(&Q.lock);
-        Q_SET(Q.look, 1);
-        pthread_cond_signal(&Q.cond);
-        pthread_mutex_unlock(&Q.lock);
-        Q.full_row = 0;
-    }
-    return 1;
-}
-
-/* The engine did not finish a picture in Q_WAIT_MS. */
-static int q_unfinished(void) { return q_bad("the engine did not finish a picture in time", 0); }
-
-/* libgf's lock did not come in Q_WAIT_MS: somebody draws for long. The order stays with the worker. */
-static int q_late(void)
-{
-    long long now = q_ms();              /* each took Q_WAIT_MS: these are counted as they come */
-    if (!Q.late || now - Q.late_ms > Q_BAD_MS) {
-        Q.late = 0;
-        Q.late_ms = now;
-    }
-    if (++Q.late >= Q_LOCK_MAX) {
-        give_up("libgf's drawing lock was not free in time, too often", 1);
-        return 2;
-    }
-    LOGW(TAG, "quad: libgf's drawing lock was not free for %d ms (%u of %d)", Q_WAIT_MS, Q.late, Q_LOCK_MAX);
-    return 1;
+    return q_failed(why);
 }
 
 /* Until the worker and the engine are done with the last order, at most Q_WAIT_MS: J_ORDER, J_SENT (not done), else
- * J_IDLE or J_FAILED. The first look at the marker when the engine is done at the earliest, going by its fastest time in the
- * self-test, but Q_FIRST_MS at most (that test may have run while the CIC was busy, and its time stays), then one each ms (a
- * sleep of 1 ms takes 1 to 2). Not by an average of what is measured here: that has our own
- * sleep in it, and kept itself at 15 ms in the car with an engine that takes 5 to 6: a vsync more for each picture. */
-#define Q_FIRST_MS 6
+ * J_IDLE or J_FAILED. The first look at the marker when the engine is done at the earliest, going by the picture that
+ * prepare() drew, but Q_FIRST_MS at most (it may have waited for others' drawings), then one each ms (a sleep of 1 ms takes 1
+ * to 2). Not by an average of what is measured here: that has our own sleep in it, and kept itself at 15 ms in the car with
+ * an engine that takes 5 to 6: a vsync more for each picture. */
 static int q_wait(void)
 {
     long long t0 = q_ms();
@@ -2003,7 +1464,7 @@ static int q_wait(void)
         ms = 1;
         if (j == J_SENT && !slept) {
             slept = 1;
-            ms = (int)(Q.use.eng - q_dms(Q.j_sent, cp_cycles_ns()));      /* rounded down; the sleep rounds up */
+            ms = (int)(Q.eng - q_dms(Q.j_sent, cp_cycles_ns()));      /* rounded down; the sleep rounds up */
             ms = ms < 1 ? 1 : ms > Q_FIRST_MS ? Q_FIRST_MS : ms;
         }
         q_sleep_ms(ms);
@@ -2018,7 +1479,7 @@ static int q_sample(int si, int di, unsigned h)
     for (i = 0; i < 6; i++) {
         unsigned y = (Q.pics * 7u + i * 83u) % L1_H, x = (Q.pics * 13u + i * 101u) % Q_TEX_W;
         uint32_t s[4];
-        int a, b, n = 0, linear = q_rows(y, h, Q.use.way, &a, &b);
+        int a, b, n = 0, linear = q_rows(y, h, &a, &b);
         for (; a <= b && n < 4; a++)
             s[n++] = Q.src[si].px[(unsigned)a * (L1Q_STRIDE / 4u) + x];
         bad += q_wrong(Q.dst[di].px[y * (L1_STRIDE / 4u) + x], s, n, linear);
@@ -2028,30 +1489,30 @@ static int q_sample(int si, int di, unsigned h)
 
 int l1_quad_draw(int src, unsigned h, int again, int *dst)
 {
+    static const char late[] = "libgf's drawing lock is not free", slow[] = "the engine is not done";
     uint64_t done;
     double e, w, ho;
     int j, d = Q.front == 0 ? 1 : 0;
     if (!l1_quad_ready())
         return 2;
     if (!again)
-        Q.fresh = 1;
-    else if (Q.counted && q_ms() - Q.fail_ms < Q_PACE_MS)
+        Q.failed = Q.wrong = 0;
+    else if (Q.failed && q_ms() - Q.fail_ms < Q_PACE_MS)
         return 1;
     if (Q_GET(Q.look))
         return 1;                        /* nothing is given to an engine that may hang */
-    if (src < 0 || src >= L1Q_NSRC || !l1_quad_width(h))
-        return q_bad("a picture that does not fit", 1);
-    if (!l1_quad_takes(h)) {
-        l1_quad_give_up("no way of drawing for pictures of this size");
-        return 2;
+    if (Q_GET(Q.lost)) {
+        Q_SET(Q.lost, 0);
+        if (q_odd(t_why(T_LOST)) == 2)
+            return 2;
     }
-    j = q_wait();                        /* for one that was given up here before */
+    if (src < 0 || src >= L1Q_NSRC || !l1_quad_width(h))
+        return q_odd("a picture that does not fit");
+    j = q_wait();                        /* for one that was not done here before */
     if (j == J_ORDER)
-        return q_late();
+        return q_failed(late);
     if (j == J_SENT)
-        return q_unfinished();
-    if (Q.fresh)                         /* not before: the unfinished one is counted once, not with each that waits for it */
-        Q.fresh = Q.counted = 0;
+        return q_look(slow);
     pthread_mutex_lock(&Q.lock);
     Q.jsrc = src;
     Q.jdst = d;
@@ -2061,37 +1522,30 @@ int l1_quad_draw(int src, unsigned h, int again, int *dst)
     pthread_mutex_unlock(&Q.lock);
     j = q_wait();
     if (j == J_ORDER)
-        return q_late();
+        return q_failed(late);
     if (j == J_SENT)
-        return q_unfinished();
+        return q_look(slow);
     if (j == J_FAILED) {
-        char why[96];
-        if (Q.j_rc == E_CPU || Q.j_rc == E_LIST) {
-            l1_quad_give_up(t_why(Q.j_rc));
-            return 2;
+        char why[64];
+        int rc = Q.j_rc;
+        if (rc == E_PREV)
+            return q_look(slow);
+        if (rc == E_FIFO && ++Q.full_row >= Q_FULL_ROW) {
+            Q.full_row = 0;
+            return q_look(t_why(rc));
         }
-        if (Q.j_rc == E_FIFO)
-            return q_full();
-        if (Q.j_rc < 0)
-            return q_bad(t_why(Q.j_rc), 0);
-        snprintf(why, sizeof why, "libgf refused a drawing (rc %d)", Q.j_rc);
-        return q_bad(why, 0);
+        if (rc == E_FIFO || rc == E_STOP)
+            return q_failed(t_why(rc));
+        if (rc < 0)
+            return q_odd(t_why(rc));
+        snprintf(why, sizeof why, "libgf refuses a drawing (rc %d)", rc);
+        return q_odd(why);
     }
-    Q.full_row = 0;
+    Q.full_row = Q.odd = 0;
     done = cp_cycles_ns();
     e = q_dms(Q.j_sent, done);
     w = q_dms(Q.j_begin, Q.j_locked);
     ho = q_dms(Q.j_locked, Q.j_sent);
-    Q.avg_sum += e + w;
-    if (++Q.avg_n >= Q_AVG_N) {
-        double avg = Q.avg_sum / Q.avg_n;
-        Q.avg_n = 0;
-        Q.avg_sum = 0;
-        if (avg > Q_AVG_MS) {
-            l1_quad_give_up("the engine and its lock took over 28 ms a picture over 50 pictures");
-            return 2;
-        }
-    }
     if (!Q.st.n || e < Q.st.eng_min)
         Q.st.eng_min = e;
     if (e > Q.st.eng_max)
@@ -2104,8 +1558,14 @@ int l1_quad_draw(int src, unsigned h, int again, int *dst)
     Q.st.eng += e;
     Q.st.lockw += w;
     Q.st.n++;
-    if (Q.pics++ % 10 == 0 && !q_sample(src, d, h))
-        return q_bad("wrong bytes in a stretched picture", 1);
+    if (Q.wrong || Q.pics++ % 10 == 0) {
+        if (q_sample(src, d, h))
+            Q.wrong = 0;
+        else if (++Q.wrong <= Q_WRONG_MAX)
+            return q_failed("wrong bytes in a stretched picture");
+        else
+            Q.wrong = 0, Q.st.wrong++;   /* shown all the same: better than none */
+    }
     *dst = d;
     return 0;
 }
@@ -2136,10 +1596,10 @@ void l1_quad_shown(double lat_ms, unsigned dsp_us)
     }
     if (now - Q.st.t0 < Q_STATS_MS)
         return;
-    LOGI(TAG, "quad: %.1f pictures/s stretched (%s) | engine min %.1f avg %.1f max %.1f ms, lock wait avg %.2f max %.2f, held avg %.2f max %.2f ms | "
+    LOGI(TAG, "quad: %.1f pictures/s stretched (%u with wrong bytes) | engine min %.1f avg %.1f max %.1f ms, lock wait avg %.2f max %.2f, held avg %.2f max %.2f ms | "
               "arrival-to-flip avg %.0f max %.0f ms (%u in %.1f s) | after 1, 2, 3, more vsyncs %u %u %u %u | SH4: worker %.2f ms a picture, %.1f%% | DSP: conversion "
               "with widening %.2f ms a picture",
-         Q.st.shown * 1000.0 / (double)(now - Q.st.t0), k_way[Q.use.way], Q.st.eng_min, Q.st.n ? Q.st.eng / Q.st.n : 0.0, Q.st.eng_max,
+         Q.st.shown * 1000.0 / (double)(now - Q.st.t0), Q.st.wrong, Q.st.eng_min, Q.st.n ? Q.st.eng / Q.st.n : 0.0, Q.st.eng_max,
          Q.st.n ? Q.st.lockw / Q.st.n : 0.0, Q.st.lock_max, Q.st.n ? Q.st.hold / Q.st.n : 0.0,
          Q.st.hold_max, Q.st.lat_n ? Q.st.lat / Q.st.lat_n : 0.0, Q.st.lat_max,
          Q.st.shown, (double)(now - Q.st.t0) / 1000.0, Q.st.gap[0], Q.st.gap[1], Q.st.gap[2], Q.st.gap[3],

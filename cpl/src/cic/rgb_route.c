@@ -65,7 +65,7 @@ struct rgb_timing {
     unsigned slow_flip_ms;   /* l1_flip (gf_layer_update) taking longer is counted (and the first ones logged) */
     unsigned first_kf_ms;    /* configured, no picture yet: ask the phone for a key frame again this often */
 };
-/* How long a first picture is held back while the stretch is being tested (hold()): the test takes 3 s in the car. */
+/* How long the set-up waits for the stretch to be ready (hold()). That is begun at the Connect and takes under 0.1 s. */
 #define RGB_HOLD_MS 3500
 static struct rgb_timing g_t = {8000, 250, 3000, 1000, 5, 4000, 10, 10, 2000, 5000, 40, 1000};
 
@@ -1090,14 +1090,14 @@ static int quiesced(long long now)
     return thread_is_idle() && st == 0 && now - R.q_since >= (long long)g_t.idle_ms;
 }
 
-/* At a display's start, if whether the picture can be stretched is still being tested: not configured yet, so that the first
+/* At a display's start, if the stretch is not ready yet, which it is after a Connect: not configured yet, so that the first
  * picture is not a small one. The phase is P_RECONF meanwhile and the plugin is told to wait, as it is for a first picture
  * anyway: the HMI, with CarPlay's page and its status text, stays on the screen, and the sound plays. */
 static void hold_begin(void)
 {
     R.hold_from = l1_quad_pending() ? now_ms() : 0;
     if (R.hold_from)
-        LOGI(TAG, "quad: the first picture waits for the self-test, at most %d ms", RGB_HOLD_MS);
+        LOGI(TAG, "quad: not ready yet: the set-up waits for it, at most %d ms", RGB_HOLD_MS);
 }
 
 /* 1: not yet. */
@@ -1107,8 +1107,8 @@ static int hold(long long now)
         return 0;
     if (l1_quad_pending() && now - R.hold_from < RGB_HOLD_MS)
         return 1;
-    LOGI(TAG, "quad: the first picture has waited %lld ms: %s", now - R.hold_from,
-         l1_quad_pending() ? "the self-test still runs: shown small until it is over" : "the self-test is over");
+    LOGI(TAG, "quad: the set-up has waited %lld ms: %s", now - R.hold_from,
+         l1_quad_pending() ? "still not ready: shown small until it is" : "over");
     R.hold_from = 0;
     return 0;
 }
