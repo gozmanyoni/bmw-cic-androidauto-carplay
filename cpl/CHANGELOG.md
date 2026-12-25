@@ -2,7 +2,7 @@
 
 A version is the date of the build, plus a number when there is more than one build that day.
 
-## Next
+## 2026.12.25.4
 
 - **USB:** connecting ends at its time limit and at Disconnect also when the iPhone comes back in its old configuration again
   and again; it could go on switching it without end. An iPhone that the CIC still lists but that no longer answers is not
