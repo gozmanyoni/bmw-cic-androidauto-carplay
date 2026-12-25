@@ -2,6 +2,14 @@
 
 A version is the date of the build, plus a number when there is more than one build that day.
 
+## Unreleased
+
+- **Calls:** with a silent microphone, the other side of a call no longer hears itself; the microphone itself stays silent.
+  Only the microphone's own channel is sent now, never the one that carries what the car plays (from wdijahah's
+  2026.12.19).
+
+Tested on a computer only, not in a car.
+
 ## 2026.12.25.4
 
 - **USB:** connecting ends at its time limit and at Disconnect also when the iPhone comes back in its old configuration again
