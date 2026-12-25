@@ -74,7 +74,7 @@ SRCS=("$ROOT/src/c64avc_tables.c" "$ROOT/src/c64avc_bitstream.c" "$ROOT/src/c64a
 for f in "$ROOT"/src/c64x/*.sa "$ROOT"/src/c64x/*.asm "$ROOT"/src/c64x/*.c; do
     [ -f "$f" ] && SRCS+=("$f")
 done
-# 720 -> 1280 across for l1scale.on 4 (rgbout.h RGBOUT_FMT_STRETCH)
+# 720 or 800 -> 1280 across for l1scale.on 4 (rgbout.h RGBOUT_FMT_STRETCH)
 SRCS+=("$ROOT/shim/c64x/hup.c")
 pids=(); fail=0
 for s in "${SRCS[@]}"; do

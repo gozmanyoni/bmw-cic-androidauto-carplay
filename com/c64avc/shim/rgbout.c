@@ -129,7 +129,7 @@ typedef struct conv {
     const yuvpack_xform_t *x;      /* the transform into BT.601, from the stream's colour and lim */
     uint32_t layout;               /* yuvpack layout (order | YUVPACK_SWAPC) */
     uint32_t ycc;                  /* the DSP block's ycc word for a picture converted so */
-    uint32_t st;                   /* 1: widened HUP_SRC_W -> HUP_DST_W (RGBOUT_FMT_STRETCH, and the picture fits it) */
+    uint32_t st;                   /* the picture's width if it is widened to HUP_DST_W (RGBOUT_FMT_STRETCH, and it fits), else 0 */
 } conv_t;
 
 #ifdef _TMS320C6X
@@ -157,7 +157,7 @@ static struct {
     int stage_init;
     uint32_t newest, prev, stale[RGBOUT_STAGES][SW], geo_w, geo_ht;    /* prev: the frame that was the newest before */
     int geo_rot;               /* 1: geo_w x geo_ht holds 90-deg CCW rotated portrait frames */
-    uint32_t geo_st;           /* 1: widened frames (conv_t st) */
+    uint32_t geo_st;           /* widened frames: from this width (conv_t st) */
     /* 4-row groups in which buffer k may differ from staging frame newest; the buffer of the newest output */
     uint32_t pend[RGBOUT_BUFS][QW];
     int have_out;
@@ -399,9 +399,9 @@ static int conv_setup(conv_t *c, uint32_t fmt, const yuvpack_stream_t *m)
     return 0;
 }
 
-static void conv_stretch(conv_t *c)
+static void conv_stretch(conv_t *c, uint32_t sw)
 {
-    c->st = 1u;
+    c->st = sw;
     c->ycc |= RGBOUT_YCC_STRETCH;
 }
 
@@ -875,7 +875,7 @@ static void rot_fill_black(uint8_t *dst, uint32_t rb, uint32_t x0, uint32_t wc, 
     }
 }
 
-/* RGBOUT_FMT_STRETCH: rows (even) rows of the picture's columns [HUP_TILE_S * k0, HUP_TILE_S * k1) into output columns
+/* RGBOUT_FMT_STRETCH: rows (even) rows of the picture's columns [HUP_TILE_S(c->st) * k0, HUP_TILE_S(c->st) * k1) into output columns
  * [HUP_TILE_D * k0, HUP_TILE_D * k1) of dst: tile by tile, two rows at a time, converted into tmp (HUP_TMP_BYTES, 8-byte
  * aligned) and widened from there. sum: as yuvpack_rows_sum, or NULL (the tiles overlap: a sum is comparable only with
  * those of the same tiles, RW.kl). */
@@ -889,13 +889,13 @@ static void conv_wide(const uint8_t *y, const uint8_t *uv, uint32_t y_strd, uint
         for (k = k0; k < k1; k++) {
             const uint8_t *sy = y + r * y_strd, *suv = uv + (r / 2u) * uv_strd;
             uint8_t *d = dst + r * rb + k * HUP_TILE_D * RGBOUT_BPP;
-            hup_span(k, &x0, &n, &off);
+            hup_span(c->st, k, &x0, &n, &off);
             if (sum)
                 yuvpack_rows_sum(sy + x0, suv + x0, y_strd, uv_strd, n, 2u, tmp + off, HUP_TMP_STRD, c->x, layout, sum);
             else
                 yuvpack_rows(sy + x0, suv + x0, y_strd, uv_strd, n, 2u, tmp + off, HUP_TMP_STRD, c->x, layout);
-            hup_tile(k, tmp, d);
-            hup_tile(k, tmp + HUP_TMP_STRD, d + rb);
+            hup_tile(c->st, k, tmp, d);
+            hup_tile(c->st, k, tmp + HUP_TMP_STRD, d + rb);
         }
 }
 
@@ -1646,7 +1646,7 @@ void rgbout_rows(const rgbout_rows_t *a)
         /* only into frames set up for this size by a get-picture of this session and cfg, with QDMA, with L2 for two
          * strips and one read; not beside a conversion left open */
         if (!a->y_start && R.pcim_state > 0 && R.cfg_valid && R.fmt_buf && !R.qdma_off && !R.geo_rot && RW.w &&
-            RW.ht && !(RW.w & 7u) && (R.geo_st ? a->width == HUP_SRC_W : a->width >= RW.w) &&
+            RW.ht && !(RW.w & 7u) && (R.geo_st ? a->width == R.geo_st : a->width >= RW.w) &&
             !V.open &&
             a->io && a->io_bytes >= RGBOUT_IO_BYTES && a->scr_main && a->scr_ref &&
             !(((uintptr_t)a->scr_main | (uintptr_t)a->scr_ref) & 7u) &&
@@ -1654,7 +1654,7 @@ void rgbout_rows(const rgbout_rows_t *a)
             a->ref_bytes >= sb && !conv_setup(&RW.cv, R.fmt_buf, RW.m)) {
             uint32_t kl;
             if (R.geo_st)
-                conv_stretch(&RW.cv);
+                conv_stretch(&RW.cv, R.geo_st);
             kl = RW.cv.layout | RW.cv.st << 8;
             if (RW.kx != RW.cv.x || RW.kl != kl || RW.kw != RW.w) {
                 memset(RW.valid, 0, sizeof(RW.valid));      /* other bytes for the same source: no sum holds */
@@ -2070,9 +2070,9 @@ int rgbout_picture(const avcd_out_t *o, uint8_t *io, uint32_t io_bytes, uint8_t 
         ht = (o->y_ht < h[H_H] ? o->y_ht : h[H_H]) & ~1u;
         if (w > YUVPACK_MAX_W)
             w = YUVPACK_MAX_W;
-        if ((cv.fmt & RGBOUT_FMT_STRETCH) && (o->y_wd & ~1u) == HUP_SRC_W && (o->y_ht & ~1u) == h[H_H] &&
+        if ((cv.fmt & RGBOUT_FMT_STRETCH) && HUP_SRC_OK(o->y_wd & ~1u) && (o->y_ht & ~1u) == h[H_H] &&
             h[H_W] == HUP_DST_W) {
-            conv_stretch(&cv);
+            conv_stretch(&cv, o->y_wd & ~1u);
             w = HUP_DST_W;
         }
     }

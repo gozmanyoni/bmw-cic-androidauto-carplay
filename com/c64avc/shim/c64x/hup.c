@@ -1,5 +1,5 @@
 /*
- * hup: 720 -> 1280 pixels across (definition in hup.h). Our own file (bmw-cic).
+ * hup: 720 or 800 -> 1280 pixels across (definition in hup.h). Our own file (bmw-cic).
  * One table entry of 16 bytes per output pair of a tile (128, 2 KB): the two luma weight words, the chroma weight word
  * and the three byte offsets of the taps in the tile's input row. Per pair: two aligned 8-byte loads (the entry), three
  * unaligned ones (the taps), PACKH4 / PACKL4 to pick luma / chroma, four dot products, SPACKU4.
@@ -17,7 +17,7 @@ static uint32_t tab[4u * PAIRS];
 #else
 static uint32_t tab[4u * PAIRS] __attribute__((aligned(8)));
 #endif
-static int tab_ok;
+static uint32_t tab_sw;              /* the input width tab is for, 0 none */
 
 /* Catmull-Rom at f / 32, in 1/64: the four weights, summing to 64 (the largest takes the rounding) */
 static void cubic(int32_t f, int32_t w[4])
@@ -44,32 +44,35 @@ static uint32_t cubic_word(int32_t f)
            ((uint32_t)w[3] & 0xffu) << 24;
 }
 
+/* The definition's position of output pixel X (pair J), in 1/32 of an input pixel (1/64 of a pair): STEP X - OFFS (2 STEP
+ * J - OFFS) */
+#define STEP(sw) ((sw) == 800u ? 20 : 18)
+#define OFFS(sw) ((sw) == 800u ? 6 : 7)
 /* i and f of the definition for a position p >= -64 */
 #define POS(p, one, i, f) do { (i) = ((p) + 64) / (one) - 64 / (one); (f) = (p) - (i) * (one); } while (0)
 
-static void tab_make(void)
+static void tab_make(uint32_t sw)
 {
-    int32_t j, i, f;
+    int32_t j, i, f, st = STEP(sw), of = OFFS(sw);
     for (j = 0; j < (int32_t)PAIRS; j++) {
         uint32_t *e = tab + 4 * j, o0, o1, oc;
-        POS(36 * j - 7, 32, i, f);                     /* luma 2j */
+        POS(2 * st * j - of, 32, i, f);                     /* luma 2j */
         e[0] = cubic_word(f);
         o0 = 2u * (uint32_t)(i - 1 + (int32_t)HUP_PAD);
-        POS(36 * j + 11, 32, i, f);                    /* luma 2j + 1 */
+        POS(2 * st * j + st - of, 32, i, f);                    /* luma 2j + 1 */
         e[1] = cubic_word(f);
         o1 = 2u * (uint32_t)(i - 1 + (int32_t)HUP_PAD);
-        POS(36 * j - 7, 64, i, f);
+        POS(2 * st * j - of, 64, i, f);
         e[2] = (uint32_t)(64 - f) | (uint32_t)f << 16;
         oc = 4u * (uint32_t)(i + (int32_t)HUP_PAD / 2);
         e[3] = o0 | o1 << 10 | oc << 20;
     }
-    tab_ok = 1;
+    tab_sw = sw;
 }
 
-void hup_span(uint32_t k, uint32_t *x0, uint32_t *n, uint32_t *off)
+void hup_span(uint32_t sw, uint32_t k, uint32_t *x0, uint32_t *n, uint32_t *off)
 {
-    uint32_t a = k ? HUP_TILE_S * k - HUP_PAD : 0u;
-    uint32_t b = k + 1u < HUP_TILES ? HUP_TILE_S * (k + 1u) + HUP_PAD : HUP_SRC_W;
+    uint32_t ts = HUP_TILE_S(sw), a = k ? ts * k - HUP_PAD : 0u, b = k + 1u < HUP_TILES ? ts * (k + 1u) + HUP_PAD : sw;
     *x0 = a;
     *n = b - a;
     *off = k ? 0u : 2u * HUP_PAD;
@@ -98,11 +101,11 @@ static void row_do(const uint8_t *restrict s, uint32_t *restrict d, const uint32
     }
 }
 
-void hup_tile(uint32_t k, uint8_t *src, uint8_t *dst)
+void hup_tile(uint32_t sw, uint32_t k, uint8_t *src, uint8_t *dst)
 {
     uint32_t i;
-    if (!tab_ok)
-        tab_make();
+    if (tab_sw != sw)
+        tab_make(sw);
     if (k == 0u) {
         uint8_t *p = src + 2u * HUP_PAD;
         for (i = 0; i < 2u * HUP_PAD; i += 4u) {
@@ -112,7 +115,7 @@ void hup_tile(uint32_t k, uint8_t *src, uint8_t *dst)
         }
     }
     if (k + 1u == HUP_TILES) {
-        uint8_t *p = src + 2u * (HUP_PAD + HUP_TILE_S);
+        uint8_t *p = src + 2u * (HUP_PAD + HUP_TILE_S(sw));
         for (i = 0; i < 2u * HUP_PAD; i += 4u) {
             p[i] = p[-4];
             p[i + 1u] = p[i + 3u] = p[-1];
@@ -125,19 +128,19 @@ void hup_tile(uint32_t k, uint8_t *src, uint8_t *dst)
 #ifndef _TMS320C6X
 static int32_t clampi(int32_t v, int32_t hi) { return v < 0 ? 0 : v > hi ? hi : v; }
 
-void hup_ref(const uint8_t *src, uint8_t *dst)
+void hup_ref(uint32_t sw, const uint8_t *src, uint8_t *dst)
 {
-    int32_t x, k, i, f, w[4];
+    int32_t x, k, i, f, w[4], st = STEP(sw), of = OFFS(sw), iw = (int32_t)sw;
     for (x = 0; x < (int32_t)HUP_DST_W; x++) {
         int32_t acc = 32;
-        POS(18 * x - 7, 32, i, f);
+        POS(st * x - of, 32, i, f);
         cubic(f, w);
         for (k = 0; k < 4; k++)
-            acc += w[k] * src[2 * clampi(i - 1 + k, (int32_t)HUP_SRC_W - 1) + 1];
+            acc += w[k] * src[2 * clampi(i - 1 + k, iw - 1) + 1];
         dst[2 * x + 1] = (uint8_t)clampi(acc >> 6, 255);
-        POS(36 * (x / 2) - 7, 64, i, f);
-        dst[2 * x] = (uint8_t)(((64 - f) * src[4 * clampi(i, (int32_t)HUP_SRC_W / 2 - 1) + 2 * (x & 1)] +
-                                f * src[4 * clampi(i + 1, (int32_t)HUP_SRC_W / 2 - 1) + 2 * (x & 1)] + 32) >> 6);
+        POS(2 * st * (x / 2) - of, 64, i, f);
+        dst[2 * x] = (uint8_t)(((64 - f) * src[4 * clampi(i, iw / 2 - 1) + 2 * (x & 1)] +
+                                f * src[4 * clampi(i + 1, iw / 2 - 1) + 2 * (x & 1)] + 32) >> 6);
     }
 }
 #endif

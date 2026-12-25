@@ -42,7 +42,7 @@
 #define RGBOUT_FMT_ORDER(f) (((f) >> 8) & 3u)
 #define RGBOUT_FMT_SWAPC   0x400u
 #define RGBOUT_FMT_LIM     0x1000u
-/* CarPlay's l1scale.on 4: a picture HUP_SRC_W (720) wide and exactly the host's height is written HUP_DST_W (1280) wide
+/* CarPlay's l1scale.on 4: a picture 720 or 800 wide (HUP_SRC_OK) and exactly the host's height is written HUP_DST_W (1280) wide
  * (hup.h), and says so in the ycc word (RGBOUT_YCC_STRETCH); any other picture as without the bit. Order 0 only. */
 #define RGBOUT_FMT_STRETCH 0x2000u
 #define RGBOUT_FMT_YCC_ANY (RGBOUT_FMT_YCC422 | 0x300u | RGBOUT_FMT_SWAPC | RGBOUT_FMT_LIM)
@@ -56,7 +56,7 @@
 /* DSP block +0x78 ycc: the YCbCr conversion of the picture of done_seq; 0 before any picture of the session */
 #define RGBOUT_YCC_VALID     0x80000000u
 #define RGBOUT_YCC_OUT_FULL  0x1u        /* output full range (else limited) */
-#define RGBOUT_YCC_STRETCH   0x2u        /* widened 720 -> 1280 (RGBOUT_FMT_STRETCH) */
+#define RGBOUT_YCC_STRETCH   0x2u        /* widened to 1280 (RGBOUT_FMT_STRETCH) */
 #define RGBOUT_YCC_MC_SHIFT  8           /* bits 8..15: the stream's matrix_coefficients (2 if absent) */
 #define RGBOUT_YCC_IN_FULL   0x10000u    /* the stream's range as taken: full (rgbout.c conv_setup) */
 #define RGBOUT_YCC_REMATRIX  0x20000u    /* BT.709 -> BT.601 */
