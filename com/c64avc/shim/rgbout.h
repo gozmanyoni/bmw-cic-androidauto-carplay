@@ -50,6 +50,8 @@
 #define RGBOUT_FMT_OK(f)   (!((f) & ~(RGBOUT_FMT_YCC_ANY | RGBOUT_FMT_STRETCH)) && ((f) & RGBOUT_FMT_YCC422) && \
                             !(((f) & RGBOUT_FMT_STRETCH) && RGBOUT_FMT_ORDER(f)))
 #define RGBOUT_BPP         2u            /* bytes per pixel of the output */
+/* Host block +0x34 flags */
+#define RGBOUT_HF_TVOFREE  0x1000u       /* shim.c withholds pictures from vdd while tvo has enough */
 /* DSP block +0x78 ycc: the YCbCr conversion of the picture of done_seq; 0 before any picture of the session */
 #define RGBOUT_YCC_VALID     0x80000000u
 #define RGBOUT_YCC_OUT_FULL  0x1u        /* output full range (else limited) */
@@ -147,6 +149,12 @@ int rgbout_picture(const avcd_out_t *o, uint8_t *io, uint32_t io_bytes, uint8_t 
  * For the decode task between get-picture calls (the row hook, the end of a decode call; io as for rgbout_picture,
  * the pool held): cheap when nothing waits or the transfer still runs, one read of the host block otherwise. */
 void rgbout_pump(uint8_t *io, uint32_t io_bytes);
+#ifdef _TMS320C6X
+/* Right after a rgbout_picture that returned 1 (from the host block it read): the host's flags
+ * (RGBOUT_HF_*; 0 when the block is not a valid, enabled one of this session); 1: `sent` is ahead of `decoded` */
+uint32_t rgbout_host_flags(void);
+int rgbout_behind(void);
+#endif
 
 /* The shim's hand-over of vdd's Scratch pool around rgbout's waits: f(0) lets others take it, f(1) takes it
  * back (the L2 contents are then unknown). NULL: no hand-over. */
