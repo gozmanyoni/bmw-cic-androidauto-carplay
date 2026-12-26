@@ -175,9 +175,10 @@ it did, the session ends and CarPlay connects again. In cars no attempt within t
 resetting the controller and waking the iPhone (2026.12.26.8 and .9: the iPhone left the bus, and it took 61 s until CarPlay ran again), so
 nothing more is tried.
 
-If that does not help (`the USB link is dead`), the session ends and the next Connect, automatic
-or not, shows "Restarting USB..." while it switches the phone's port off and on, a second time for longer if needed
-(up to about half a minute). Only then does it restart the CIC's USB driver `io-usb`, and only if the driver's program can
+If that does not help (`the USB link is dead`), the session ends and, while it does, the phone's port is switched off and on.
+The next Connect, automatic (3 s after the session's end) or not, shows "Restarting USB..." while it waits for the iPhone, and
+switches the port a second time for longer if needed (up to about half a minute). Once the picture is back, one line in
+`cicplay.log`, `USB recovery:`, tells how long it all took and each part of it. Only then does it restart the CIC's USB driver `io-usb`, and only if the driver's program can
 be opened: on some CICs `/sbin/io-usb` cannot be opened once the CIC runs, and ending it left USB dead, the CIC's own
 iPod function included. Whether it could be restarted is logged at each wired session's start (`could be started again` /
 `could not be started again`). If none of this helped, the status says one of two things. "Replug the iPhone, or

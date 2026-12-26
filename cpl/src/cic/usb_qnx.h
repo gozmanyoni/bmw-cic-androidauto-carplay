@@ -5,6 +5,7 @@
 
 #include <stdint.h>
 
+#include "usb_rectime.h"
 #include "wired/cp_usb.h"
 
 /* Waits until deadline_ms (CLOCK_MONOTONIC milliseconds) for an iPhone,
@@ -28,6 +29,12 @@ int cp_usb_qnx_apple_present(void);
  * for longer, then a restart of io-usb if that is sure to work, each once per open; it does so too when it finds the
  * link dead itself (see usb_recover_qnx.h). */
 int cp_usb_qnx_dead(void);
+/* The session has let go of its phone. If USB hung, the port goes off and on now, on a thread, not only in the next
+ * cp_usb_qnx_open(), which waits for what is left of it. Until the phone is back (7 s at most) it counts as present and the
+ * link as dead, and its return is not told to the watch: nobody plugged it in. */
+void cp_usb_qnx_closed(void);
+/* A step of the recovery after a hang, if there is one going on: with the first picture its log line comes. */
+void cp_usb_qnx_mark(enum usb_rec_step step);
 /* How USB hung in the last session, 0 if not: 1 = cp_usb_qnx_dead(), 2 = and the phone was reported removed then, at the
  * hang or within 10 s of the attempt to get the controller going. Until the next cp_usb_qnx_open(). */
 int cp_usb_qnx_hung(void);

@@ -10,8 +10,8 @@ used with the iDrive controller and the car's own speakers. No extra screen or v
 
 This fork works mainly on CarPlay: a smoother full-screen picture, recovery when USB stops, and settings on the CIC's screen.
 
-**Current CarPlay version: 2026.12.26.12** ([what changed](cpl/CHANGELOG.md)). It adds a guard against restart loops and has not been in a car. 2026.12.26.11 ran in one
-car for two short sessions, one of which ended with a USB hang. See [Tested on](#tested-on).
+**Current CarPlay version: 2026.12.26.14** ([what changed](cpl/CHANGELOG.md)). It reconnects sooner after a USB hang and has a guard against restart loops. It ran in one car,
+where it worked well apart from one crash, from which it recovered. See [Tested on](#tested-on).
 
 > [!CAUTION]
 > **Unofficial software for a car's head unit, with no warranty and no guarantee of any kind.** It may not work, it may stop working, and it can
@@ -95,6 +95,7 @@ This fork has been tested on **one unit**, with an iPhone. All sessions with log
 
 | Build | Picture | Result in the car |
 |---|---|---|
+| **2026.12.26.14** | as 2026.12.26.11 | Ran in one car and worked well, by its owner's report; one crash, from which it recovered. Adds the sooner reconnect after a USB hang. |
 | **2026.12.26.12** | as 2026.12.26.11 | Not in a car yet. Adds the loop guard. |
 | **2026.12.26.11** | Balanced, 40 offered | 2 sessions, 1.6 minutes of pictures with the one DSP decoder for every CIC: 33 to 37 pictures a second for most of it, no decode errors, no crash; 1 USB hang, CarPlay was back after about 23 seconds |
 | **2026.12.25.2** | Balanced | 2 sessions, 2.4 minutes, new Settings menu: 26 to 29 pictures a second in motion, 0 USB hangs |

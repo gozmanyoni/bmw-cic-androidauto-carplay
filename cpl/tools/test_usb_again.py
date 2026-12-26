@@ -33,9 +33,12 @@ int main(void)
     assert(replay(drive, 7) == 7);                          /* hangs 6 and 7, too */
     assert(replay(quick, 5) == 3 && replay(minute, 5) == 5);
     assert(cpl_usb_agains_now(3, -1) == 3 && cpl_usb_agains_now(3, 0) == 3);
+    /* still listed at the hang: 3 s and the display closed; the usual cooldown only while it is not */
+    assert(cpl_usb_again_go(1, 2999, -1, 0) == 0 && cpl_usb_again_go(1, 3000, -1, 0) == 1);
     assert(cpl_usb_again_go(1, 4999, -1, 1) == 0 && cpl_usb_again_go(1, 5000, -1, 1) == 1);
     assert(cpl_usb_again_go(2, 2000, 999, 0) == 0 && cpl_usb_again_go(2, 2000, 1000, 0) == 1);
-    assert(cpl_usb_again_go(2, 2000, 1000, 1) == 0 && cpl_usb_again_go(2, 9000, -1, 0) == 0);
+    assert(cpl_usb_again_go(2, 4999, 1000, 1) == 0 && cpl_usb_again_go(2, 5000, 1000, 1) == 1);
+    assert( cpl_usb_again_go(2, 9000, -1, 0) == 0);
     assert(cpl_usb_again_go(1, 30001, 5000, 0) == -1 && cpl_usb_again_go(2, 30001, 5000, 0) == -1);
     return 0;
 }

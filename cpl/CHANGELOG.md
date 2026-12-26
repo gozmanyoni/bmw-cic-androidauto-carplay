@@ -2,6 +2,22 @@
 
 A version is the date of the build, plus a number when there is more than one build that day.
 
+## 2026.12.26.14
+
+- **USB: CarPlay is back sooner after a hang**, by the logs' times about 13 s after the last data instead of 24. The hangs themselves are
+  as before.
+  - The iPhone's port is switched off and on as soon as the hung session has let go of the iPhone, not only in the next Connect. Its
+    5 s until it is back now run while the session ends.
+  - CarPlay connects again 3 s after the session's end instead of 5.
+  - The iPhone is looked at at once when it comes back after the request for CarPlay (1.8 s, on every connect).
+  - The iPhone (iOS 27.0.1) now says in another way that its network link is up. It was not understood, so every connect waited 3 s
+    for nothing.
+- `cicplay.log`: one line per recovery, `USB recovery:`, with the whole time and its parts.
+- With the loop guard of 2026.12.26.12. (An unpublished USB trial build had that number too; that trial is not in here.)
+
+Ran in one car and worked well, by its owner's report, with one crash from which it recovered. The times above are from the logs of earlier versions, not
+measured with this one.
+
 ## 2026.12.26.12
 
 - **Loop guard:** CarPlay switches itself off when the CIC keeps failing to start with it: after 2 starts in a row in which HmiMain crashed, or 5 in a row
