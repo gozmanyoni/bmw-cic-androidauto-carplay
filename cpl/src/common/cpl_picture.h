@@ -14,6 +14,8 @@
  * tvofree: the DSP does not wait for BMW's own video output, which takes 25 pictures a second and no more. Needed above 25,
  *   without use below. Only on DSP image 2363004, the one it was driven on: on the others the DSP waits as it always did, and
  *   the two modes offer 25 (cpl_plan.c). */
+/* TEST BUILD: the rates offered are what the DSP is estimated to reach with the GCC decoder on average (25, 40, 50 instead of
+ * 20, 30, 30). They are not even steps of the panel, l1_quad_paced is off above 30, and pictures may wait in heavy motion. */
 #ifndef CPL_PICTURE_H
 #define CPL_PICTURE_H
 
@@ -21,9 +23,9 @@ enum { CPL_PIC_SHARP, CPL_PIC_BALANCED, CPL_PIC_SMOOTH, CPL_PICS, CPL_PIC_DEFAUL
 
 struct cpl_picture { const char *name; short w, h, fps; unsigned char stretch, tvofree; };
 static const struct cpl_picture kCplPicture[CPL_PICS] = {
-    {"sharp", 1280, 480, 20, 0, 0},
-    {"balanced", 800, 320, 30, 1, 1},
-    {"smooth", 720, 240, 30, 1, 1},
+    {"sharp", 1280, 480, 25, 0, 0},
+    {"balanced", 800, 320, 40, 1, 1},
+    {"smooth", 720, 240, 50, 1, 1},
 };
 
 /* What BMW's video output takes, and so the most without tvofree. */
