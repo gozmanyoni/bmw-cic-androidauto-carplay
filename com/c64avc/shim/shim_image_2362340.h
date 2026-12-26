@@ -1,8 +1,8 @@
 /*
- * shim_image.h for the 2362340-byte image (CIC B1009-500-1023C Build 107, SP-Daten v41 program 9248099A; DSP 4.01,
- * Jun 28 2010, sha256 05f2ae2444e2...). What each name is: shim_image.h's 2356132 part. Every value is the
+ * The addresses in the 2362340-byte image (CIC B1009-500-1023C Build 107, SP-Daten v41 program 9248099A; DSP 4.01,
+ * Jun 28 2010, sha256 05f2ae2444e2...). What each name is: shim_image_2356132.h. Every value is the
  * 2363004 image's (shim_image_2363004.h) mapped by word alignment of the two images and checked in the code that uses
- * it (static analysis; no car with this image has run it). Included by shim_image.h only.
+ * it (static analysis; no car with this image has run it). Read by gcc/anyblob.py only.
  */
 #ifndef SHIM_IMAGE_2362340_H
 #define SHIM_IMAGE_2362340_H

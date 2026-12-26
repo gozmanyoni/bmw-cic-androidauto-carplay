@@ -1,7 +1,7 @@
 /*
- * shim_image.h for the 2363004-byte image (C1A / B1107-501-1121A, CIC M11222A; DSP 4.05, sha256 f8a1d45b887a...). What each
- * name is: shim_image.h's 2356132 part. Values derived by static analysis.
- * Included by shim_image.h only.
+ * The addresses in the 2363004-byte image (C1A / B1107-501-1121A, CIC M11222A; DSP 4.05, sha256 f8a1d45b887a...). What each
+ * name is: shim_image_2356132.h. Values derived by static analysis.
+ * Read by gcc/anyblob.py only.
  */
 #ifndef SHIM_IMAGE_2363004_H
 #define SHIM_IMAGE_2363004_H

@@ -41,7 +41,7 @@ MFI_DIR=/path/to/mfi ICONS_DIR=/path/to/icons tools/build.sh
 `make_oem_icon.py` downloads an SF Symbols glyph by default; Apple licenses those for Apple-platform apps only, so
 for anything you share pass your own picture with `--input my_icon.png`.
 
-`tools/build.sh` first builds the DSP decoder for the five DSP images, if its sources changed since (into `build/dsp`, or
+`tools/build.sh` first builds the DSP decoder, if its sources changed since (into `build/dsp`, or
 `DSP_BUILD`; `tools/build.sh dsp` does only that), then runs `cpl/tools/build.py` in the toolchain's container. Arguments go to `build.py`:
 `--out /cic-repo/<dir>` (the repository is mounted at `/cic-repo`), `--no-blob` for a stick without the decoder. It passes `ICONS_DIR`,
 `MFI_DIR`, `MBEDTLS_DIR` and `DSP_BUILD` on, mounting the ones outside the repository read-only.
@@ -106,8 +106,9 @@ after that the car's own stay, whatever the stick has. The other files are for e
 | `buttons.txt` | see [Button remapping](#button-remapping-cplsetbuttonstxt) |
 | `phone.png`, `phone.default` | your own icon on the Phones page, and back to the default: see [Your own icon](#your-own-icon-cplsetphonepng) |
 | `nosvs.on` | see [Troubleshooting](#troubleshooting) |
+| `findhmi.on` | **experimental, never tried in a car:** on an HmiMain that is not listed, look for its addresses. See [HMI_AUTODETECT.md](docs/HMI_AUTODETECT.md) first |
 
-A switch file removed from the stick (`nosvs.on`) is removed from the car at the next install; `buttons.txt` is only
+A switch file removed from the stick (`nosvs.on`, `findhmi.on`) is removed from the car at the next install; `buttons.txt` is only
 installed if the car has none, and `phone.png` is only ever set.
 A `switches.list` on the stick names further switch files it manages.
 
@@ -180,7 +181,7 @@ addresses.
 
 ### Decoder stage times
 
-`STAGET=1 tools/build.sh --out /cic-repo/build/stick-staget` builds a measuring stick: its DSP blobs also log, every
+`STAGET=1 tools/build.sh --out /cic-repo/build/stick-staget` builds a measuring stick: its DSP blob also logs, every
 300 pictures, where the decode time goes (wall time, averages per picture in 0.01 ms). The normal build is unchanged.
 
 ```
@@ -329,6 +330,7 @@ directories (the plugin on the flash and `/mnt/hbdebug/cpl`) and reboots.
 | `CIC_L6_1107 B1107-501-1123S` Build 46    | 2012/04/05 | 2363004   | ✅     |
 | `CIC_L6_1203 B1203-490-1135A` Build 68    | 2011/08/31 | 2363004   | 🟡     |
 | `CIC_L6_1203 B1203-490-1143A` Build 72    | 2011/10/21 | 2363004   | 🟡     |
+| `CIC_L6_1203 B1203-490-1203A` Build 100   | 2012/01/12 | 2363004   | 🟡     |
 | `CIC_L6_1203 B1203-490-1215A` Build 105   | 2012/04/05 | 2363004   | 🟡     |
 | `CIC_L5_1107 B1107-501-1121A` Build 12    | 2011/05/20 | 2363004   | 🟡     |
 | `CIC_L5_1203 B1203-490-1207A` Build 77    | 2012/02/09 | 2363004   | 🟡     |
@@ -338,7 +340,12 @@ supported build first
 
 1123L was tested by this fork (see [Tested on](../README.md#tested-on)), the other ✅ by users of bmw-cic-mmi.
 
-If your HmiMain or DSP image is not listed:
+A DSP image that is not listed may work without a change: the installer looks for the addresses the decoder needs in it
+(`dspload fit`) and goes on only if every one is certain. The lines that start with `FIND` in `CPLINSTALL.TXT` say what it found. **No
+car with an unlisted image has tried this.** HmiMain still has to be listed,
+unless the experimental switch `CPLSET/findhmi.on` is on the stick ([HMI_AUTODETECT.md](docs/HMI_AUTODETECT.md)).
+
+If your HmiMain is not listed, or the DSP image is refused:
 
 1. Plug the install stick (`com/instmenu`) into the running CIC and choose **Extract FS0** (on the main menu when
    the HmiMain build is not supported, else under **Config**). It changes nothing on the CIC and writes

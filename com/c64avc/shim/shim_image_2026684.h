@@ -1,9 +1,8 @@
 /*
- * shim_image.h for the 2026684-byte image (CIC B1003-500-0947B Build 51; build "Sep 4 2009 13:43:13", no "DSP
- * version =" string, IS_H264_MP_Dec_C64x 1.9.4.25; sha256 03e269e9d380...). What each name is: shim_image.h's
- * 2356132 part. Every value is the 2356132 image's mapped by word alignment of the two images (cross-checked against
+ * The addresses in the 2026684-byte image (CIC B1003-500-0947B Build 51; build "Sep 4 2009 13:43:13", no "DSP
+ * version =" string, IS_H264_MP_Dec_C64x 1.9.4.25; sha256 03e269e9d380...). What each name is: shim_image_2356132.h. Every value is the 2356132 image's mapped by word alignment of the two images (cross-checked against
  * the 2362232 image's mapped the same way) and checked in the code that uses it (static analysis; no car with this
- * image has run it). Included by shim_image.h only.
+ * image has run it). Read by gcc/anyblob.py only.
  *
  * Unlike the 2010 images, this one keeps its uninitialised data right after its low sections and its section 68 above
  * the main code (0x81f6a1c0..0x81f7e980); nothing in it refers to 0x819c7f18..0x81ec0000, so the blob, .ipchook and

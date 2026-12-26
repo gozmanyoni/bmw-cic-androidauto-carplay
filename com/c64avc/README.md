@@ -13,15 +13,21 @@ decoder into a position-fixed blob that dspload (cpl/src/dsp/dspload) puts into 
 | `shim/c64x/` | 4:2:0 -> 4:2:2 packing (`yuvpack`), the Wide-mode horizontal scaler (`hscale`), the few libc functions the blob needs, the C64x intrinsics modelled in C for the PC (`c6x_host.h`) |
 | `shim/blob/` | the blob's header and init |
 | `gcc/` | the blob's build with GCC (`build.sh`), the hand-written loops it needs, a simulator: see [gcc/README.md](gcc/README.md) |
-| `scripts/` | the facts dspload's image patch needs (`blob_patch.py`), the blob's big-endian copy (`wordswap.py`), for checks |
 
 ## Building the blob
 
-`tools/build.sh dsp` in the repository's root builds it for all five DSP images with GCC, in Docker, into `build/dsp` (or `DSP_BUILD`).
-No TI tools are needed. The hand-written assembly keeps TI's syntax and the C its pragmas; `gcc/ti2gas.py` and `gcc/ti2gcc.py`
-translate copies of them.
+`tools/build.sh dsp` in the repository's root builds it with GCC, in Docker, into `build/dsp` (or `DSP_BUILD`): one blob for every DSP
+image. No TI tools are needed. The hand-written assembly keeps TI's syntax and the C its pragmas; `gcc/ti2gas.py` and `gcc/ti2gcc.py`
+translate copies of them. More in [gcc/README.md](gcc/README.md).
 
-- The images: 2356132 (output `dsp-c64avc/`), 2363004, 2362340 (CIC 1023C's DSP 4.01), 2362232 (CIC 1023B's DSP 3.92) and 2026684 (CIC
-  0947B's DSP of Sep 4 2009), output `dsp-<image>-c64avc/`. Each gives `blob.bin` (what the stick carries) and `blob.map`.
-- To check a blob against a stock `dvd_dm642.bin` at hand: `scripts/wordswap.py DIR/blob.bin DIR/blob_be.bin`, then
-  `scripts/blob_patch.py --image IMAGE DIR dvd_dm642.bin`.
+`h264blob_any.bin` is the decoder and the list of the 508 places in it that hold an address of BMW's image. `dspload fit`
+puts in the car's own when it installs:
+
+- **known image** (`shim/shim_image_<size>.h`, five of them): from the list `gcc/anyblob.py header` makes for dspload. After a change to
+  those files or to the names in `shim_image_any.h`, run `python3 com/c64avc/gcc/anyblob.py header cpl/src/dsp/dspload/img_syms.h`.
+- **unknown image**: found in it by patterns (`cpl/src/dsp/dspload/img_find.h`), made by `gcc/find_gen.py` from the stock 2363004
+  image. Each address needs two signs that agree and none against, and the image's tables, calls and use of memory must
+  fit; otherwise it is refused.
+
+`python3 cpl/tools/test_dspload.py h264blob_any.bin dvd_dm642.bin` tests both. The patterns were only ever run on the real 2363004
+image and on copies of it with code and data moved: no other stock image was at hand.

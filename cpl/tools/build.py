@@ -14,7 +14,7 @@ tools/build.sh, which has the toolchain's container and builds the DSP decoder f
 
 Requirements:
   * the toolchain in /opt/qnx6-sh4 (or QNX6_SH4), as in its container
-  * the DM642 H.264 decoder blobs in DSP_BUILD (com/c64avc/gcc, built by tools/build.sh), unless --no-blob
+  * DSP_BUILD/any/h264blob_any.bin, the DM642 H.264 decoder (com/c64avc/gcc, built by tools/build.sh), unless --no-blob
   * mbed TLS 3.6.x source tree. MBEDTLS_DIR defaults to ../aa/third_party/mbedtls
   * ICONS_DIR: CarPlay OEM exit icon PNGs (+ optional label.txt), made by cpl/tools/make_oem_icon.py
   * Optional: MFI_DIR (certificate.p7b, identity.pk8; private, left out of the zip),
@@ -24,8 +24,8 @@ Requirements:
 Usage:  python3 cpl/tools/build.py [--out DIR] [--no-blob]    (DIR defaults to cpl/out)
 Result: DIR/usb/                    copy its contents to the root of a FAT32 USB stick:
           copie_scr.sh              encoded CarPlay installer (cpl/installer/copie_scr.plain.sh)
-          CPL/                      CPPlugin.so, libcicplay.so, auxsrc, cicaalive, dspload,
-                                    CPPlugin.xml, CPPlugin.manifest, phone.png, install.sh, fw/, h264blob*.bin
+          CPL/                      CPPlugin.so, libcicplay.so, auxsrc, cicaalive, dspload, hmifind,
+                                    CPPlugin.xml, CPPlugin.manifest, phone.png, install.sh, fw/, h264blob_any.bin
           CPLSET/                   settings from cpl/stick/CPLSET/
           ICONS/                    OEM exit icons from ICONS_DIR
           MFI/                      MFi identity from MFI_DIR (when set; not in the zip)
@@ -52,15 +52,9 @@ REPO = ROOT.parent
 AA = REPO / 'aa'
 DSP = REPO / 'com/c64avc'
 SRC = ROOT / 'src'
-# STAGET=1: the blobs log the decoder's stage times (com/c64avc/src/c64avc_timing.h); built apart from the normal ones
-STAGET = os.environ.get('STAGET') == '1'
-DSP_BUILD = Path(os.environ.get('DSP_BUILD') or REPO / ('build/dsp-staget' if STAGET else 'build/dsp'))
-# h264blob.bin = "AAPB" header (5 LE words: magic, format, load address, length,
-# FNV-1a 32 of the data), then blob.bin. dspload (cpl/src/dsp/dspload) checks all of it.
-BLOB_FILE_MAGIC, BLOB_FILE_FORMAT = 0x42504141, 1
-BLOB_HDR_MAGIC, BLOB_HDR_VERSIONS = 0x42435641, (1, 2)   # 'AVCB'; versions dspload accepts
+DSP_BUILD = Path(os.environ.get('DSP_BUILD') or REPO / 'build/dsp')
+BLOB_HDR_VERSIONS = (1, 2)   # of the blob header "AVCB" (com/c64avc/shim/blob/header.c): what dspload accepts
 OWN_ICON = 'CPLSET/phone.png'   # the user's icon for the Phones page (cpl/stick/, git-ignored)
-DSP_IMAGES = ('2356132', '2363004', '2362340', '2362232', '2026684')
 
 
 def rel(p):
@@ -140,41 +134,25 @@ def version():
     raise SystemExit('CPL_VERSION not found')
 
 
-def fnv1a(data):
-    h = 2166136261
-    for c in data:
-        h = ((h ^ c) * 16777619) & 0xffffffff
-    return h
-
-
-def h264_blob(image='2356132'):
-    """com/c64avc's blob for a DSP image in the file format dspload reads."""
-    d = 'dsp-c64avc' if image == '2356132' else f'dsp-{image}-c64avc'
-    blob, bmap = DSP_BUILD / d / 'blob.bin', DSP_BUILD / d / 'blob.map'
+def h264_blob():
+    """com/c64avc's blob for every DSP image (h264blob_any.bin), as GCC built it (com/c64avc/gcc/build.sh)."""
+    sys.path.insert(0, str(DSP / 'gcc'))
+    import anyblob  # noqa: E402
+    blob = DSP_BUILD / 'any/h264blob_any.bin'
     srcs = [f for sub in ('src', 'shim', 'gcc') for f in (DSP / sub).rglob('*')
             if f.is_file() and '__pycache__' not in f.parts and f.suffix != '.md']
-    newest = max(f.stat().st_mtime for f in srcs)
-    if blob.exists() and blob.stat().st_mtime < newest:
-        raise SystemExit(f'{blob} is older than its sources: run tools/build.sh dsp (or use --no-blob)')
-    if not blob.exists() or not bmap.exists():
-        raise SystemExit(f'H.264 blob missing: {blob} / {bmap} (or use --no-blob)')
-    data = blob.read_bytes()
-    w = lambda off: struct.unpack_from('<I', data, off)[0]
-    if len(data) < 0x24 or len(data) % 4 or w(0) != BLOB_HDR_MAGIC:
-        raise SystemExit(f'{blob}: no AVCB blob header')
-    if w(4) not in BLOB_HDR_VERSIONS:
-        raise SystemExit(f'{blob}: header version {w(4)}, dspload knows {BLOB_HDR_VERSIONS}: '
-                         'update BH_VER_MAX there and BLOB_HDR_VERSIONS here')
-    addr = w(0x1c) - len(data)        # the image is trimmed at blob_end (+0x1c)
-    m = re.search(r'ENTRY POINT SYMBOL: "_blob_header"\s+address: ([0-9a-fA-F]+)', bmap.read_text())
-    if not m or int(m[1], 16) != addr:
-        raise SystemExit(f'{blob}: blob_end - length = 0x{addr:08x}, but {bmap} gives '
-                         f'{"0x" + m[1] if m else "no _blob_header"} (blob.bin stale or not trimmed at blob_end)')
-    for off in (0x0c, 0x10, 0x14, 0x18):          # table and originals pointers lie in the blob
-        if not addr <= w(off) < addr + len(data):
-            raise SystemExit(f'{blob}: header +0x{off:x} = 0x{w(off):08x} outside the blob')
-    info = f'0x{addr:08x}..0x{addr + len(data):08x}, {len(data)} bytes, header v{w(4)}, fnv 0x{fnv1a(data):08x}'
-    return struct.pack('<5I', BLOB_FILE_MAGIC, BLOB_FILE_FORMAT, addr, len(data), fnv1a(data)) + data, info
+    how = 'run tools/build.sh dsp, or use --no-blob'
+    if not blob.exists():
+        raise SystemExit(f'H.264 blob missing: {blob} ({how})')
+    if blob.stat().st_mtime < max(f.stat().st_mtime for f in srcs):
+        raise SystemExit(f'H.264 blob {blob} is older than its sources ({how})')
+    syms = SRC / 'dsp/dspload/img_syms.h'
+    if syms.read_text() != anyblob.header():
+        raise SystemExit(f'{syms} is not up to date: com/c64avc/gcc/anyblob.py header {syms}')
+    addr, data, rel = anyblob.load(blob)
+    if struct.unpack_from('<I', data, 4)[0] not in BLOB_HDR_VERSIONS:
+        raise SystemExit(f'{blob}: header version dspload does not know: update BH_VER_MAX there and BLOB_HDR_VERSIONS here')
+    return blob.read_bytes(), f'0x{addr:08x}..0x{addr + len(data):08x}, {len(data)} bytes, {len(rel)} addresses to fill in'
 
 
 def check_no_host_paths(usb, out):
@@ -450,11 +428,20 @@ def build_dspload(t, b):
     return out
 
 
+def build_hmifind(t, b):
+    o = b / 'hmifind.o'
+    t.run('gcc', ['-m4', '-ml', '-std=c99', '-D_QNX_SOURCE', '-O2', '-Wall', '-c', rel(SRC / 'hmifind/hmifind.c'), '-o', o])
+    out = b / 'hmifind'
+    t.run('gcc', ['-m4', '-ml', o, '-o', out])
+    t.run('strip', [out])
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(epilog='The version is CPL_VERSION in cpl/src/cic/cpl_paths.h: the date of the build, YYYY.M.D, '
                                         'or YYYY.M.D.N (N 2 or higher) from the second build of a day on.')
     ap.add_argument('--out', default=str(ROOT / 'out'))
-    ap.add_argument('--no-blob', action='store_true', help='stick without the H.264 DSP blobs (CPL/h264blob*.bin)')
+    ap.add_argument('--no-blob', action='store_true', help='stick without the H.264 DSP blob (CPL/h264blob_any.bin)')
     args = ap.parse_args()
     out = Path(args.out)
     b = out / 'build'
@@ -465,7 +452,7 @@ def main():
     cp_ver = version()
     t = Tool()
 
-    blobs = {} if args.no_blob else {img: h264_blob(img) for img in DSP_IMAGES}
+    blob = None if args.no_blob else h264_blob()
 
     print('== cpl', cp_ver, flush=True)
     files = {
@@ -474,6 +461,7 @@ def main():
         'auxsrc': build_auxsrc(t, b),
         'cicaalive': build_cicaalive(t, b),
         'dspload': build_dspload(t, b),
+        'hmifind': build_hmifind(t, b),
     }
 
     usb = out / 'usb'
@@ -500,9 +488,8 @@ def main():
         shutil.copyfile(f, pay / 'fw' / f.name)
     print(f'  fw/            {len(fw_files)} file(s): {", ".join(f.name for f in fw_files)}')
 
-    for img, (blob_bytes, _) in blobs.items():
-        fname = 'h264blob.bin' if img == '2356132' else f'h264blob_{img}.bin'
-        (pay / fname).write_bytes(blob_bytes)
+    if blob:
+        (pay / 'h264blob_any.bin').write_bytes(blob[0])
 
     # Inputs outside the repo, named by environment variables:
     # MFI_DIR (private MFi identity, optional), ICONS_DIR (OEM exit icons, required).
@@ -545,7 +532,7 @@ def main():
     check_no_host_paths(usb, out)
 
     # The release zip is the stick without MFI/ and without the builder's own icon (kept in out/usb/ only).
-    rel = out / f'cic_cpl-{cp_ver}{"-staget" if STAGET else ""}.zip'
+    rel = out / f'cic_cpl-{cp_ver}.zip'
     with zipfile.ZipFile(rel, 'w', zipfile.ZIP_DEFLATED) as z:
         for f in sorted(usb.rglob('*')):
             rel_parts = f.relative_to(usb).parts
@@ -559,10 +546,8 @@ def main():
         z.write(REALTEK_FW / 'LICENCE.rtlwifi-firmware.txt', 'LICENCE.rtlwifi-firmware.txt')
 
     print(f'== stick: {usb}')
-    if blobs:
-        for img in DSP_IMAGES:
-            label = 'H.264 blob' if img == '2356132' else f'H.264 blob, image {img}'
-            print(f'  {label}: {blobs[img][1]}')
+    if blob:
+        print(f'  H.264 blob for every DSP image: {blob[1]}')
     else:
         print('  H.264 blob: none (--no-blob)')
     for f in sorted(usb.rglob('*')):

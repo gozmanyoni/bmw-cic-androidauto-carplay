@@ -658,6 +658,7 @@ static void capture_hmi_pu() {
         0x08aa2d50UL, /* B1003-500-0947B */
         0x08a1c9f4UL, /* B0909-500-0920E */
         0x08d5c614UL, /* B1107-501-1123O */
+        0x08d68210UL, /* B1203-490-1203A */
     };
     typedef void* (*CurPuFn)();
     for (unsigned i = 0; i < sizeof kPuAddrs / sizeof kPuAddrs[0]; ++i) {

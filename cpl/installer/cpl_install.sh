@@ -112,7 +112,7 @@ cpl_switches() {
             continue
             ;;
         esac
-        case " $CPL_MENU $CPL_MENU_OLD $CPL_RETIRED " in *" $N "*) continue ;; esac
+        case " $CPL_MENU $CPL_MENU_OLD $CPL_RETIRED findhmi.on " in *" $N "*) continue ;; esac
         if [ "$N" = nosvs.on ] && [ "$AUTO_NOSVS" = 1 ]; then
             continue
         elif [ -f "$USB/CPLSET/$N" ]; then
@@ -146,29 +146,26 @@ cpl_switches() {
 }
 
 # CarPlay's DSP pieces, in $CDIR. The blob first: dspload patch puts $CDIR/h264blob.bin into the image, so a
-# changed blob gives a new image (and the one reboot). The stick decides: CPL/h264blob*.bin checked, then
-# installed; not on the stick (or bad) -> the CIC's copy is removed. One blob per DSP image: 2363004 (C1A)
-# is linked elsewhere and is a file of its own (h264blob.bin is for 2356132-20100420, C13), as are 2362340 (CIC
-# 1023C's DSP 4.01), 2362232 (CIC 1023B's DSP 3.92) and 2026684 (CIC 0947B's DSP of Sep 4 2009). A blob dspload refuses
-# for this image (rc 6) is removed and the image built without it (no CarPlay picture).
+# changed blob gives a new image (and the one reboot). The stick decides: CPL/h264blob_any.bin, the one decoder for
+# every DSP image, is given this car's addresses (dspload fit) and installed as h264blob.bin; not on the stick (or bad)
+# -> the CIC's copy is removed. For a DSP image dspload does not know, fit looks for the addresses in it and keeps what
+# it finds in $CDIR/dsp_auto.bin; if any is in doubt it refuses, and patch below then stops the install. A blob dspload
+# refuses for this image (rc 6) is removed and the image built without it (no CarPlay picture).
 # The image is always rebuilt from the car's own copy and installed only if different.
 cpl_dsp() {
     inst "$CPAY/cicaalive" "$CDIR/cicaalive" 755 || return 1
     inst "$CPAY/dspload" "$CDIR/dspload" 755 || return 1
     BLOB="$CDIR/h264blob.bin"
-    SB="$CPAY/h264blob.bin"
-    "$V" image 2363004 && SB="$CPAY/h264blob_2363004.bin"
-    "$V" image 2362340 && SB="$CPAY/h264blob_2362340.bin"
-    "$V" image 2362232 && SB="$CPAY/h264blob_2362232.bin"
-    "$V" image 2026684 && SB="$CPAY/h264blob_2026684.bin"
-    echo "DSP_BLOB_FILE $SB"
+    SB="$CPAY/h264blob_any.bin"
+    FB=/tmp/cpl_blob.bin
     if [ -f "$SB" ]; then
-        if "$V" blob "$SB"; then
-            inst "$SB" "$BLOB" 644 || rm -f "$BLOB"
+        if "$V" fit "$SB" "$FB" && "$V" blob "$FB"; then
+            inst "$FB" "$BLOB" 644 || rm -f "$BLOB"
         else
-            echo "DSP_BLOB_BAD_ON_STICK (not installed)"
+            echo "DSP_BLOB_NOT_FITTED (see the lines above: not installed)"
             rm -f "$BLOB"
         fi
+        rm -f "$FB"
     elif [ -f "$BLOB" ]; then
         rm -f "$BLOB" && echo "DSP_BLOB_REMOVED (not on the stick)"
     fi
@@ -190,6 +187,67 @@ cpl_dsp() {
         return 1
     }
     rm -f /tmp/cpl_dsp.bin
+}
+
+# An HmiMain that CarPlay does not list. Only with CPLSET/findhmi.on on the stick (experimental, not there by default):
+# hmifind reads the running HmiMain's memory (its file is gone once it runs) and looks for the addresses CarPlay needs, before anything is installed. A listed one:
+# nothing changes. All found, and the DSP image known or its addresses found too: they go to $CDIR/hmi_auto.bin with the
+# switch, and CarPlay uses them once the user presses Connect (src/plugin/cpl_hmi_auto.h). Any doubt: nothing is installed.
+# Without the switch on the stick both files are removed. hmi_auto.run (the mark of a try) is left alone: it blocks
+# another try after one that did not end well.
+cpl_find_hmi() {
+    FOUND=/tmp/cpl_hmi.bin
+    HMI_NEW=0
+    if [ ! -f "$USB/CPLSET/findhmi.on" ]; then
+        for N in findhmi.on hmi_auto.bin; do
+            [ -f "$CDIR/$N" ] || continue
+            rm -f "$CDIR/$N" && echo "HMI_FIND_OFF $N removed"
+        done
+        return 0
+    fi
+    rm -f "$FOUND"
+    cp "$CPAY/hmifind" /tmp/cpl_hmifind && chmod 755 /tmp/cpl_hmifind && "$V" verify /tmp/cpl_hmifind "$CPAY/hmifind" || {
+        rm -f /tmp/cpl_hmifind
+        echo "HMI_FIND_NO_TOOL"
+        return 1
+    }
+    /tmp/cpl_hmifind write running "$FOUND"
+    RC=$?
+    rm -f /tmp/cpl_hmifind
+    case "$RC" in
+    0)
+        rm -f "$CDIR/findhmi.on" "$CDIR/hmi_auto.bin"
+        return 0
+        ;;
+    3) ;;
+    *)
+        echo "HMI_NOT_FOUND rc=$RC (nothing installed)"
+        return 1
+        ;;
+    esac
+    [ ! -f "$CDIR/hmi_auto.run" ] || echo "HMI_MARK (CarPlay was tried here before: see hmi_auto.run)"
+    # The DSP's half: what cpl_dsp does, into /tmp only (dspload keeps what it finds in $CDIR/dsp_auto.bin).
+    if [ -d "$CDIR" ]; then MADE=0; else mkdir "$CDIR" && MADE=1 || return 1; fi
+    if "$V" fit "$CPAY/h264blob_any.bin" /tmp/cpl_blob.bin && "$V" blob /tmp/cpl_blob.bin; then
+        "$V" patch /tmp/cpl_dsp.bin
+        case "$?" in 0 | 6) HMI_NEW=1 ;; esac    # 6: the blob installed now does not fit; cpl_dsp replaces it
+    fi
+    rm -f /tmp/cpl_blob.bin /tmp/cpl_dsp.bin
+    [ "$HMI_NEW" = 0 ] || return 0
+    rm -f "$FOUND"
+    [ "$MADE" = 0 ] || rm -Rf "${CDIR:?}"
+    echo "DSP_NOT_FOUND (nothing installed)"
+    return 1
+}
+cpl_keep_hmi() {
+    [ "$HMI_NEW" = 1 ] || return 0
+    inst "$FOUND" "$CDIR/hmi_auto.bin" 644 && inst "$USB/CPLSET/findhmi.on" "$CDIR/findhmi.on" 644 && {
+        rm -f "$FOUND"
+        echo "HMI_FIND_ON (experimental: found addresses, used only after Connect)"
+        return 0
+    }
+    rm -f "$FOUND" "$CDIR/findhmi.on" "$CDIR/hmi_auto.bin"
+    return 1
 }
 
 # OEM exit icons (optional, from the stick's ICONS/: *.png + optional label.txt).
@@ -228,6 +286,8 @@ cpl_install() {
         return 0
     }
 
+    cpl_find_hmi || return 1
+
     prog "5 SAVING LOGS"
     if [ -n "$CPL_SKIP_LOGS" ]; then
         echo "LOGS_SKIPPED (the install menu copied them)"
@@ -244,6 +304,7 @@ cpl_install() {
     done
     prog "15 PATCHING DSP"
     cpl_dsp || return 1
+    cpl_keep_hmi || return 1
     prog "50 COPYING FILES"
     cpl_first_settings
     inst "$CPAY/libcicplay.so" "$CDIR/libcicplay.so" 644 || return 1

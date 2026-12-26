@@ -6,7 +6,7 @@
 #   tools/build.sh dsp                                  the decoder only
 #
 # ICONS_DIR, MFI_DIR and MBEDTLS_DIR are passed on (directories outside the repository are mounted read-only). DSP_BUILD: where the
-# decoder's blobs are built, default build/dsp. STAGET=1: the decoder's measuring build (cpl/README.md), in build/dsp-staget.
+# decoder is built, default build/dsp. STAGET=1: the decoder's measuring build (cpl/README.md), in build/dsp-staget.
 # Output goes to cpl/out unless you pass --out /cic-repo/<dir>.
 set -eu
 # The mount point must not occur in any binary: build.py refuses a stick that names its repository directory (a plain
@@ -26,24 +26,19 @@ for a in "$@"; do [ "$a" != --no-blob ] || blobs=0; done
 if [ $blobs = 1 ]; then
     mkdir -p "$DSP_BUILD"
     DSP_BUILD=$(cd "$DSP_BUILD" && pwd)
-    ready=0
-    for image in 2356132 2363004 2362340 2362232 2026684; do
-        d=dsp-$image-c64avc
-        [ $image != 2356132 ] || d=dsp-c64avc
-        blob=$DSP_BUILD/$d/blob.bin
-        if [ -f "$blob" ] && [ -z "$(find "$SRC/src" "$SRC/shim" "$SRC/gcc" -type f -newer "$blob" ! -path '*/__pycache__/*' ! -name '*.md')" ]; then
-            continue
-        fi
-        [ $ready = 1 ] || { docker build -q -t $C6X "$SRC/gcc"; ready=1; }
-        echo "== DSP decoder for image $image"
-        mkdir -p "$DSP_BUILD/$d"
-        if ! docker run --rm -v "$ROOT:/cic-repo:ro" -v "$DSP_BUILD/$d:/out" -e IMAGE=$image -e STAGET="$STAGET" \
-            -e PYTHONDONTWRITEBYTECODE=1 $C6X /cic-repo/com/c64avc/gcc/build.sh > "$DSP_BUILD/$d/build.log" 2>&1; then
-            tail -20 "$DSP_BUILD/$d/build.log" >&2
+    d=$DSP_BUILD/any
+    blob=$d/h264blob_any.bin
+    if [ ! -f "$blob" ] || [ -n "$(find "$SRC/src" "$SRC/shim" "$SRC/gcc" -type f -newer "$blob" ! -path '*/__pycache__/*' ! -name '*.md')" ]; then
+        docker build -q -t $C6X "$SRC/gcc"
+        echo "== DSP decoder"
+        mkdir -p "$d"
+        if ! docker run --rm -v "$ROOT:/cic-repo:ro" -v "$d:/out" -e STAGET="$STAGET" \
+            -e PYTHONDONTWRITEBYTECODE=1 $C6X /cic-repo/com/c64avc/gcc/build.sh > "$d/build.log" 2>&1; then
+            tail -20 "$d/build.log" >&2
             [ ! -f "$blob" ] || mv "$blob" "$blob.failed"        # never taken for a good one
             exit 1
         fi
-    done
+    fi
 fi
 [ "${1:-}" != dsp ] || exit 0
 

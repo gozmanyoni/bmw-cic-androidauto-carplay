@@ -33,21 +33,13 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9    # v6.1.0
         with:
           path: ci-inputs/dsp
-          key: dsp-gcc-${{ hashFiles('com/c64avc/**') }}
-      - name: Build the decoder for the five DSP images
+          key: dsp-any-${{ hashFiles('com/c64avc/**') }}
+      - name: Build the decoder
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          docker build -t c6x-gcc com/c64avc/gcc
-          for image in 2356132 2363004 2362340 2362232 2026684; do
-            dir=dsp-$image-c64avc
-            [ "$image" = 2356132 ] && dir=dsp-c64avc
-            mkdir -p "work/$dir" "ci-inputs/dsp/$dir"
-            echo "::group::$image"
-            docker run --rm -v "$PWD:/repo:ro" -v "$PWD/work/$dir:/out" -e IMAGE=$image -e PYTHONDONTWRITEBYTECODE=1 \
-              c6x-gcc /repo/com/c64avc/gcc/build.sh
-            echo "::endgroup::"
-            cp "work/$dir/blob.bin" "work/$dir/blob.map" "ci-inputs/dsp/$dir/"
-          done
+          tools/build.sh dsp
+          mkdir -p ci-inputs/dsp/any
+          cp build/dsp/any/h264blob_any.bin ci-inputs/dsp/any/
       - name: Draw the icons
         run: |
           python3 -m venv /tmp/venv
