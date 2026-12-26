@@ -19,6 +19,10 @@ Tested with `ghcr.io/ubis/qnx6-sh4-toolchain@sha256:84d34bde358ae10334d38c4f8dbe
 The loader in QNX 6.3.2 needs page-aligned ELF segments. The GCC 13 build passes
 `-z max-page-size=4096` to SH ld for CPPlugin.so.
 
+GitHub builds every push to `main-cpl` this way, with the DSP decoder built by GCC too (`com/c64avc/gcc`), and publishes it as the
+pre-release [main-cpl-latest](../../../releases/tag/main-cpl-latest) (`.github/workflows/build.yml`). It is a test build: the GCC 13
+head unit code has not run in a car. It has no MFi identity.
+
 ## Getting the sources
 
 ```
