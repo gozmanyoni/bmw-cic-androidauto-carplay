@@ -58,7 +58,7 @@ jobs:
     needs: inputs
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    container: ghcr.io/ubis/qnx6-sh4-toolchain@sha256:84d34bde358ae10334d38c4f8dbef62e87d48dbfb03b9d2bb9088d48e932ad7a
+    container: ghcr.io/ubis/qnx6-sh4-toolchain@sha256:64bb476702f5a3c26b3e022cee624b661b7855eb9254ba1f54ed4dcaa78e76e3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1    # v7.0.1
         with:

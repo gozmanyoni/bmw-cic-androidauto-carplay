@@ -12,7 +12,7 @@ set -eu
 # The mount point must not occur in any binary: build.py refuses a stick that names its repository directory (a plain
 # /src matches lwIP's relative file names).
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-SH4=ghcr.io/ubis/qnx6-sh4-toolchain@sha256:84d34bde358ae10334d38c4f8dbef62e87d48dbfb03b9d2bb9088d48e932ad7a
+SH4=ghcr.io/ubis/qnx6-sh4-toolchain@sha256:64bb476702f5a3c26b3e022cee624b661b7855eb9254ba1f54ed4dcaa78e76e3    # 13.5.0-2
 C6X=c6x-gcc
 SRC=$ROOT/com/c64avc
 STAGET=${STAGET:-0}

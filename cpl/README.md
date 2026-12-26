@@ -19,7 +19,7 @@ submodules), the c64avc decoder from `com/c64avc/` and the RTL8821CU firmware fr
 ## What you need
 
 - **Docker**, on macOS or Linux. Both compilers are GCC and come in containers: [ubis/qnx6-sh4-toolchain](https://github.com/ubis/qnx6-sh4-toolchain)
-  (GCC 13, pinned) for the head unit, Fedora's GCC and binutils for the C6000 (`com/c64avc/gcc/Dockerfile`) for the DSP decoder. No QNX
+  (GCC 13, release 13.5.0-2 or newer, pinned) for the head unit, Fedora's GCC and binutils for the C6000 (`com/c64avc/gcc/Dockerfile`) for the DSP decoder. No QNX
   SDK, no TI tools, no accounts.
 - Python 3.9+ with Pillow, for `cpl/tools/make_oem_icon.py` only.
 - An **MFi identity** (`certificate.p7b`, `identity.pk8`: an Apple MFi accessory certificate and its private key,
@@ -60,7 +60,7 @@ docker run --rm \
   -v "$PWD/cpl/out:/cpl-output" \
   -v "$ICONS_DIR:/icons:ro" -e ICONS_DIR=/icons \
   -v "$DSP_BUILD:/dsp:ro" -e DSP_BUILD=/dsp \
-  ghcr.io/ubis/qnx6-sh4-toolchain@sha256:84d34bde358ae10334d38c4f8dbef62e87d48dbfb03b9d2bb9088d48e932ad7a \
+  ghcr.io/ubis/qnx6-sh4-toolchain@sha256:64bb476702f5a3c26b3e022cee624b661b7855eb9254ba1f54ed4dcaa78e76e3 \
   python3 cpl/tools/build.py --out /cpl-output
 ```
 

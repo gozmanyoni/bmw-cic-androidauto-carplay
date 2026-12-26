@@ -57,6 +57,9 @@
 #include "cpl_paths.h"
 #include "net/cp_cycles.h"
 
+/* Not in the toolchain's headers (13.5.0-2), though its libc.so.2 has it. */
+extern off64_t lseek64(int, off64_t, int);
+
 #define IO_USB "/sbin/io-usb"
 #define GONE_WAIT_MS 20000               /* one that had faulted took up to 14 s to go after SIGKILL */
 #define HC_VENDOR 0x1131u                /* Philips ISP1561/1562: two OHCI functions and an EHCI one */

@@ -13,7 +13,7 @@ Modelled on aa/tools/build.py (AAPlugin's), but built with GCC 13: https://githu
 tools/build.sh, which has the toolchain's container and builds the DSP decoder first.
 
 Requirements:
-  * the toolchain in /opt/qnx6-sh4 (or QNX6_SH4), as in its container
+  * the toolchain, release 13.5.0-2 or newer, in /opt/qnx6-sh4 (or QNX6_SH4), as in its container
   * DSP_BUILD/any/h264blob_any.bin, the DM642 H.264 decoder (com/c64avc/gcc, built by tools/build.sh), unless --no-blob
   * mbed TLS 3.6.x source tree. MBEDTLS_DIR defaults to ../aa/third_party/mbedtls
   * ICONS_DIR: CarPlay OEM exit icon PNGs (+ optional label.txt), made by cpl/tools/make_oem_icon.py
@@ -178,7 +178,6 @@ class Tool:
         if not (self.bin / 'qnx6-sh4-gcc').exists():
             raise SystemExit(f'no QNX SH4 toolchain in {root}: run tools/build.sh, or set QNX6_SH4 (cpl/README.md)')
         self.gcc = Path(self.run('gcc', ['-print-libgcc-file-name']).strip())
-        self.libc = root / 'sysroot/usr/lib/libc.so.2'
 
     @cached_property
     def compiler_id(self):
@@ -189,8 +188,6 @@ class Tool:
             args = ['-fno-strict-aliasing'] + args    # ap_net_lwip.c bends those rules
         if tool == 'g++':
             args = ['-std=gnu++98', '-fno-threadsafe-statics'] + args
-        if 'src/cic/usb_recover_qnx.c' in args:
-            args = ['-include', 'src/cic/ubis_qnx.h'] + args
         cmd = [str(self.bin / f'qnx6-sh4-{tool}')] + [str(a) for a in args]
         r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
         if r.returncode != 0:
@@ -379,11 +376,9 @@ def build_plugin(t, b):
         if p['soname'] == 'libc.so.2':
             continue
         libs.append(stub_lib(t, stubs, p['soname'], set(p['symbols'])))
-    libs += [t.gcc, t.libc]
     out = b / 'CPPlugin.so'
-    # QNX 6.3 maps 4 KiB pages. GNU SH ld defaults to 128 bytes, causing dlopen to fail.
-    alignment = ['-z', 'max-page-size=4096']
-    t.run('ld', ['-EL', '-shared', '-soname', 'CPPlugin.so', '-z', 'defs', '-o', out, o] + alignment + libs)
+    # Through gcc: it adds the linker script, startup code and options QNX 6.3's loader needs, libgcc and libc.
+    t.run('gcc', ['-m4', '-ml', '-shared', '-Wl,-z,defs', '-Wl,-soname,CPPlugin.so', '-o', out, o] + libs)
     # As libcicplay.so: HmiMain's loader needs only the dynamic symbols (pluginAppInfo and the imports).
     t.run('strip', ['--strip-unneeded', out])
     # libc.so.2 exports the sfuncs and comes before libgcc.a, so an import would bind to HmiMain's PLT stub on B1107-501-1121A.
