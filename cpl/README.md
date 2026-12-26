@@ -37,14 +37,14 @@ without the DSP decoder blobs (the TI tools are then not needed).
 
 ### With GCC 13 instead of the QNX SDK (optional)
 
-`CPL_UBIS=1` builds with the public [ubis/qnx6-sh4-toolchain](https://github.com/ubis/qnx6-sh4-toolchain) (GCC 13), which needs no
-QNX licence. It needs release 13.5.0-2 or newer: older ones lack declarations our sources use. It is expected in
-`/opt/qnx6-sh4`, as in its container image; `QNX6_SH4` names another place. Without `CPL_UBIS=1` the build uses QNX's gcc 3.3.5 as before.
+With `QNX6_SH4` set to its directory, the build uses the public [ubis/qnx6-sh4-toolchain](https://github.com/ubis/qnx6-sh4-toolchain)
+(GCC 13), which needs no QNX licence. It needs release 13.5.0-2 or newer: older ones lack declarations our sources use.
+Without `QNX6_SH4` the build uses QNX's gcc 3.3.5 as before.
 The DSP decoder still needs the TI tools, so this builds a stick without it, in `cpl/out/usb/`:
 
 ```bash
 docker run --rm --platform linux/amd64 -v "$PWD:/cic-repo" -v /path/to/icons:/icons:ro -w /cic-repo \
-    -e CPL_UBIS=1 -e ICONS_DIR=/icons \
+    -e QNX6_SH4=/opt/qnx6-sh4 -e ICONS_DIR=/icons \
     ghcr.io/ubis/qnx6-sh4-toolchain:13.5.0-2 \
     python3 cpl/tools/build.py --no-blob
 ```

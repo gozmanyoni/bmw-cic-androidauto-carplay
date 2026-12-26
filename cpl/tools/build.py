@@ -10,11 +10,11 @@ From aa/ only mbed TLS (default MBEDTLS_DIR) and the encoder for copie_scr.sh (a
 are used.
 
 Modelled on aa/tools/build.py (AAPlugin's) and uses the same toolchain: the GNU ntosh-* tools
-of QNX Momentics 6.3.0 SP3 (gcc 3.3.5). CPL_UBIS=1 builds with the public GCC 13 toolchain instead
-(https://github.com/ubis/qnx6-sh4-toolchain, in QNX6_SH4, by default /opt/qnx6-sh4 as in its container).
+of QNX Momentics 6.3.0 SP3 (gcc 3.3.5). With QNX6_SH4 set it builds with the public GCC 13 toolchain in that
+directory instead (https://github.com/ubis/qnx6-sh4-toolchain).
 
 Requirements:
-  * QNX_HOST / QNX_TARGET of the QNX Momentics 6.3.0 SP3 SH4 toolchain (not with CPL_UBIS=1)
+  * QNX_HOST / QNX_TARGET of the QNX Momentics 6.3.0 SP3 SH4 toolchain (not with QNX6_SH4)
   * TI_CGT of the TI C6000 7.4.24 compiler for the DM642 H.264 decoder blobs (com/c64avc), unless --no-blob
   * mbed TLS 3.6.x source tree. MBEDTLS_DIR defaults to ../aa/third_party/mbedtls
   * ICONS_DIR: CarPlay OEM exit icon PNGs (+ optional label.txt), made by cpl/tools/make_oem_icon.py
@@ -248,16 +248,15 @@ class Tool:
         raise SystemExit(f'FAILED: {" ".join(cmd)}\n{r.stdout}{r.stderr}')
 
 
-class UbisTool(Tool):
-    """CPL_UBIS=1: GCC 13 from https://github.com/ubis/qnx6-sh4-toolchain, called with gcc 3.3.5's command lines and the
+class Qnx6Sh4Tool(Tool):
+    """QNX6_SH4: GCC 13 from https://github.com/ubis/qnx6-sh4-toolchain, called with gcc 3.3.5's command lines and the
     few options it needs on top."""
     def __init__(self):
-        root = Path(os.environ.get('QNX6_SH4') or '/opt/qnx6-sh4')
+        root = Path(os.environ['QNX6_SH4'])
         self.bin = root / 'bin'
         if not (self.bin / 'qnx6-sh4-gcc').exists():
-            raise SystemExit(f'CPL_UBIS=1: no ubis/qnx6-sh4-toolchain in {root} (set QNX6_SH4)')
+            raise SystemExit(f'no qnx6-sh4-toolchain in {root} (QNX6_SH4)')
         self.env = os.environ.copy()
-        self.libgcc = Path(self.run('ntosh-gcc-3.3.5', ['-print-libgcc-file-name']).strip())
 
     def run(self, tool, args):
         tool = tool.replace('ntosh-', 'qnx6-sh4-').replace('-3.3.5', '')
@@ -308,8 +307,8 @@ SFUNCS = ('__sdivsi3_i4', '__udivsi3_i4', '__sdivsi3', '__udivsi3', '__movstr', 
 
 
 def libgcc_sfuncs(t, b):
-    if isinstance(t, UbisTool):
-        return [t.libgcc]
+    if isinstance(t, Qnx6Sh4Tool):
+        return []    # its gcc links libgcc in, and its libc.so.2 offers none of these helpers
     lib = t.host / 'usr/lib/gcc-lib/sh-unknown-nto-qnx6.3.0/3.3.5/pic/libgcc.a'
     d = b / 'obj/libgcc'
     d.mkdir(parents=True, exist_ok=True)
@@ -467,7 +466,7 @@ def build_plugin(t, b):
             continue
         libs.append(stub_lib(t, stubs, p['soname'], set(p['symbols'])))
     out = b / 'CPPlugin.so'
-    if isinstance(t, UbisTool):
+    if isinstance(t, Qnx6Sh4Tool):
         # Through gcc: it adds the linker script, startup code and options QNX 6.3's loader needs, libgcc and libc.
         t.run('ntosh-gcc-3.3.5', ['-m4', '-ml', '-shared', '-Wl,-z,defs', '-Wl,-soname,CPPlugin.so', '-o', out, o] + libs)
     else:
@@ -531,14 +530,14 @@ def main():
     ap.add_argument('--no-blob', action='store_true', help='stick without the H.264 DSP blobs (CPL/h264blob*.bin)')
     args = ap.parse_args()
     out = Path(args.out)
-    ubis = os.environ.get('CPL_UBIS') == '1'
-    b = out / ('build-gcc13' if ubis else 'build')     # the two compilers' objects do not mix
+    qnx6_sh4 = bool(os.environ.get('QNX6_SH4'))
+    b = out / ('build-gcc13' if qnx6_sh4 else 'build')     # the two compilers' objects do not mix
     b.mkdir(parents=True, exist_ok=True)
     mbedtls = Path(os.environ.get('MBEDTLS_DIR', AA / 'third_party/mbedtls'))
     if not (mbedtls / 'library/ecdsa.c').exists():
         raise SystemExit(f'mbed TLS 3.6 not found at {mbedtls} (set MBEDTLS_DIR)')
     cp_ver = version()
-    t = UbisTool() if ubis else Tool()
+    t = Qnx6Sh4Tool() if qnx6_sh4 else Tool()
 
     blobs = {} if args.no_blob else {img: h264_blob(img) for img in DSP_IMAGES}
 
