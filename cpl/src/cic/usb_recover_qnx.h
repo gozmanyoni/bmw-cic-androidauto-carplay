@@ -29,8 +29,8 @@ void cp_ehci_log_queues(int quick);
 int cp_ehci_async_stuck(int early);
 
 /* After cp_ehci_async_stuck() said 1: gets the controller going again while io-usb runs and the phone stays connected.
- * A light reset, which leaves the ports alone, then the phone is woken: it sleeps once nothing has come from the host for
- * 3 ms. Its port is suspended, gets the resume signal, and the lists go on; about 60 ms in all. moved (may be NULL) is asked before it and every 5 ms for up to 200 ms after
+ * Its async schedule off and on from the head of its list; if that does not go off, halted and started, or a light reset,
+ * the SOFs gone for well under 3 ms. moved (may be NULL) is asked before it and every 5 ms for up to 200 ms after
  * it: 1 = data has moved since the call, 0 = not yet, -1 = the phone is gone or a transfer ended with an error (then
  * nothing more is done). Logged with the port's register over that time, also into an open hang record.
  * 1 = it took up what waited, or data moves, 0 = neither, -1 = not tried (nothing was changed). */
