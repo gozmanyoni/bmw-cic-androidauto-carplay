@@ -330,7 +330,7 @@ static int slot(struct hf *f, u32 *v, int i, u32 vt, int n, const char *what)
     return 0;
 }
 
-static struct fn g_a, g_b, g_c;
+static struct fn g_a, g_b;
 
 static int hf_find(struct hf *f, u32 *v)
 {
