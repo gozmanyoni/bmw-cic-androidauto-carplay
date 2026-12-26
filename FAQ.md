@@ -50,6 +50,11 @@ port goes to the Combox and the CIC never sees the stick.
 
 ## Installing
 
+### Can this damage my CIC?
+
+It can leave it without a working menu, or restarting over and over. We have not seen that in a car, but it is possible, and there is no warranty of any
+kind. [Before you install](README.md#before-you-install) says how to keep the risk low and what to try if it happens.
+
 ### What if my HmiMain build or DSP image is not supported?
 
 The installer stops with `DSP_PATCH_FAILED_UNKNOWN_DSP_IMAGE`, or Connect shows "Unsupported Version".

@@ -10,12 +10,19 @@ used with the iDrive controller and the car's own speakers. No extra screen or v
 
 This fork works mainly on CarPlay: a smoother full-screen picture, recovery when USB stops, and settings on the CIC's screen.
 
-**Current CarPlay version: 2026.12.25.3** ([what changed](cpl/CHANGELOG.md)). It differs from 2026.12.25.2 only in the text of its
-About page and has not been in a car. 2026.12.25 and 2026.12.25.2 worked in the car without a crash. See [Tested on](#tested-on).
+**Current CarPlay version: 2026.12.26.11** ([what changed](cpl/CHANGELOG.md)). It ran in one car for two short sessions, one of which
+ended with a USB hang. See [Tested on](#tested-on).
 
-> [!WARNING]
-> This is unofficial software for a car's head unit. You install it **at your own risk**. Set things up while parked.
-> Read the [FAQ](FAQ.md) first: it answers most questions about head units, cables, USB ports and coding.
+> [!CAUTION]
+> **Unofficial software for a car's head unit, with no warranty and no guarantee of any kind.** It may not work, it may stop working, and it can
+> leave you with a head unit that does not start properly. You install it **at your own risk**: nobody here is responsible for damage, repair
+> costs, a lost warranty or anything else that follows. It has been tested in **one car**.
+>
+> **A restart loop is possible.** The CarPlay plugin is loaded each time the CIC starts. If it crashed the CIC's interface at that point, the CIC could
+> restart over and over, or stay without a menu. We have not seen this in a car, but nobody can rule it out for yours, and **the recovery stick has
+> not been tested in that state**. In the worst case the unit has to be repaired or reprogrammed.
+>
+> **Read [Before you install](#before-you-install) and the [FAQ](FAQ.md) first.** Set things up while parked, never while driving.
 
 ## Screenshots
 
@@ -88,7 +95,7 @@ This fork has been tested on **one unit**, with an iPhone. All sessions with log
 
 | Build | Picture | Result in the car |
 |---|---|---|
-| **2026.12.25.3** | all three modes | Not in a car yet. Only the text of its About page differs from 2026.12.25.2. |
+| **2026.12.26.11** | Balanced, 40 offered | 2 sessions, 1.6 minutes of pictures with the one DSP decoder for every CIC: 33 to 37 pictures a second for most of it, no decode errors, no crash; 1 USB hang, CarPlay was back after about 23 seconds |
 | **2026.12.25.2** | Balanced | 2 sessions, 2.4 minutes, new Settings menu: 26 to 29 pictures a second in motion, 0 USB hangs |
 | **2026.12.25** | Balanced, Sharp | 3 sessions, 1.7 minutes: Connect, changing the picture mode and the driver's side worked, 0 USB hangs |
 | r1226a | 800x320, 30 offered | One session of 4.3 minutes: 25.5 to 30.1 pictures a second, 0 USB hangs |
@@ -97,8 +104,7 @@ This fork has been tested on **one unit**, with an iPhone. All sessions with log
 
 **Not proven yet:**
 
-- That the USB hangs are gone. Earlier builds had about 0.4 a minute. The last three builds had
-  none in 8.4 minutes over 6 sessions. At the earlier rate that happens by luck in about 1 of 29 cases: encouraging, not proof.
+- A cure for the USB hangs: they still happen, once in the 1.6 minutes of 2026.12.26.11. That time CarPlay came back by itself.
 - Sharp for longer than a few seconds, and Smooth at 30 pictures a second.
 - That the first button reads Open while connected. Opening CarPlay again in a running session worked; the logs do not record the label.
 - The fallback to a small picture: tried on a computer only, the car has not needed it.
@@ -124,6 +130,28 @@ CIC MID (Navigation Business), CCC and NBT do not work. [How to tell which one y
 - **USB can still hang.** The cause is not known. If the recovery does not help, replug the iPhone or restart the CIC.
 - **Wireless needs a dongle with the RTL8821CU chip.** Others do not work.
 - **CarPlay and Android Auto run one after the other**, not at the same time.
+
+## Before you install
+
+If you cannot accept losing the radio, navigation and menus until the unit is repaired, do not install this.
+
+**To keep the risk low:**
+
+1. **Check your HmiMain build** against the [list](cpl/README.md#supported-hmimain-builds). Builds marked 🟡 have not been tried in a car by anyone. If yours is
+   not listed, do not install; `CPLSET/findhmi.on` is an experiment for people who can repair their own unit.
+2. **Make the recovery stick first**, from the same build, on a second FAT32 stick. Keep it in the car.
+3. **Keep the power on.** Park, run the engine or connect a charger, wait until the CIC has fully started, and do not switch off or pull the stick
+   until the CIC has restarted by itself.
+4. **Leave Auto-open off** (it is off by default) until CarPlay has worked several times by hand.
+5. **Try it parked:** restart the CIC once or twice, then open CarPlay, before you drive.
+
+**If the CIC keeps restarting:**
+
+1. Unplug the iPhone, the CarPlay stick and any dongle, and let it restart once more without them.
+2. If the menu comes up, even briefly, plug in the recovery stick as soon as it does, and leave it in over a few restarts. It removes CarPlay and
+   restarts the CIC once. This is the way we would try; it is untested in a loop, because the CIC only reads the stick once it has started far enough.
+3. If that does not help, the plugin has to be removed by someone with access to the unit, or the CIC reprogrammed. The installer does not
+   change BMW's own HmiMain, DSP image or boot software.
 
 ## Install
 

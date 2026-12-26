@@ -16,7 +16,9 @@ A version is the date of the build, plus a number when there is more than one bu
 - **Russian:** CICs with Russian menus are recognised, and the phone, pairing and dark mode pages are translated (by n1k0lay).
 - USB, picture and sound are as in 2026.12.26.10.
 
-Tested on a computer only, not in a car.
+In a car on 26 December 2026, in Balanced, with the DSP image 2363004: it installed and ran two sessions, 1.6 minutes of pictures in all, with no
+decode errors and no crash. The first ended with a USB hang; CarPlay's picture was back about 23 s later. Detection in an unlisted CIC, and the other
+DSP images, have not been tried in a car.
 
 ## 2026.12.26.10
 

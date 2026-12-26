@@ -3,7 +3,7 @@
 This is the build the stick uses (`tools/build.sh`), as one blob for every DSP image ([../README.md](../README.md#building-the-blob)). It began as a
 feasibility study, and the comparisons with TI's compiler below are from that time; the scripts for TI's compiler are gone since (last
 in commit 43023bf). **It has run in one car, for some drives, as a blob built for the DSP image 2363004 alone** ([below](#in-the-car)). The one blob for
-every image has not run in a car.
+every image ran in the same car on 2026-12-26 (blob fnv 0x6bba0063), for 1.6 minutes of pictures in Balanced: no decode errors.
 
 ## Answer
 

@@ -71,7 +71,7 @@ GitHub builds every push to `main-cpl` too and publishes it as the pre-release
 
 Until 2026.12.26.8 the head unit code was built with gcc 3.3.5 of the QNX SDK, and the decoder with TI's compiler.
 
-- **Head unit code:** run in one car on 26 December 2026, for two sessions of 5 minutes. In an emulated CIC (26 December 2026) it installs, HmiMain loads it and a session starts, as
+- **Head unit code:** run in one car on 26 December 2026, for four sessions (two of 5 minutes, two of about a minute). In an emulated CIC (26 December 2026) it installs, HmiMain loads it and a session starts, as
   far as that goes without an MFi identity. A test program in there gave the same results with the libraries of both compilers: mbed
   TLS's self-tests, ChaCha20-Poly1305, X25519, Ed25519, SRP and Opus bit for bit, AAC-LC and AAC-ELD within 1 of 16 bits. `cicplay.log`
   names the compiler in its first line.
@@ -80,6 +80,10 @@ Until 2026.12.26.8 the head unit code was built with gcc 3.3.5 of the QNX SDK, a
 The loader in QNX 6.3.2 needs page-aligned ELF segments, so `CPPlugin.so` is linked with `-z max-page-size=4096`.
 
 ## Installing
+
+> [!CAUTION]
+> No warranty, no guarantee, at your own risk. A crash of the plugin at the CIC's start could make the CIC restart over and over, and the recovery stick is
+> untested in that state. Read [Before you install](../README.md#before-you-install) and make the recovery stick first.
 
 1. Copy **the contents** of `out/usb/` to the root of an empty FAT32 USB stick (`copie_scr.sh`, `VERSION`, `CPL/`,
    `CPLSET/`, `ICONS/` and, from `MFI_DIR`, `MFI/`).
