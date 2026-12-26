@@ -491,7 +491,8 @@ Connect and on Settings and its rows until the CIC has sent it once. Texts go to
 Polish letters come out right (should HmiMain lack the functions for that, as Latin-1, with the Polish letters written without their accents).
 
 The English texts are in `src/cic/cpl_messages.h`, their translations in `src/cic/cpl_i18n.h`. CPPlugin.so (NOR flash)
-holds only the button labels and the idle status "Waiting"; every other text is translated by libcicplay.so, so a status
+holds the button labels, the idle status "Waiting" and the phone, pairing and dark mode page titles. These titles
+and the additional phone buttons use Russian or fall back to English. libcicplay.so translates the other texts, so a status
 shown before libcicplay.so is loaded (for example "Corrupt Install") stays English. `plugin.log` is always English and
 records both language numbers and every request, answer and page update.
 

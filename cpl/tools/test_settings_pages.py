@@ -238,6 +238,20 @@ static void open_button() {
 }
 
 int main(int, char** v) {
+    assert(cpl_lang_from_cic(cpl_lang_from_textdb(17, 0)) == CPL_LANG_RU);
+    assert(cpl_lang_from_cic(cpl_lang_from_textdb(14, 0)) == CPL_LANG_PT);
+    assert(cpl_lang_from_cic(cpl_lang_from_textdb(14, 1)) == CPL_LANG_RU);
+    assert(cpl_lang_from_cic(cpl_lang_from_textdb(17, 1)) == CPL_LANG_PT);
+    assert(cpl_lang_from_cic(13) == CPL_LANG_EN && cpl_lang_from_cic(14) == CPL_LANG_RU);
+    assert(cpl_lang_from_cic(15) == CPL_LANG_FR && cpl_lang_from_cic(16) == CPL_LANG_ES);
+    assert(cpl_lang_from_cic(17) == CPL_LANG_PT);
+    for (int zip = 0; zip <= 1; ++zip) {
+        assert(!cpl_lang_from_textdb(0, zip) && !cpl_lang_from_textdb(24, zip));
+        assert(!cpl_lang_from_textdb(255, zip) && cpl_lang_from_textdb(23, zip) == 23);
+        assert(cpl_lang_from_textdb(13, zip) == 13);
+    }
+    assert(!strcmp(cpl_ui_label(CPL_MSG_DARK_NEVER, CPL_LANG_RU), "Никогда"));
+    assert(!strcmp(cpl_ui_label(CPL_MSG_DARK_NEVER, CPL_LANG_EN), CPL_MSG_DARK_NEVER));
     cpl_settings_dir(v[1]);
     for (g_lang = CPL_LANGS - 1; g_lang >= 0; --g_lang) { set_values_read(); set_values_send(g_app); for (int k = 0; k < SET_PAGES; ++k) set_page_show(g_app, k); }
     g_lang = 0;

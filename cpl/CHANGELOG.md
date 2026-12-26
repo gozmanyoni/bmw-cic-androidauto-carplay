@@ -13,6 +13,7 @@ A version is the date of the build, plus a number when there is more than one bu
   after Connect is pressed; if HmiMain ends then, they are not used again. See [HMI_AUTODETECT.md](docs/HMI_AUTODETECT.md).
 - **Installer:** the DSP decoder is installed again. `dspload` asked for its work file in `/tmp` to be written to disk; `/tmp` is memory
   on a CIC and refuses that, so the first build with one decoder for every CIC installed CarPlay without a decoder.
+- **Russian:** CICs with Russian menus are recognised, and the phone, pairing and dark mode pages are translated (by n1k0lay).
 - USB, picture and sound are as in 2026.12.26.10.
 
 Tested on a computer only, not in a car.
