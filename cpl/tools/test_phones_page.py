@@ -81,7 +81,10 @@ static char g_own[300], g_log[300];
 enum { MODEL_PHONE_LIST = 621 };
 typedef struct bt_phone bt_phone;
 static unsigned put_str(char* b, unsigned n, const char* s) { while (*s) b[n++] = *s++; return n; }
-static unsigned tr_append(char* b, unsigned n, unsigned, const char* s) { return put_str(b, n, cpl_ui_label(s, g_lang)); }
+static unsigned tr_append(char* b, unsigned n, unsigned cap, const char* s) {
+    const cpl_tr* r = cpl_tr_row(kCplTr, sizeof kCplTr / sizeof kCplTr[0], s);
+    return r ? cpl_tr_put(b, n, cap, r, g_lang) : put_str(b, n, cpl_ui_label(s, g_lang));
+}
 static void copy_str(char* b, const char* s, unsigned cap) { snprintf(b, cap, "%s", s); }
 static void clog(const char* s) { snprintf(g_log, sizeof g_log, "%s", s); }
 static int phone_same(const char* a, const char* b) { return !strcmp(a, b); }
@@ -173,6 +176,13 @@ int main(int, char** v) {
     assert(pr_width(text[1020]) <= PR_ROW_WIDTH && !strncmp(g_ph[0].name, LONG, 47)); g_to[0] = 0;
     bt_phone p; memset(&p, 0, sizeof p); strcpy(p.mac, A); strcpy(p.name, LONG + 1); char t[PHONE_TEXT_MAX];
     phone_row_text(t, p, 0); assert(!strcmp(t, p.name));   /* nothing behind it: left whole */
+    /* Keep the full Russian connecting status and a recognisable name even with a second mark. */
+    g_lang = CPL_LANG_RU;
+    p.last = 1; strcpy(p.name, "iPhone"); phone_row_text(t, p, A);
+    assert(!strcmp(t, "iPhone (посл.) (подключение…)") && pr_width(t) <= PR_ROW_WIDTH);
+    p.last = 0; p.main = 1; strcpy(p.name, "Телефон Александра"); phone_row_text(t, p, A);
+    assert(!strncmp(t, "Тел", strlen("Тел")) && strstr(t, "... (осн.) (подключение…)") && pr_width(t) <= PR_ROW_WIDTH);
+    p.main = 0; g_lang = CPL_LANG_EN;
     p.here = p.last = 1; strcpy(p.name, "Short"); phone_row_text(t, p, 0); assert(!strcmp(t, "Short (last) (connected)"));
     for (int pad = 0; pad < 4; ++pad) {   /* wherever the cut falls */
         p.name[0] = 0; for (int k = 0; k < pad; ++k) strcat(p.name, "i"); while (strlen(p.name) < 44) strcat(p.name, "\xd0\x96");
