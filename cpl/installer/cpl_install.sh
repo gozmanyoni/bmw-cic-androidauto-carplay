@@ -185,7 +185,7 @@ cpl_install() {
     # The MFi identity, from the stick's MFI/: certificate.p7b and identity.pk8 (the key, PKCS#8 DER).
     MFI="$USB/MFI"
     if [ -f "$MFI/certificate.p7b" ] && [ -f "$MFI/identity.pk8" ]; then
-        # umask 077: inst's .new copy of the key is not readable by others either, before its chmod or if it is left.
+        # umask 077: inst's .new copy of the key is not readable by others while cp writes it or if a failed cp leaves it.
         OLDMASK=$(umask)
         umask 077
         inst "$MFI/certificate.p7b" "$CDIR/mfi/certificate.p7b" 600 && inst "$MFI/identity.pk8" "$CDIR/mfi/identity.pk8" 600
