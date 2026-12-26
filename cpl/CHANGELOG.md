@@ -2,6 +2,24 @@
 
 A version is the date of the build, plus a number when there is more than one build that day.
 
+## 2026.12.26.11
+
+- **One DSP decoder for every CIC**, instead of one for each of five DSP images. The installer fills in the addresses of the car's DSP image:
+  from a table for the known ones, or found in the image. If one is in doubt, that image is refused.
+- **New HmiMain:** B1203-490-1203A Build 100 (DSP image 2363004) is listed, with everything the other builds of its family have.
+  Its addresses were read from the file; no car with it has tried this build.
+- **CIC versions that are not listed (experimental, off by default):** with `CPLSET/findhmi.on` on the stick, the installer looks for the
+  addresses CarPlay needs in the running HmiMain and installs only if every one is certain, in HmiMain and in the DSP image. They are used only
+  after Connect is pressed; if HmiMain ends then, they are not used again. See [HMI_AUTODETECT.md](docs/HMI_AUTODETECT.md).
+- **Installer:** the DSP decoder is installed again. `dspload` asked for its work file in `/tmp` to be written to disk; `/tmp` is memory
+  on a CIC and refuses that, so the first build with one decoder for every CIC installed CarPlay without a decoder.
+- **Russian:** CICs with Russian menus are recognised, and the phone, pairing and dark mode pages are translated (by n1k0lay).
+- USB, picture and sound are as in 2026.12.26.10.
+
+In a car on 26 December 2026, in Balanced, with the DSP image 2363004: it installed and ran two sessions, 1.6 minutes of pictures in all, with no
+decode errors and no crash. The first ended with a USB hang; CarPlay's picture was back about 23 s later. Detection in an unlisted CIC, and the other
+DSP images, have not been tried in a car.
+
 ## 2026.12.26.10
 
 - **USB:** the wake-up of 2026.12.26.8 is out again: it did not help in the car. After a hang it is as in 2026.12.26.7: the controller's

@@ -10,6 +10,9 @@
  *                              DSP keeps running what it loaded; its next reboot loads stock)
  *   dspload linked <patched>   exit 0 if the link is active
  *   dspload verify <a> <b>     exit 0 if files are identical
+ *   dspload fit <any> <out>    the blob for every image (h264blob_any.bin) with this car's addresses -> a blob file
+ *                              for its image. Addresses: kSyms for a known image, else found in it (img_find.h)
+ *   dspload find <image>       show what is found in an image file (changes nothing)
  *   dspload blob <file>        exit 0 if <file> is a valid H.264 blob file (installer)
  *   dspload sysreboot          sync + clean CIC reboot (installer)
  *
@@ -97,10 +100,18 @@
 #include <sys/sysmgr.h>
 #include "aap_paths.h"
 
+#ifndef ORIG                         /* cpl/tools/test_dspload.py sets it */
 #define ORIG AAP_DSP_ORIG
+#endif
 /* CarPlay's own copy, beside its image in /mnt/hbdebug/cpl (CPPlugin's
  * cpl_paths.h), so Android Auto's installer and files in /mnt/hbdebug/aap are never touched. */
+#ifndef BLOB                         /* cpl/tools/test_dspload.py sets it */
 #define BLOB "/mnt/hbdebug/cpl/h264blob.bin"
+#endif
+/* the row and addresses found in an image that has no kImg row (dspload fit writes it) */
+#ifndef AUTO                         /* cpl/tools/test_dspload.py sets it */
+#define AUTO "/mnt/hbdebug/cpl/dsp_auto.bin"
+#endif
 #define DEV  "/dev/dspipc/dm642.0/ctrl"   /* libdspipc opens "%s/ctrl" O_RDWR */
 #define DSPIPC_REBOOT 0x8004050c
 #define NPATCH 10                 /* 3 sites, then AVPipeReady's 7 words */
@@ -108,6 +119,7 @@
 #define MAX_IMG (16L << 20)       /* largest file read as an image */
 #define BF_MAGIC 0x42504141u      /* "AAPB": blob file (made by cpl/tools/build.py) */
 #define BF_HDR   20
+#define BA_HDR   36               /* format 2 (com/c64avc/gcc/anyblob.py): relocations after the blob */
 #define BH_MAGIC 0x42435641u      /* "AVCB": blob header, +0x00 */
 #define BH_SIZE  0x24             /* header words +0x00..+0x20, offsets fixed in every version */
 #define BH_SIZE2 0x2c             /* version 2: +0x24 / +0x28 the IPC hooks */
@@ -122,17 +134,16 @@
  * (stock words), slot: the free SDRAM a blob may load into, [lo, hi); 0 = no blob.
  * fnv2: a second build of the same image that holds the same words at every site, table, hook, entry and
  * blob slot, and leaves the blob's addresses alone (0 = none); the row and its blob serve both. */
-static const struct {
-    const char *name; long size; unsigned entry, fnv;
+static struct imgrow {
+    char name[20]; long size; unsigned entry, fnv;
     struct { long off; unsigned old_w, new_w, prev_w; } p[NPATCH];   /* prev_w: an earlier new_w (0 none) */
     struct { long off; unsigned old_w; } t[NTAB];
     unsigned slot_lo, slot_hi;
     struct { long off; unsigned addr, old_w; } h[NHOOK];   /* B call sites a v2 blob re-points; 0 = none */
     unsigned fnv2;
 } kImg[] = {
-    /* Entry, FNV, table words, gap and hook sites of this image (C1A / B1107-501-1121A, DSP 4.05).
-     * Its blob is another file (h264blob_2363004.bin, linked at 0x819f70e0): 2356132's blob
-     * would overlap this image's last section, and its address and originals fail the checks below. */
+    { "" },                                      /* the image dsp_auto.bin is about, if any: auto_load() */
+    /* Entry, FNV, table words, gap and hook sites of this image (C1A / B1107-501-1121A, DSP 4.05). */
     { "2363004", 2363004L, 0x819de0a0u, 0x097e4234u, {
         { 0x094518L, 0x02016829u, 0x02028029u, 0x02019029u },   /* width <= 1280 (prev_w = 800) */
         { 0x1ddcfcL, 0x02801728u, 0x028019a8u },
@@ -157,8 +168,8 @@ static const struct {
     } },
     /* CIC B1009-500-1023C's image (DSP 4.01, Jun 28 2010; SP-Daten v41 program 9248099A), untested on hardware.
      * The 2363004 row's sites mapped by word alignment of the two images: the same code, with data and the
-     * CAL 0x80 / 0xa0 lower. Blob h264blob_2362340.bin, linked at 0x819f70e0 like
-     * 2363004's (this image's last section ends at 0x819f38e0). */
+     * CAL 0x80 / 0xa0 lower. This image's last section ends at
+     * 0x819f38e0. */
     { "2362340", 2362340L, 0x819de0a0u, 0xf2079e4du, {
         { 0x094518L, 0x02016829u, 0x02028029u, 0x02019029u },   /* width <= 1280 (prev_w = 800) */
         { 0x1dda64L, 0x02801728u, 0x028019a8u },
@@ -184,8 +195,7 @@ static const struct {
     /* CIC B1009-500-1023B's image (DSP 3.92, Jun 10 2010; SP-Daten v39 program 9244660A), untested on hardware.
      * The 2362340 row's sites mapped by word alignment of the two images (cross-checked from the 2363004
      * row): code 0xa0 / 0xc0 lower, data and CAL 0x80 higher, the data at 2363004's addresses.
-     * Blob h264blob_2362232.bin, linked at 0x819f70e0 like 2363004's (this
-     * image's last section ends at 0x819f3960, as 2363004's). */
+     * This image's last section ends at 0x819f3960, as 2363004's. */
     { "2362232", 2362232L, 0x819de0a0u, 0xcfad9a33u, {
         { 0x094498L, 0x02016829u, 0x02028029u, 0x02019029u },   /* width <= 1280 (prev_w = 800) */
         { 0x1dd9f8L, 0x02801728u, 0x028019a8u },
@@ -212,7 +222,7 @@ static const struct {
      * 2356132 row's sites mapped by word alignment of the two images (cross-checked from the 2362232 row);
      * AVPipeReady was recompiled, the other functions around the sites are the same code. Its IPC code starts
      * the main code section, so the hook sites are elsewhere. Its own data ends at 0x819c7f18: the gap
-     * is larger than in the 2010 images. Blob h264blob_2026684.bin, linked at 0x819f70e0 like 2363004's.
+     * is larger than in the 2010 images.
      * fnv2: CIC B0909-500-0920E's image (the same size, build "Apr 16 2009"), untested on hardware. 422 words
      * differ: the version string, three small low sections and some DVD subpicture data placed lower (the
      * .cinit records and MVK/MVKH pairs that point at them), and the subpicture decoder's buffer count
@@ -264,6 +274,8 @@ static const struct {
     } },
 };
 #define NIMG ((int)(sizeof kImg / sizeof kImg[0]))
+#include "img_syms.h"
+static unsigned g_auto_syms[NSYM];           /* of row 0 */
 
 static int dsp_reboot(void)
 {
@@ -426,45 +438,86 @@ static int walk(const unsigned char *img, long n)
     }
 }
 
-static int patch(const char *out)
+/* The row of this image, stock or one of our copies of it; -1 = unknown. *r is filled when it holds a blob record. */
+static int pick(const unsigned char *img, long n, struct blob *r)
 {
-    unsigned char *img, *cut = NULL; long n, extra = 0; int i, k, have, nt = 0; char tmp[256];
-    struct blob nb, old; unsigned keep[NTAB], keep_h[NHOOK] = { 0, 0 };
-    have = blob_load(BLOB, &nb);
-    if (have < 0) return 6;
-    if (have) extra = 8 + round4(nb.len);
-    img = read_all(ORIG, &n, extra);
-    if (!img) { printf("PATCH open/read %s failed err=%d\n", ORIG, errno); blob_free(&nb); return 1; }
-    for (k = 0; k < NIMG && kImg[k].size != n; k++) ;
-    if (k == NIMG) {                             /* a copy with a blob record (the link is active)? */
-        for (k = 0; k < NIMG && !blob_record(img, n, k, &old); k++) ;
-        if (k == NIMG) { printf("PATCH unknown DSP image size %ld\n", n); free(img); blob_free(&nb); return 1; }
+    int k;
+    memset(r, 0, sizeof *r);
+    for (k = 0; k < NIMG; k++) if (kImg[k].size && kImg[k].size == n) return k;
+    for (k = 0; k < NIMG; k++) if (kImg[k].size && blob_record(img, n, k, r)) return k;
+    return -1;
+}
+
+#include "img_find.h"
+
+/* dsp_auto.bin: magic, SYMS_FNV, the row, the symbols, FNV-1a of all before. Only ever read by the dspload that wrote it
+ * or one with the same layout (the size and SYMS_FNV tell). */
+#define AUTO_MAGIC 0x31545541u               /* "AUT1" */
+struct autofile { unsigned magic, syms_fnv; struct imgrow row; unsigned syms[NSYM]; unsigned fnv; };
+static void auto_load(void)
+{
+    static struct autofile a; long n;
+    unsigned char *d = read_all(AUTO, &n, 0);
+    if (!d) return;
+    if (n == (long)sizeof a) {
+        memcpy(&a, d, sizeof a);
+        if (a.magic == AUTO_MAGIC && a.syms_fnv == SYMS_FNV && a.fnv == fnv1a(d, (long)((char *)&a.fnv - (char *)&a))) {
+            kImg[0] = a.row; memcpy(g_auto_syms, a.syms, sizeof a.syms);
+        }
+    }
+    free(d);
+}
+static int write_all(const char *path, const void *d, long n)
+{
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644), bad;
+    if (fd < 0) { printf("WRITE %s failed err=%d\n", path, errno); return 1; }
+    bad = write(fd, d, n) != n || (fsync(fd) && errno != ENOSYS);   /* ENOSYS: /tmp, RAM on a CIC */
+    if (close(fd)) bad = 1;
+    if (bad) { printf("WRITE %s failed err=%d\n", path, errno); unlink(path); }
+    return bad;
+}
+static int auto_save(void)
+{
+    static struct autofile a;
+    memset(&a, 0, sizeof a);
+    a.magic = AUTO_MAGIC; a.syms_fnv = SYMS_FNV; a.row = kImg[0]; memcpy(a.syms, g_auto_syms, sizeof a.syms);
+    a.fnv = fnv1a((unsigned char *)&a, (long)((char *)&a.fnv - (char *)&a));
+    return write_all(AUTO, &a, sizeof a);
+}
+
+/* img[0..*n), stock or one of our copies of it, back to the stock image, checked. Its row, or -1 (printed). */
+static int to_stock(unsigned char *img, long *n)
+{
+    int i, k, nt = 0; struct blob old; unsigned keep[NTAB], keep_h[NHOOK] = { 0, 0 };
+    k = pick(img, *n, &old);
+    if (k < 0) { printf("PATCH unknown DSP image size %ld\n", *n); return -1; }
+    if (old.d) {                                 /* a copy with a blob record (the link is active) */
         nt = old.nt;
         for (i = 0; i < nt; i++) keep[i] = old.w[i];
         for (i = 0; i < NHOOK; i++)                  /* the word the cut blob's hook gave its site */
             if (kImg[k].h[i].off && old.hook[i]) keep_h[i] = hook_word(kImg[k].h[i].addr, kImg[k].h[i].old_w, old.hook[i]);
         printf("PATCH source holds a blob record (0x%08x, %u bytes): removed\n", old.addr, old.len);
-        n = kImg[k].size;
-        put_be32(img + n - 4, 0);
+        *n = kImg[k].size;
+        put_be32(img + *n - 4, 0);
     }
     for (i = 0; i < NPATCH; i++) {               /* check all sites before changing any */
         unsigned w = be32(img + kImg[k].p[i].off);
         /* A copy patched by an earlier dspload (while the link is active) may hold prev_w; every site is set back to
            its stock word below before the image's hash is verified. */
         if (w != kImg[k].p[i].new_w && w != kImg[k].p[i].old_w && !(kImg[k].p[i].prev_w && w == kImg[k].p[i].prev_w)) {
-            printf("PATCH unknown DSP image (%s: 0x%lx = 0x%08x)\n", kImg[k].name, kImg[k].p[i].off, w); free(img); blob_free(&nb); return 1;
+            printf("PATCH unknown DSP image (%s: 0x%lx = 0x%08x)\n", kImg[k].name, kImg[k].p[i].off, w); return -1;
         }
     }
     for (i = 0; i < NTAB && kImg[k].t[i].off; i++) {   /* stock, or the removed blob's word */
         unsigned w = be32(img + kImg[k].t[i].off);
         if (w != kImg[k].t[i].old_w && !(i < nt && w == keep[i])) {
-            printf("PATCH unknown DSP image (%s: table 0x%lx = 0x%08x)\n", kImg[k].name, kImg[k].t[i].off, w); free(img); blob_free(&nb); return 1;
+            printf("PATCH unknown DSP image (%s: table 0x%lx = 0x%08x)\n", kImg[k].name, kImg[k].t[i].off, w); return -1;
         }
     }
     for (i = 0; i < NHOOK && kImg[k].h[i].off; i++) {   /* stock, or the removed blob's hook word */
         unsigned w = be32(img + kImg[k].h[i].off);
         if (w != kImg[k].h[i].old_w && !(keep_h[i] && w == keep_h[i])) {
-            printf("PATCH unknown DSP image (%s: hook site 0x%lx = 0x%08x)\n", kImg[k].name, kImg[k].h[i].off, w); free(img); blob_free(&nb); return 1;
+            printf("PATCH unknown DSP image (%s: hook site 0x%lx = 0x%08x)\n", kImg[k].name, kImg[k].h[i].off, w); return -1;
         }
     }
     for (i = 0; i < NHOOK && kImg[k].h[i].off; i++) put_be32(img + kImg[k].h[i].off, kImg[k].h[i].old_w);
@@ -472,12 +525,25 @@ static int patch(const char *out)
     for (i = 0; i < NPATCH; i++) put_be32(img + kImg[k].p[i].off, kImg[k].p[i].old_w);
     for (i = 0; i < NTAB && kImg[k].t[i].off; i++) put_be32(img + kImg[k].t[i].off, kImg[k].t[i].old_w);
     if (kImg[k].entry && be32(img) != kImg[k].entry) {
-        printf("PATCH unknown DSP image (%s: entry 0x%08x)\n", kImg[k].name, be32(img)); free(img); blob_free(&nb); return 1;
+        printf("PATCH unknown DSP image (%s: entry 0x%08x)\n", kImg[k].name, be32(img)); return -1;
     }
     if (kImg[k].fnv) {
-        unsigned h = fnv1a(img, n);
-        if (h != kImg[k].fnv && !(kImg[k].fnv2 && h == kImg[k].fnv2)) { printf("PATCH unknown DSP image (%s: fnv 0x%08x)\n", kImg[k].name, h); free(img); blob_free(&nb); return 1; }
+        unsigned h = fnv1a(img, *n);
+        if (h != kImg[k].fnv && !(kImg[k].fnv2 && h == kImg[k].fnv2)) { printf("PATCH unknown DSP image (%s: fnv 0x%08x)\n", kImg[k].name, h); return -1; }
     }
+    return k;
+}
+
+static int patch(const char *out)
+{
+    unsigned char *img, *cut = NULL; long n, extra = 0; int i, k, have; char tmp[256];
+    struct blob nb;
+    have = blob_load(BLOB, &nb);
+    if (have < 0) return 6;
+    if (have) extra = 8 + round4(nb.len);
+    img = read_all(ORIG, &n, extra);
+    if (!img) { printf("PATCH open/read %s failed err=%d\n", ORIG, errno); blob_free(&nb); return 1; }
+    if ((k = to_stock(img, &n)) < 0) { free(img); blob_free(&nb); return 1; }
     for (i = 0; i < NPATCH; i++)
         put_be32(img + kImg[k].p[i].off, kImg[k].p[i].new_w);
     printf("PATCH image %s\n", kImg[k].name);
@@ -576,12 +642,10 @@ static int image_is(const char *name)
     long n; int k; struct blob r;
     unsigned char *img = read_all(ORIG, &n, 0);
     if (!img) { printf("IMAGE open/read %s failed err=%d\n", ORIG, errno); return 2; }
-    for (k = 0; k < NIMG && kImg[k].size != n; k++) ;
-    if (k == NIMG)
-        for (k = 0; k < NIMG && !blob_record(img, n, k, &r); k++) ;
-    printf("IMAGE %s (%ld bytes)\n", k < NIMG ? kImg[k].name : "unknown", n);
+    k = pick(img, n, &r);
+    printf("IMAGE %s (%ld bytes)\n", k >= 0 ? kImg[k].name : "unknown", n);
     free(img);
-    return k < NIMG && !strcmp(kImg[k].name, name) ? 0 : 1;
+    return k >= 0 && !strcmp(kImg[k].name, name) ? 0 : 1;
 }
 
 /* on, before another image's link is removed: 1 if path is a kImg size, or a kImg size plus a blob record. The full
@@ -591,11 +655,91 @@ static int image_known(const char *path)
     long n; int k; struct blob r;
     unsigned char *img = read_all(path, &n, 0);
     if (!img) return 0;
-    for (k = 0; k < NIMG && kImg[k].size != n; k++) ;
-    if (k == NIMG)
-        for (k = 0; k < NIMG && !blob_record(img, n, k, &r); k++) ;
+    k = pick(img, n, &r);
     free(img);
-    return k < NIMG;
+    return k >= 0;
+}
+
+/* h264blob_any.bin: the blob, checked, with the addresses v[] put in; *addr its load address. NULL = bad (printed) */
+static unsigned char *any_fit(const char *path, const unsigned *v, long *len, unsigned *addr)
+{
+    long n; unsigned i, nrel, blen; unsigned char *d = read_all(path, &n, 0), *b; const unsigned char *rel;
+    if (!d) { printf("FIT %s unreadable\n", path); return NULL; }
+    blen = n >= BA_HDR ? le32(d + 12) : 0; nrel = n >= BA_HDR ? le32(d + 20) : 0;
+    if (n < BA_HDR || le32(d) != BF_MAGIC || le32(d + 4) != 2 || blen % 4 || blen > (unsigned)n || nrel > (unsigned)n / 8 ||
+        (unsigned)n != BA_HDR + blen + 8 * nrel || fnv1a(d + BA_HDR, blen) != le32(d + 16) || fnv1a(d + BA_HDR + blen, 8 * nrel) != le32(d + 32)) {
+        printf("FIT %s damaged\n", path); free(d); return NULL;
+    }
+    if (le32(d + 24) != NSYM || le32(d + 28) != SYMS_FNV) { printf("FIT %s is for another dspload\n", path); free(d); return NULL; }
+    b = d + BA_HDR; rel = b + blen;
+    for (i = 0; i < nrel; i++, rel += 8) {
+        unsigned r = le32(rel), kind = r >> 30, sym = r >> 20 & 0x3ff, o = (r & 0xfffff) * 4, w, x;
+        if (kind > 2 || sym >= NSYM || o + 4 > blen) { printf("FIT %s: bad relocation %u\n", path, i); free(d); return NULL; }
+        w = le32(b + o); x = v[sym] + le32(rel + 4);
+        if (kind) x = (w & ~0x7fff80u) | (kind == 1 ? x & 0xffff : x >> 16) << 7;
+        b[o] = x; b[o + 1] = x >> 8; b[o + 2] = x >> 16; b[o + 3] = x >> 24;
+    }
+    *len = blen; *addr = le32(d + 8);
+    return d;
+}
+
+static int fit(const char *any, const char *out)
+{
+    long n, len; int i, k; unsigned addr, h; const unsigned *v = NULL; unsigned char *d, *img = read_all(ORIG, &n, 0);
+    static struct imgrow row; static unsigned syms[NSYM]; char cur[256];
+    if (!img) { printf("FIT open/read %s failed err=%d\n", ORIG, errno); return 1; }
+    k = to_stock(img, &n);
+    if (k == 0) v = g_auto_syms;
+    else if (k > 0) {
+        for (i = 0; i < (int)(sizeof kSyms / sizeof kSyms[0]); i++) if (kSyms[i].size == kImg[k].size) v = kSyms[i].v;
+        unlink(AUTO);
+    } else {                                     /* not known: look for the addresses in it */
+        free(img);
+        img = read_all(ORIG, &n, 0);
+        if (!img) { printf("FIT open/read %s failed err=%d\n", ORIG, errno); return 1; }
+        if (readlink(ORIG, cur, sizeof cur) > 0) {
+            printf("FIT an image nobody knows is linked over the stock one: restart the CIC, then install again\n"); free(img); return 5;
+        }
+        if (find_row(img, n, &row, syms)) { free(img); return 1; }
+        kImg[0] = row; memcpy(g_auto_syms, syms, sizeof syms); v = g_auto_syms; k = 0;
+        if (auto_save()) { free(img); return 1; }
+    }
+    free(img);
+    if (!v) { printf("FIT no addresses for image %s\n", kImg[k].name); return 1; }
+    if (!(d = any_fit(any, v, &len, &addr))) return 6;
+    /* a blob file of format 1: its 20-byte header goes right before the blob */
+    h = fnv1a(d + BA_HDR, len);
+    {
+        unsigned f[5]; unsigned char *q = d + BA_HDR - BF_HDR;
+        f[0] = BF_MAGIC; f[1] = 1; f[2] = addr; f[3] = len; f[4] = h;
+        for (i = 0; i < 20; i++) q[i] = f[i / 4] >> 8 * (i % 4);
+        i = write_all(out, q, BF_HDR + len);
+    }
+    free(d);
+    if (!i) printf("FIT_OK %s for image %s fnv 0x%08x\n", out, kImg[k].name, h);
+    return i ? 1 : 0;
+}
+
+/* find <image file>: the search alone, on a stock image; a known one is compared with what is known */
+static int find_cmd(const char *path)
+{
+    long n; int i, j, bad = 0; static struct imgrow row; static unsigned v[NSYM];
+    unsigned char *img = read_all(path, &n, 0);
+    if (!img) { printf("FIND %s unreadable\n", path); return 1; }
+    if (find_row(img, n, &row, v)) { free(img); return 1; }
+    free(img);
+    for (i = 0; i < NSYM; i++) printf("FIND %d 0x%08x\n", i, v[i]);
+    for (i = 0; i < NPATCH; i++) printf("FIND patch 0x%06lx 0x%08x 0x%08x\n", row.p[i].off, row.p[i].old_w, row.p[i].new_w);
+    for (i = 0; i < NTAB; i++) printf("FIND table 0x%06lx 0x%08x\n", row.t[i].off, row.t[i].old_w);
+    for (i = 0; i < NHOOK; i++) printf("FIND hook 0x%06lx 0x%08x 0x%08x\n", row.h[i].off, row.h[i].addr, row.h[i].old_w);
+    for (j = 1; j < NIMG; j++) {
+        if (kImg[j].size != n || kImg[j].fnv != row.fnv) continue;
+        for (i = 0; i < (int)(sizeof kSyms / sizeof kSyms[0]); i++) if (kSyms[i].size == n) bad |= memcmp(kSyms[i].v, v, sizeof v) != 0;
+        for (i = 0; i < NPATCH; i++) bad |= kImg[j].p[i].off != row.p[i].off || kImg[j].p[i].old_w != row.p[i].old_w || kImg[j].p[i].new_w != row.p[i].new_w;
+        bad |= memcmp(kImg[j].t, row.t, sizeof row.t) || memcmp(kImg[j].h, row.h, sizeof row.h) || kImg[j].entry != row.entry || kImg[j].slot_lo != row.slot_lo || kImg[j].slot_hi != row.slot_hi;
+        printf("FIND %s what is known of image %s\n", bad ? "DIFFERS from" : "equals", kImg[j].name);
+    }
+    return bad;
 }
 
 static int linked(const char *img)
@@ -611,10 +755,13 @@ int main(int argc, char **argv)
     const char *mode = argc > 1 ? argv[1] : "";
     int rc;
     setvbuf(stdout, NULL, _IONBF, 0);
+    auto_load();
     if (!strcmp(mode, "verify") && argc > 3) return same(argv[2], argv[3]);
     if (!strcmp(mode, "patch") && argc > 2) return patch(argv[2]);
     if (!strcmp(mode, "linked") && argc > 2) return linked(argv[2]);
     if (!strcmp(mode, "image") && argc > 2) return image_is(argv[2]);
+    if (!strcmp(mode, "fit") && argc > 3) return fit(argv[2], argv[3]);
+    if (!strcmp(mode, "find") && argc > 2) return find_cmd(argv[2]);
     if (!strcmp(mode, "blob") && argc > 2) {
         struct blob b; rc = blob_load(argv[2], &b);
         if (rc == 0) printf("BLOB %s missing\n", argv[2]);
@@ -661,6 +808,6 @@ int main(int argc, char **argv)
         printf("SYSREBOOT in 3 s\n"); sync(); sleep(3); sync();
         return sysmgr_reboot();
     }
-    printf("usage: dspload patch|on|off|release|linked|verify|blob|image|sysreboot ...\n");
+    printf("usage: dspload patch|fit|find|on|off|release|linked|verify|blob|image|sysreboot ...\n");
     return 1;
 }

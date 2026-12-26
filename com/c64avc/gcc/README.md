@@ -1,8 +1,9 @@
 # The H.264 blob, built with GCC
 
-This is the build the stick uses (`tools/build.sh`). It began as a feasibility study, and the comparisons with TI's compiler below are from
-that time; the scripts for TI's compiler are gone since (last in commit 43023bf). **It has run in one car, for some drives, with one of
-the five DSP images** ([below](#in-the-car)).
+This is the build the stick uses (`tools/build.sh`), as one blob for every DSP image ([../README.md](../README.md#building-the-blob)). It began as a
+feasibility study, and the comparisons with TI's compiler below are from that time; the scripts for TI's compiler are gone since (last
+in commit 43023bf). **It has run in one car, for some drives, as a blob built for the DSP image 2363004 alone** ([below](#in-the-car)). The one blob for
+every image ran in the same car on 2026-12-26 (blob fnv 0x6bba0063), for 1.6 minutes of pictures in Balanced: no decode errors.
 
 ## Answer
 
@@ -107,7 +108,7 @@ Calls into the car's image were checked by reading the code only: no stock DSP i
 | code in SDRAM | 167,520 | 191,200 |
 | code in L2 | 46,944 | 45,472 (with `-Os` for `c64avc_cabac.c`, else it does not fit) |
 
-All five images link, and pass `wordswap.py`, `blob_patch.py` and the format checks of `cpl/tools/build.py`.
+All five images linked, each with a blob of its own then, and passed the checks of that time.
 
 Decoding, in the simulator. Both blobs are **bit-exact with FFmpeg on all ten clips**. Million cycles per frame:
 
@@ -218,7 +219,7 @@ minutes of pictures, no decode errors. Shown per second on average, with the tim
 
 ```
 docker build -t c6x-gcc com/c64avc/gcc
-docker run --rm -v "$PWD:/repo:ro" -v "$OUT:/out" -e IMAGE=2363004 c6x-gcc /repo/com/c64avc/gcc/build.sh
+docker run --rm -v "$PWD:/repo:ro" -v "$OUT:/out" c6x-gcc /repo/com/c64avc/gcc/build.sh
 docker run --rm -v "$PWD:/repo:ro" -v "$OUT:/out" c6x-gcc python3 /repo/com/c64avc/gcc/sim/prepare.py /out /out/sim
 c++ -std=c++17 -O2 -w com/c64avc/gcc/sim/{decode,c64sim}.cpp -o "$OUT/decode"
 "$OUT/decode" "$OUT/sim" clip.264 clip.yuv          # clip.yuv: ffmpeg -i clip.264 -pix_fmt yuv420p clip.yuv

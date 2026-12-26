@@ -11,7 +11,7 @@
  * day on, N 2 or higher; nothing compares it): logged at start (libcicplay, CPPlugin), sent to the phone as the accessory's firmware version, written to
  * the stick's VERSION by cpl/tools/build.py (the installer's first line). Set
  * it for every stick. */
-#define CPL_VERSION "2026.12.26.10"
+#define CPL_VERSION "2026.12.26.11"
 #define CPL_DIR                                                                \
   "/mnt/hbdebug/cpl" /* HDD: binaries + MFi identity (installer) */
 #define CPL_LOGS_ON CPL_DIR "/logs.on" /* exists = logging enabled */
@@ -86,6 +86,12 @@
 #define CPL_DARK_TXT CPL_DIR "/dark.txt" /* the choice made on the "Dark mode" page (dark_mode.h); none: never */
 #define CPL_AUTO_MARK CPL_DIR "/autostart.run"
 #define CPL_AUTO_RETRY CPL_DIR "/autostart.retry"
+/* An HmiMain that is not listed (plugin/cpl_hmi_auto.h): the switch (off unless the stick sets it), the addresses the
+ * installer found, and the mark of their use. */
+#define CPL_HMI_AUTO_ON CPL_DIR "/findhmi.on"
+#define CPL_HMI_AUTO_FILE CPL_DIR "/hmi_auto.bin"
+#define CPL_HMI_AUTO_MARK CPL_DIR "/hmi_auto.run"
+#define CPL_HMI_AUTO_MARK_NEW CPL_DIR "/hmi_auto.run.new"
 #define CPL_HMI_CORE "/mnt/hbdebug/core/HmiMain.core" /* its newest crash dump */
 #define CPL_AUTO_DELAY_S                                                       \
   20 /* watcher armed at the earliest this long after plugin create */
