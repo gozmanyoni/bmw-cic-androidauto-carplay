@@ -14,7 +14,13 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 OUT=${OUT:-/out}
 P=${CROSS:-c6x-linux-gnu-}
 IMAGE=${IMAGE:-2356132}
+# IMAGE=any: one blob for every DSP image. The addresses in BMW's image are symbols (shim_image_any.h); the linker keeps
+# their relocations and anyblob.py packs both into h264blob_any.bin, which dspload fits to the car's image. For the link
+# they get the values of FIT (default 2363004): blob.bin is the blob for that image, as dspload must make it.
+SYMS=()
 case "$IMAGE" in
+any) ORG=0x819f70e0; LEN=0x00108f20; IMGP=-DIMG_ANY_IMAGE
+    mapfile -t SYMS < <(python3 "$ROOT/gcc/anyblob.py" defsyms "${FIT:-2363004}"); SYMS+=(--emit-relocs) ;;
 2356132) ORG=0x819f30e0; LEN=0x0010cf20; IMGP= ;;
 2363004|2362340|2362232|2026684) ORG=0x819f70e0; LEN=0x00108f20; IMGP=-DIMG_$IMAGE ;;
 *) echo "build.sh: unknown IMAGE $IMAGE" >&2; exit 1 ;;
@@ -73,7 +79,7 @@ for p in "${pids[@]}"; do wait "$p"; done
 # (in L2) calls that lie outside it, and give the assembly a veneer in L2 instead. B31 is free for that in the ABI.
 order() { awk -v r="$1" '$1==r{printf "*%s(%s) ", $2, $3}' "${LAYOUT:-$ROOT/gcc/layout.txt}"; }
 sed "s/@ORG@/$ORG/; s/@LEN@/$LEN/; s|@HOT@|$(order hot)|; s|@HOT2@|$(order hot2)|; s|@TEXT@|$(order text)|" "$ROOT/gcc/blob_gcc.ld.in" > "$OUT/blob.ld"
-link() { "${P}ld" --no-warn-rwx-segments --gc-sections -T "$OUT/blob.ld" -Map "$OUT/ld.map" "$@" "$O"/*.o -o "$OUT/blob.elf"; }
+link() { "${P}ld" --no-warn-rwx-segments --gc-sections "${SYMS[@]}" -T "$OUT/blob.ld" -Map "$OUT/ld.map" "$@" "$O"/*.o -o "$OUT/blob.elf"; }
 link --noinhibit-exec > "$OUT/link1.log" 2>&1 || true
 far=$(python3 - "$OUT/link1.log" <<'PY'
 import re, sys
@@ -110,3 +116,4 @@ echo "blob $ORG..0x$end = $(stat -c %s "$OUT/blob.bin") bytes"
 # the one line cpl/tools/build.py reads from TI's map
 printf 'ENTRY POINT SYMBOL: "_blob_header"  address: %s\n' "${ORG#0x}" > "$OUT/blob.map"
 "${P}size" -A "$OUT/blob.elf"
+[ "$IMAGE" != any ] || python3 "$ROOT/gcc/anyblob.py" pack "$OUT/blob.elf" "$OUT/blob.bin" "$OUT/h264blob_any.bin"

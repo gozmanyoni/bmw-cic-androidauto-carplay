@@ -5,7 +5,9 @@
 #ifndef SHIM_IMAGE_H
 #define SHIM_IMAGE_H
 
-#if defined(IMG_2363004)
+#if defined(IMG_ANY_IMAGE)
+#include "shim_image_any.h"         /* one blob for every image: gcc/build.sh IMAGE=any */
+#elif defined(IMG_2363004)
 #include "shim_image_2363004.h"     /* C1A / B1107-501-1121A: dsp_build.sh IMAGE=2363004 */
 #elif defined(IMG_2362340)
 #include "shim_image_2362340.h"     /* CIC 1023C's DSP 4.01: dsp_build.sh IMAGE=2362340 */
