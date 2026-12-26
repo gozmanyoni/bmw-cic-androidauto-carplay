@@ -11,7 +11,7 @@
  * day on, N 2 or higher; nothing compares it): logged at start (libcicplay, CPPlugin), sent to the phone as the accessory's firmware version, written to
  * the stick's VERSION by cpl/tools/build.py (the installer's first line). Set
  * it for every stick. */
-#define CPL_VERSION "2026.12.26.14"
+#define CPL_VERSION "2026.12.27.2"
 #define CPL_DIR                                                                \
   "/mnt/hbdebug/cpl" /* HDD: binaries + MFi identity (installer) */
 #define CPL_LOGS_ON CPL_DIR "/logs.on" /* exists = logging enabled */
@@ -151,6 +151,12 @@
 /* The same if the phone was reported removed at the hang: once something has been
  * on the port again for this long, and the last session's display is closed. */
 #define CPL_USB_AGAIN_SETTLE_MS 1000
+/* The same while the quick recovery has the phone or is getting it (usb_qnx.c): only the last session's display is waited
+ * for, looked at this often. */
+#define CPL_USB_AGAIN_QUICK_MS 500
+#define CPL_USB_AGAIN_LOOK_MS 200
+/* Exists: no quick recovery after a USB hang, only the port's power off and on, as in 2026.12.26.14. */
+#define CPL_QUICKREC_OFF CPL_DIR "/quickrec.off"
 /* Clamp R on after the session it ended: the automatic Connect is given up this long after (the old session's close
  * and the cooldown come first). */
 #define CPL_CLAMP_AGAIN_GIVE_UP_MS 60000

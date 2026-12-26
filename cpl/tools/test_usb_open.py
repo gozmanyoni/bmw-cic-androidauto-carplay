@@ -25,6 +25,11 @@ head = r"""
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
+static unsigned g_changes;
+static int g_quick_use;
+#define QUICK_TICK_MS 25
+#define CPL_QUICKREC_OFF "/nonexistent/quickrec.off"
 #define LOGE(t, ...) (void)snprintf(g_msg, sizeof(g_msg), __VA_ARGS__)
 #define LOGW(t, ...) do { char b_[400]; (void)snprintf(b_, sizeof(b_), __VA_ARGS__); } while (0)
 #define LOGI LOGW
@@ -65,16 +70,18 @@ static int p_listed, p_config, p_enodev, p_sticks, p_refs, n_switch, n_ports, ca
 static int64_t p_back_at;
 static int64_t now_ms(void) { return g_now; }
 static void sleep_ms(int ms) { g_now += ms; if (p_back_at && g_now >= p_back_at) p_enodev = p_back_at = 0;
-    if (p_gone_at && g_now >= p_gone_at) p_listed = 0, p_gone_at = 0;
-    if (p_again_at && g_now >= p_again_at) p_listed = 1, p_plain = 0, p_again_at = 0; }
+    if (p_gone_at && g_now >= p_gone_at) p_listed = 0, p_gone_at = 0, g_changes++;
+    if (p_again_at && g_now >= p_again_at) p_listed = 1, p_plain = 0, p_again_at = 0, g_changes++; }
 enum { EARLY_NONE, EARLY_RUNS, EARLY_ON };
 static int g_early;
+enum { QUICK_NONE, QUICK_RESET, QUICK_RUNS, QUICK_HOLDS, QUICK_FAILED };
+static int g_quick, g_quick_want;
 static void rec_late(void) {}
 static void cp_usb_qnx_mark(int step) { (void)step; }
-enum { USB_REC_LISTED, USB_REC_OPENED };
+enum { USB_REC_LISTED, USB_REC_OPENED, USB_REC_NEXT };
 static int conn_get(void) { return 0; }
 static void conn_put(void) {}
-static int conn_renew(void) { return 0; }
+static int conn_renew(void) { g_changes++; return 0; }
 static int recover_usb(int *s, int (*c)(void)) { (void)s; (void)c; return -1; }
 static int still_dead(void) { return 0; }
 static int still_unrecovered(int (*c)(void)) { (void)c; return 0; }
@@ -151,7 +158,7 @@ int main(void)
     return 0;
 }
 """
-code = head + take(r"^static int read_config_raw\(") + take(r"^static (?:int|void) scan_configs\(") + take(r"^struct cp_usb \*cp_usb_qnx_open\(") + tail
+code = head + take(r"^static void wait_change\(") + take(r"^static int read_config_raw\(") + take(r"^static (?:int|void) scan_configs\(") + take(r"^struct cp_usb \*cp_usb_qnx_open\(") + tail
 with tempfile.TemporaryDirectory() as tmp:
     c, exe = Path(tmp) / "t.c", Path(tmp) / "t"
     c.write_text(code)
