@@ -177,7 +177,6 @@ class Tool:
         self.bin = root / 'bin'
         if not (self.bin / 'qnx6-sh4-gcc').exists():
             raise SystemExit(f'no QNX SH4 toolchain in {root}: run tools/build.sh, or set QNX6_SH4 (cpl/README.md)')
-        self.gcc = Path(self.run('gcc', ['-print-libgcc-file-name']).strip())
 
     @cached_property
     def compiler_id(self):
@@ -351,7 +350,6 @@ def build_libcicplay(t, b, mbedtls):
                               '-I' + rel(SRC / 'cic'), '-I' + rel(SRC / 'plugin'),
                               '-c', rel(SRC / 'plugin/cpl_hmi.cpp'), '-o', hmi_o])
     objs.append(hmi_o)
-    objs += [t.gcc]
     lib = b / 'libcicplay.so'
     # -Bsymbolic: our calls stay inside the library. lwIP's names (sys_init,
     # mem_malloc, netif_add, ...) are not prefixed, and HmiMain or a library it
