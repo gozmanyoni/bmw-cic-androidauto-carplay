@@ -1,14 +1,14 @@
 # Can the H.264 blob be built with GCC instead of TI's compiler?
 
-A feasibility study that became a working build. **It has not run in a car.** The TI build
+A feasibility study that became a working build. **It has run in one car, for a few minutes** ([below](#in-the-car)). The TI build
 (`../scripts/dsp_build.sh`) is unchanged and is still the one the stick uses.
 
 ## Answer
 
 **Yes, without anything from TI.** GCC and binutils build the blob, and the loops GCC cannot pipeline are in `kernels/`,
 written by us. In the simulator the result is bit-exact and about as fast as TI's build: between 12-14 % more core cycles
-per frame (intra only; no weighted prediction) and 23-30 % fewer (weighted prediction). What is missing is a test in the
-car. Until then CI should reuse prebuilt TI blobs.
+per frame (intra only; no weighted prediction) and 23-30 % fewer (weighted prediction). In the car it
+works and is no faster than TI's. Until it has had a long drive, CI should reuse prebuilt TI blobs.
 
 "Cycles" here are core cycles from a simulator without caches or memory waits. Real speed can only be shown in the car.
 
@@ -124,12 +124,27 @@ cl6x turns the clamp `if (i < 0) i = 0` in `one_ref` into an unsigned compare, s
 row. In the test, 1280 to 720, pixel 0 was 208 where `hscale_row_ref` on the PC gives 197; GCC's blob gives 197. It is
 one column at the left edge. Not fixed on this branch; commit 89e3d92 (`claude/elegant-kare-a69be6`) fixes it for the TI build.
 
+## In the car
+
+2026-12-26, DSP image 2363004 (HmiMain B1107-501-1123S), blob fnv 0xa90c823e, about 2.5 minutes of pictures in Balanced
+and Sharp, from the car's own logs. No decode errors, no DSP stall, no wrong bytes. Decode time in ms by size of the coded
+picture (`avc: dk`), 800x320; windows that span a change of mode are left out. Different use, so not the same pictures:
+
+| Blob, session | < 3 KB | 3-8 KB | 8-30 KB | >= 30 KB | Conversion with widening | Shown/s |
+| --- | --- | --- | --- | --- | --- | --- |
+| TI, short session of 25 Dec | 5.6 | 7.9 | 14.1 | 27.7 | 6.7 | 27.6 |
+| TI, long session of 26 Dec | 6.0 | 7.2 | 14.5 | 25.3 | 6.9 | 29.8 |
+| GCC | 5.9 | 7.6 | 14.7 | 29.7 | 7.5 | 26.5 |
+
+So about the same for ordinary pictures, slower for the largest (7-17 %) and in the conversion (about 10 %). The gain with
+weighted prediction in the simulator does not show. Sharp has no comparable TI session.
+
 ## Not tested
 
-- Anything on hardware: no car, no DM642 board. Caches, SDRAM waits, L1P conflicts and bank conflicts are not simulated,
+- Long playback, and any other car or DSP image. In the simulator: caches, SDRAM waits, L1P conflicts and bank conflicts are not simulated,
   and TI's order of the functions in L2 is not reproduced.
-- The shim's own entry points, the video output (`rgbout.c`, `pcim.c`), the clock block and calls into the car's image:
-  compiled and linked, never run. The simulator calls the decoder and the conversion kernels directly.
+- In the simulator, the shim's own entry points, the video output (`rgbout.c`, `pcim.c`), the clock block and calls into the car's image:
+  not run there (the car ran them). The simulator calls the decoder and the conversion kernels directly.
 - How much of the decoder the seven synthetic x264 clips reach. No CarPlay recording was tried.
 - The simulator was written for this study. Its agreement with FFmpeg on the TI blob is the only check of it.
 - The hand-written loops on a DSP. The simulator and `check.py` know the DSP's rules only as we read them in its manual.
@@ -137,7 +152,7 @@ one column at the left edge. Not fixed on this branch; commit 89e3d92 (`claude/e
 
 ## What is left
 
-1. A car test: frame times, long playback, and each supported DSP image that can be reached.
+1. A longer car test: the same route with both blobs, long playback, and each supported DSP image that can be reached.
 2. Run the shim's entry points and the output path in the simulator or on the emulator.
 3. Bound the longest stretch with interrupts off in GCC's own code.
 4. Fedora may remove old package builds, so keep a built tools image rather than installing at each CI run.
