@@ -1,7 +1,8 @@
 # Can the H.264 blob be built with GCC instead of TI's compiler?
 
-A feasibility study that became a working build. **It has run in one car, for a few minutes** ([below](#in-the-car)). The TI build
-(`../scripts/dsp_build.sh`) is unchanged and is still the one the stick uses.
+A feasibility study that became a working build. **It has run in one car, for a few minutes**
+([below](#in-the-car)), as a blob for that car's image. CarPlay's stick now carries this build as one blob for every image
+(`IMAGE=any`, see [../README.md](../README.md#building-the-blob)); in that form it has not run in a car.
 
 ## Answer
 

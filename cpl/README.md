@@ -32,7 +32,7 @@ submodules), the c64avc decoder from `com/c64avc/` and the RTL8821CU firmware fr
 
 - **QNX Momentics 6.3.0 SP3**, its SH4 GNU tools (`ntosh-gcc-3.3.5` ...): `QNX_HOST` / `QNX_TARGET` point at it.
   No Windows machine? See [Building on macOS or Linux](#building-on-macos-or-linux-docker).
-- **TI C6000 code generation tools 7.4.24** (the last release for the plain C64x): `TI_CGT` points at it.
+- **Docker**, for the DSP decoder: GCC for the C64x builds it in a container of its own (`com/c64avc/gcc`). No TI tools.
 - Python 3.9+, and Pillow for `cpl/tools/make_oem_icon.py`.
 - An **MFi identity** (`certificate.p7b`, `identity.pk8`: an Apple MFi accessory certificate and its private key,
   PKCS#8 DER) in a directory of your own, outside the repo: `MFI_DIR`. Without it the stick is built without `MFI/`
@@ -47,18 +47,21 @@ From the repository's root:
 
 ```bash
 python3 cpl/tools/make_oem_icon.py --out /path/to/icons      # once: the CarPlay OEM exit icons
-QNX_HOST=... QNX_TARGET=... TI_CGT=... DSP_BUILD=/path/to/dsp-build \
+docker build -t c6x-gcc com/c64avc/gcc                       # once
+mkdir -p build/dsp/any && docker run --rm -v "$PWD:/repo:ro" -v "$PWD/build/dsp/any:/out" -e IMAGE=any \
+    c6x-gcc /repo/com/c64avc/gcc/build.sh                    # the DSP decoder, when com/c64avc changed
+QNX_HOST=... QNX_TARGET=... \
 MFI_DIR=/path/to/mfi ICONS_DIR=/path/to/icons \
     python3 cpl/tools/build.py --out /path/to/out
 ```
 
 `make_oem_icon.py` downloads an SF Symbols glyph by default; Apple licenses those for Apple-platform apps only, so
-for anything you share pass your own picture with `--input my_icon.png`. `DSP_BUILD` is where the c64avc blobs were
-built (`com/c64avc/scripts/dsp_build.sh`, see [com/c64avc/README.md](../com/c64avc/README.md); default `build/dsp`).
+for anything you share pass your own picture with `--input my_icon.png`. `DSP_BUILD` is where the decoder was
+built, `any/h264blob_any.bin` in it (default `build/dsp`).
 
 The stick is `out/usb/` (copy its contents to the root of a FAT32 stick); `out/cic_cpl-<version>.zip` is the same
 without the MFi identity, and `out/cic_cpl-recovery.zip` is a stick that uninstalls CarPlay. `--no-blob` builds
-without the DSP decoder blobs (the TI tools are then not needed).
+without the DSP decoder.
 
 ### Building on macOS or Linux (Docker)
 
@@ -75,22 +78,12 @@ MFI_DIR=/path/to/mfi ICONS_DIR=/path/to/icons tools/qnx630/build.sh cpl     # or
 tools/qnx630/build.sh aa                                                    # AAPlugin
 ```
 
-`build.sh` mounts the repository at `/cic-repo` and passes `ICONS_DIR`, `MFI_DIR`, `MBEDTLS_DIR`, `TI_CGT` and
+`build.sh` mounts the repository at `/cic-repo` and passes `ICONS_DIR`, `MFI_DIR`, `MBEDTLS_DIR` and
 `DSP_BUILD` through, mounting the ones outside the repository read-only. Output goes to `build.py`'s default
 (`cpl/out`, `aa/out`). `QNX630_DIR` picks another toolchain directory; `build.sh shell` opens a shell with the tools
 on `PATH`.
 
-The TI C6000 7.4.24 tools for the DSP blobs run in the same container. Download
-`ti_cgt_c6000_7.4.24_linux_installer_x86.bin` from <https://www.ti.com/tool/download/C6000-CGT/7.4.24> (TI account
-and export approval), then install it, which accepts TI's license:
-
-```bash
-docker run --rm --platform linux/386 -v ~/Downloads/ti_cgt_c6000_7.4.24_linux_installer_x86.bin:/i.bin:ro \
-    -v ~/ti:/opt/ti qnx630-sh4 sh -c 'cp /i.bin /tmp/i && chmod +x /tmp/i && /tmp/i --mode unattended --prefix /opt/ti'
-```
-
-The installer adds `c6000_7.4.24` to the prefix, so this gives `~/ti/c6000_7.4.24`, which `build.sh` uses as `TI_CGT`
-when `TI_CGT` is not set. With it `build.sh cpl` builds the blobs too; without it, use `build.sh cpl --no-blob`.
+It builds the DSP decoder first, in the `c6x-gcc` container, when its sources changed.
 
 ## Installing
 
@@ -197,7 +190,8 @@ addresses.
 
 ### Decoder stage times
 
-`STAGET=1 tools/qnx630/build.sh cpl --out /cic-repo/build/stick-staget` builds a measuring stick: its DSP blobs also log, every
+The GCC build has no measuring decoder yet. TI's has (`STAGET=1 com/c64avc/scripts/dsp_build.sh`, one blob per DSP image,
+not for a stick of this version): it also logs, every
 300 pictures, where the decode time goes (wall time, averages per picture in 0.01 ms). The normal build is unchanged.
 
 ```
@@ -359,7 +353,11 @@ supported build first
 
 1123L was tested by this fork (see [Tested on](../README.md#tested-on)), the other ✅ by users of bmw-cic-mmi.
 
-If your HmiMain or DSP image is not listed:
+A DSP image that is not listed may work without a change: the installer looks for the addresses the decoder needs in it
+(`dspload fit`) and goes on only if every one is certain. The lines that start with `FIND` in `CPLINSTALL.TXT` say what it found. **No
+car with an unlisted image has tried this.** HmiMain still has to be listed.
+
+If your HmiMain is not listed, or the DSP image is refused:
 
 1. Plug the install stick (`com/instmenu`) into the running CIC and choose **Extract FS0** (on the main menu when
    the HmiMain build is not supported, else under **Config**). It changes nothing on the CIC and writes

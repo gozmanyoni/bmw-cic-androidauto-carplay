@@ -16,7 +16,28 @@ decoder into a position-fixed blob that dspload (cpl/src/dsp/dspload) puts into 
 
 ## Building the blob
 
-Needs the TI C6000 code generation tools **7.4.24** (the last release that targets the plain C64x) and Python 3.
+One blob serves every DSP image. GCC builds it, no TI tools needed (more in [gcc/README.md](gcc/README.md)):
+
+```
+docker build -t c6x-gcc com/c64avc/gcc
+docker run --rm -v "$PWD:/repo:ro" -v "$OUT:/out" -e IMAGE=any c6x-gcc /repo/com/c64avc/gcc/build.sh
+```
+
+`h264blob_any.bin` is the decoder and the list of the 508 places in it that hold an address of BMW's image. `dspload fit`
+puts in the car's own when it installs:
+
+- **known image** (`shim/shim_image*.h`): from the list `gcc/anyblob.py header` makes for dspload. After a change to
+  those files or to the names in `shim_image_any.h`, run `python3 com/c64avc/gcc/anyblob.py header cpl/src/dsp/dspload/img_syms.h`.
+- **unknown image**: found in it by patterns (`cpl/src/dsp/dspload/img_find.h`), made by `gcc/find_gen.py` from the stock 2363004
+  image. Each address needs two signs that agree and none against, and the image's tables, calls and use of memory must
+  fit; otherwise it is refused.
+
+`python3 cpl/tools/test_dspload.py h264blob_any.bin dvd_dm642.bin` tests both. The patterns were only ever run on the real 2363004
+image and on copies of it with code and data moved: no other stock image was at hand.
+
+### TI's compiler, one blob per image
+
+The way until December 2026, still used by `aa/`. Needs the TI C6000 code generation tools **7.4.24** (the last release that targets the plain C64x) and Python 3.
 
 ```
 TI_CGT=<c6000_7.4.24> IMAGE=2356132 scripts/dsp_build.sh
@@ -37,4 +58,3 @@ TI_CGT=<c6000_7.4.24> IMAGE=2026684 scripts/dsp_build.sh
 - `STOCK_IMAGE_<IMAGE>=` (or `STOCK_IMAGE=`): that image's stock `dvd_dm642.bin`, if at hand: `blob_patch.py` checks
   its facts against it.
 
-The stick's build runs this for every image (`DSP_BUILD`, `TI_CGT`, `STOCK_IMAGE_<image>` from its environment).

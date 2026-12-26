@@ -146,29 +146,26 @@ cpl_switches() {
 }
 
 # CarPlay's DSP pieces, in $CDIR. The blob first: dspload patch puts $CDIR/h264blob.bin into the image, so a
-# changed blob gives a new image (and the one reboot). The stick decides: CPL/h264blob*.bin checked, then
-# installed; not on the stick (or bad) -> the CIC's copy is removed. One blob per DSP image: 2363004 (C1A)
-# is linked elsewhere and is a file of its own (h264blob.bin is for 2356132-20100420, C13), as are 2362340 (CIC
-# 1023C's DSP 4.01), 2362232 (CIC 1023B's DSP 3.92) and 2026684 (CIC 0947B's DSP of Sep 4 2009). A blob dspload refuses
-# for this image (rc 6) is removed and the image built without it (no CarPlay picture).
+# changed blob gives a new image (and the one reboot). The stick decides: CPL/h264blob_any.bin, the one decoder for
+# every DSP image, is given this car's addresses (dspload fit) and installed as h264blob.bin; not on the stick (or bad)
+# -> the CIC's copy is removed. For a DSP image dspload does not know, fit looks for the addresses in it and keeps what
+# it finds in $CDIR/dsp_auto.bin; if any is in doubt it refuses, and patch below then stops the install. A blob dspload
+# refuses for this image (rc 6) is removed and the image built without it (no CarPlay picture).
 # The image is always rebuilt from the car's own copy and installed only if different.
 cpl_dsp() {
     inst "$CPAY/cicaalive" "$CDIR/cicaalive" 755 || return 1
     inst "$CPAY/dspload" "$CDIR/dspload" 755 || return 1
     BLOB="$CDIR/h264blob.bin"
-    SB="$CPAY/h264blob.bin"
-    "$V" image 2363004 && SB="$CPAY/h264blob_2363004.bin"
-    "$V" image 2362340 && SB="$CPAY/h264blob_2362340.bin"
-    "$V" image 2362232 && SB="$CPAY/h264blob_2362232.bin"
-    "$V" image 2026684 && SB="$CPAY/h264blob_2026684.bin"
-    echo "DSP_BLOB_FILE $SB"
+    SB="$CPAY/h264blob_any.bin"
+    FB=/tmp/cpl_blob.bin
     if [ -f "$SB" ]; then
-        if "$V" blob "$SB"; then
-            inst "$SB" "$BLOB" 644 || rm -f "$BLOB"
+        if "$V" fit "$SB" "$FB" && "$V" blob "$FB"; then
+            inst "$FB" "$BLOB" 644 || rm -f "$BLOB"
         else
-            echo "DSP_BLOB_BAD_ON_STICK (not installed)"
+            echo "DSP_BLOB_NOT_FITTED (see the lines above: not installed)"
             rm -f "$BLOB"
         fi
+        rm -f "$FB"
     elif [ -f "$BLOB" ]; then
         rm -f "$BLOB" && echo "DSP_BLOB_REMOVED (not on the stick)"
     fi
