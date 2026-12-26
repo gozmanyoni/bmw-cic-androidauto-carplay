@@ -1,4 +1,4 @@
-/* lwIP compiler/platform glue for Linux and QNX 6.3.2 (SH4, gcc 3.3.5). */
+/* lwIP compiler/platform glue for Linux and QNX 6.3.2 (SH4, GCC). */
 #ifndef CP_LWIP_ARCH_CC_H
 #define CP_LWIP_ARCH_CC_H
 

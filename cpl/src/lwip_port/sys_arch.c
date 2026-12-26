@@ -1,5 +1,5 @@
 /*
- * lwIP's OS layer on POSIX threads, for Linux and QNX 6.3.2 (gcc 3.3.5,
+ * lwIP's OS layer on POSIX threads, for Linux and QNX 6.3.2 (GCC,
  * -std=gnu99). Semaphores and mailboxes are a mutex plus condition
  * variables; SYS_ARCH_PROTECT is one recursive lock made by hand (no
  * PTHREAD_MUTEX_RECURSIVE needed); time is CLOCK_MONOTONIC.

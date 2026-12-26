@@ -10,7 +10,7 @@
  * Every failure returns a non-zero HsctErr code so CPPlugin disables source 0x80 cleanly rather than
  * guessing or overrunning a table.
  *
- * Plain C, freestanding (for gcc 3.3.5 C++ SH4 in CPPlugin.cpp and host tests).
+ * Plain C, freestanding (for GCC C++ SH4 in CPPlugin.cpp and host tests).
  * Uses no integer division/modulo (avoids SH4 libgcc __udivsi3_i4 sfunc imports) and no large struct copies.
  *
  * B1003-500-0947B has neither entData nor irtData: one table, CAudioSourceSinkData::data, holds the same

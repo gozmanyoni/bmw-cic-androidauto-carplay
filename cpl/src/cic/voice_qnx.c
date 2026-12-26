@@ -94,8 +94,6 @@
  * only at 48 kHz (1920 bytes mono); a packet there is 708 samples. */
 #define MIC_PCM_BYTES_MAX 1416
 #define MIC_SILENCE_FRAMES 256                /* 16 ms at 16 kHz, one FACBMIC fragment */
-#define CAP_SWITCH_BLOCKS 24                  /* ~384 ms of live mic uplink: selected voice zeros, another active */
-#define CAP_SWITCH_PEAK 64                    /* minimum peak to treat another FACBMIC voice as active (not 1-LSB noise) */
 #define CAP_NO_DATA_MS 2000                   /* FACBMIC open but silent this long: reopen */
 #define CAP_RETRY_MS 5000
 #define MIC_STATS_MS 10000
@@ -1945,18 +1943,16 @@ static void mic_reset(struct mic_state *m)
     m->active = 0;
 }
 
-/* Which of FACBMIC's four voices is sent. Voice 1 (0-based; channel 2 in 1-based BMW speech config) carries the
- * microphone signal while the others are silent; if another unit differs, auto-switch when the selected voice
- * gives only zeros while another is active. */
-static int g_cap_voice = VQ_CAPTURE_VOICE;
-
+/* Of FACBMIC's four voices only voice 1 (0-based; channel 2 in 1-based BMW speech config) is ever sent: it is the
+ * microphone. Voice 2 is the internal amplifier's playback reference (prompts and speech), so sending it when voice 1 is
+ * silent would give the far end its own voice back. The others are only measured, for the log. */
 static void mic_stats(struct mic_state *m, const int peaks[VQ_CAPTURE_VOICES], int dev_open)
 {
     LOGI(TAG, "microphone: %lu packets sent (%lu failed), %lu with FACBMIC audio, %lu silence "
               "(no 0x31 or no FACBMIC); FACBMIC %s, peaks per voice %d/%d/%d/%d (voice %d is sent); its level: mean %d, rms %d, "
               "100 ms windows %d..%d, %lu of %lu samples clipped",
          m->sent, m->failed, m->live, m->silent, dev_open ? "open" : "not open", peaks[0],
-         peaks[1], peaks[2], peaks[3], g_cap_voice, m->count ? (int)(m->sum / (double)m->count) : 0,
+         peaks[1], peaks[2], peaks[3], VQ_CAPTURE_VOICE, m->count ? (int)(m->sum / (double)m->count) : 0,
          m->count ? (int)sqrt(m->sq / (double)m->count) : 0, (int)m->rms_min, (int)m->rms_max, m->clipped, m->count);
     mic_level_reset(m);
     aec_log(m);
@@ -2005,11 +2001,11 @@ static void mic_feed(struct mic_state *m, int16_t *mono, int frames, int live, u
             LOGE(TAG, "microphone: %s %d Hz not supported (or no memory), nothing is sent", codec_str(codec), rate);
         else if (m->enc)
             LOGI(TAG, "microphone uplink: FACBMIC voice %d, 16000 -> %d Hz, 1 ch, Opus, %d samples (%.2f ms) per packet",
-                 g_cap_voice, rate, m->spp, m->spp * 1000.0 / rate);
+                 VQ_CAPTURE_VOICE, rate, m->spp, m->spp * 1000.0 / rate);
         else
             LOGI(TAG, "microphone uplink: FACBMIC voice %d, 16000 -> %d Hz, %d ch, LPCM, %d samples (%.2f ms, %d bytes) "
                       "per packet",
-                 g_cap_voice, rate, m->channels, m->spp, m->spp * 1000.0 / rate, m->spp * m->channels * 2);
+                 VQ_CAPTURE_VOICE, rate, m->channels, m->spp, m->spp * 1000.0 / rate, m->spp * m->channels * 2);
         /* Siri too (siri_mute): the phone keeps the microphone open while Siri speaks. */
         if (m->rs && m->spp >= 1)
             aec_start(m, !telephony);
@@ -2056,7 +2052,7 @@ static void *cap_main(void *arg)
 {
     struct vq_dev dev;
     struct mic_state m;
-    int open = 0, silent_blocks = 0, back_blocks = 0, peaks[VQ_CAPTURE_VOICES] = {0, 0, 0, 0};
+    int open = 0, peaks[VQ_CAPTURE_VOICES] = {0, 0, 0, 0};
     int rested = 0, rest_failed = 0, read_wait = 100;
     uint64_t retry_at = 0, next_tick = 0, last_data = 0, prepare_at = now_us() + AEC_PREPARE_MS * 1000u;
     int16_t *raw = malloc(16384), *mono = malloc(16384 / VQ_CAPTURE_VOICES);
@@ -2142,7 +2138,6 @@ static void *cap_main(void *arg)
             }
             frames = n / (2 * VQ_CAPTURE_VOICES);
             if (frames > 0) {
-                int bp[VQ_CAPTURE_VOICES], best = 0;
                 last_data = now;
                 live = g_v.out[VQ_OUT_SDS].conn;
                 for (v = 0; v < VQ_CAPTURE_VOICES; v++) {
@@ -2150,40 +2145,8 @@ static void *cap_main(void *arg)
                     int p = vq_peak(mono, frames);
                     if (live && g_v.mic_open && p > peaks[v])
                         peaks[v] = p;
-                    bp[v] = p;
-                    if (bp[v] > bp[best])
-                        best = v;
                 }
-                /* Only evaluate auto-switching during an active uplink under 0x31. When 0x31 is
-                 * released, the speech voice drops to zeros while other voices can keep residual
-                 * 1-LSB samples or playback leakage. */
-                if (live && g_v.mic_open) {
-                    if (g_cap_voice != VQ_CAPTURE_VOICE && bp[VQ_CAPTURE_VOICE] >= CAP_SWITCH_PEAK) {
-                        silent_blocks = 0;
-                        if (++back_blocks >= CAP_SWITCH_BLOCKS) {
-                            LOGW(TAG, "FACBMIC voice %d active again (peak %d): switching back from voice %d",
-                                 VQ_CAPTURE_VOICE, bp[VQ_CAPTURE_VOICE], g_cap_voice);
-                            g_cap_voice = VQ_CAPTURE_VOICE;
-                            back_blocks = 0;
-                        }
-                    } else {
-                        back_blocks = 0;
-                        if (bp[g_cap_voice] == 0 && bp[best] >= CAP_SWITCH_PEAK) {
-                            if (++silent_blocks >= CAP_SWITCH_BLOCKS) {
-                                LOGW(TAG, "FACBMIC voice %d gives only zeros, voice %d does not (peak %d): voice %d is sent from now",
-                                     g_cap_voice, best, bp[best], best);
-                                g_cap_voice = best;
-                                silent_blocks = 0;
-                            }
-                        } else {
-                            silent_blocks = 0;
-                        }
-                    }
-                } else {
-                    silent_blocks = 0;
-                    back_blocks = 0;
-                }
-                vq_take_voice(raw, frames, VQ_CAPTURE_VOICES, g_cap_voice, mono);
+                vq_take_voice(raw, frames, VQ_CAPTURE_VOICES, VQ_CAPTURE_VOICE, mono);
                 {
                     /* The block ends where what is still queued in the device begins. */
                     int q = g_dev_ops->queued(&dev);
@@ -2260,7 +2223,6 @@ int voice_start(void)
     }
     g_v.mic_open = 0;
     g_v.capture_want = 0;
-    g_cap_voice = VQ_CAPTURE_VOICE;
     said_reset();
 #ifdef __QNX__
     g_diag_done = 0;

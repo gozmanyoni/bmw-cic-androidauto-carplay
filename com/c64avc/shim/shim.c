@@ -69,7 +69,7 @@
 #endif
 /* L2 code (memTab 4): the hottest per-MB functions run from vdd's L2 "Scratch" pool (IALG_DARAM0 +
  * IALG_SCRATCH: bump-allocated from 0x500, 0xf800 bytes, per create). The linker places them to run at
- * 0x500 (blob/blob_c64avc.cmd) and loads them inside the blob; before each decode call the
+ * 0x500 (gcc/blob_gcc.ld.in) and loads them inside the blob; before each decode call the
  * shim checks the copy in L2 (checksum) and copies it again if anything else used the pool since
  * (l2_ensure). The PC build exercises the same memTab and checks with a stand-in image. */
 #if SHIM_INT_BYTES

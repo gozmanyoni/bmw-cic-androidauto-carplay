@@ -9,16 +9,16 @@ are AAPlugin's code with our changes, in cpl/src/dsp/, built here and installed 
 From aa/ only mbed TLS (default MBEDTLS_DIR) and the encoder for copie_scr.sh (aa/tools/encdec_sh.py)
 are used.
 
-Modelled on aa/tools/build.py (AAPlugin's) and uses the same toolchain: the GNU ntosh-* tools
-of QNX Momentics 6.3.0 SP3 (gcc 3.3.5).
+Modelled on aa/tools/build.py (AAPlugin's), but built with GCC 13: https://github.com/ubis/qnx6-sh4-toolchain. Run it through
+tools/build.sh, which has the toolchain's container and builds the DSP decoder first.
 
 Requirements:
-  * QNX_HOST / QNX_TARGET of the QNX Momentics 6.3.0 SP3 SH4 toolchain
-  * TI_CGT of the TI C6000 7.4.24 compiler for the DM642 H.264 decoder blobs (com/c64avc), unless --no-blob
+  * the toolchain in /opt/qnx6-sh4 (or QNX6_SH4), as in its container
+  * the DM642 H.264 decoder blobs in DSP_BUILD (com/c64avc/gcc, built by tools/build.sh), unless --no-blob
   * mbed TLS 3.6.x source tree. MBEDTLS_DIR defaults to ../aa/third_party/mbedtls
   * ICONS_DIR: CarPlay OEM exit icon PNGs (+ optional label.txt), made by cpl/tools/make_oem_icon.py
   * Optional: MFI_DIR (certificate.p7b, identity.pk8; private, left out of the zip),
-    DSP_BUILD (default build/dsp at the repo root), STOCK_IMAGE_<image> (optional stock dvd_dm642.bin)
+    DSP_BUILD (default build/dsp at the repo root)
   * Python 3.9+
 
 Usage:  python3 cpl/tools/build.py [--out DIR] [--no-blob]    (DIR defaults to cpl/out)
@@ -43,7 +43,6 @@ import shutil
 import struct
 import subprocess
 import sys
-import time
 import zipfile
 from pathlib import Path
 
@@ -66,9 +65,8 @@ DSP_IMAGES = ('2356132', '2363004', '2362340', '2362232', '2026684')
 
 def rel(p):
     """A source or -I path as the compiler is given it: relative to ROOT, where Tool.run runs it. gcc writes paths as it
-    was given them into the binary: __FILE__ (lwIP's and mbed TLS's asserts, in .rodata, which no strip removes) and
-    gcc 3.3's names for anonymous namespaces (_GLOBAL__N_<path>..., some in .dynsym). gcc 3.3.5 has no
-    -ffile-prefix-map, so absolute paths would put the build machine's directories on the stick."""
+    was given them into the binary: __FILE__ (lwIP's and mbed TLS's asserts, in .rodata, which no strip removes) so
+    absolute paths would put the build machine's directories on the stick."""
     return os.path.relpath(p, ROOT)
 
 
@@ -150,20 +148,14 @@ def fnv1a(data):
 
 
 def h264_blob(image='2356132'):
-    """com/c64avc's blob for a DSP image in the file format dspload reads; build it if it is stale."""
+    """com/c64avc's blob for a DSP image in the file format dspload reads."""
     d = 'dsp-c64avc' if image == '2356132' else f'dsp-{image}-c64avc'
     blob, bmap = DSP_BUILD / d / 'blob.bin', DSP_BUILD / d / 'blob.map'
-    srcs = [f for sub in ('src', 'shim', 'scripts') for f in (DSP / sub).rglob('*')
-            if f.is_file() and '__pycache__' not in f.parts]
+    srcs = [f for sub in ('src', 'shim', 'gcc') for f in (DSP / sub).rglob('*')
+            if f.is_file() and '__pycache__' not in f.parts and f.suffix != '.md']
     newest = max(f.stat().st_mtime for f in srcs)
-    if blob.exists() and blob.stat().st_mtime > newest:
-        print(f'== dsp-c64avc ({image}): {blob} is newer than its sources, not rebuilt', flush=True)
-    else:
-        print(f'== dsp-c64avc ({image}, scripts/dsp_build.sh)', flush=True)
-        env = dict(os.environ, BUILD=str(DSP_BUILD), IMAGE=image)
-        r = subprocess.run(['bash', str(DSP / 'scripts/dsp_build.sh')], cwd=DSP, env=env)
-        if r.returncode != 0:
-            raise SystemExit('dsp-c64avc build failed (or use --no-blob for a stick without the H.264 blob)')
+    if blob.exists() and blob.stat().st_mtime < newest:
+        raise SystemExit(f'{blob} is older than its sources: run tools/build.sh dsp (or use --no-blob)')
     if not blob.exists() or not bmap.exists():
         raise SystemExit(f'H.264 blob missing: {blob} / {bmap} (or use --no-blob)')
     data = blob.read_bytes()
@@ -187,7 +179,7 @@ def h264_blob(image='2356132'):
 
 def check_no_host_paths(usb, out):
     """Stop if a file on the stick names a directory of the build machine (home, the repo, the build output) as text
-    or as gcc 3.3's mangled anonymous-namespace form (/ -> _). The compiler is passed relative paths so none get in."""
+    or with _ for / (as gcc 3.3 mangled them). The compiler is passed relative paths so none get in."""
     marks = set()
     for d in (Path.home(), REPO, out.resolve()):
         marks |= {str(d).encode(), str(d).replace('/', '_').encode()}
@@ -200,32 +192,27 @@ def check_no_host_paths(usb, out):
         raise SystemExit('host paths on the stick:\n  ' + '\n  '.join(bad))
 
 
-def exe(name):
-    return name + '.exe' if os.name == 'nt' else name
-
-
 class Tool:
     def __init__(self):
-        if 'QNX_HOST' not in os.environ or 'QNX_TARGET' not in os.environ:
-            raise SystemExit('set QNX_HOST and QNX_TARGET to the QNX 6.3.0 SP3 toolchain')
-        self.host = Path(os.environ['QNX_HOST'])
-        self.target = Path(os.environ['QNX_TARGET'])
-        self.bin = self.host / 'usr/bin'
-        if not (self.bin / exe('ntosh-gcc-3.3.5')).exists():
-            raise SystemExit(f'QNX SH toolchain not found in {self.bin}')
-        self.env = os.environ.copy()
-        self.env['PATH'] = str(self.bin) + os.pathsep + self.env['PATH']
+        root = Path(os.environ.get('QNX6_SH4') or '/opt/qnx6-sh4')
+        self.bin = root / 'bin'
+        if not (self.bin / 'qnx6-sh4-gcc').exists():
+            raise SystemExit(f'no QNX SH4 toolchain in {root}: run tools/build.sh, or set QNX6_SH4 (cpl/README.md)')
+        self.gcc = Path(self.run('gcc', ['-print-libgcc-file-name']).strip())
+        self.libc = root / 'sysroot/usr/lib/libc.so.2'
 
     def run(self, tool, args):
-        cmd = [str(self.bin / exe(tool))] + [str(a) for a in args]
-        for _ in range(10):  # the old cygwin toolchain fails transiently on fork
-            r = subprocess.run(cmd, env=self.env, cwd=ROOT, capture_output=True, text=True)
-            if r.returncode == 0:
-                return r.stdout + r.stderr
-            if not any(k in r.stderr for k in ('fork', 'heap allocated', 'died')):
-                break
-            time.sleep(0.3)
-        raise SystemExit(f'FAILED: {" ".join(cmd)}\n{r.stdout}{r.stderr}')
+        if tool in ('g++', 'gcc'):
+            args = ['-fno-strict-aliasing'] + args    # ap_net_lwip.c bends those rules
+        if tool == 'g++':
+            args = ['-std=gnu++98', '-fno-threadsafe-statics'] + args
+        if 'src/cic/usb_recover_qnx.c' in args:
+            args = ['-include', 'src/cic/ubis_qnx.h'] + args
+        cmd = [str(self.bin / f'qnx6-sh4-{tool}')] + [str(a) for a in args]
+        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+        if r.returncode != 0:
+            raise SystemExit(f'FAILED: {" ".join(cmd)}\n{r.stdout}{r.stderr}')
+        return r.stdout + r.stderr
 
 
 def stub_lib(t, out, soname, names):
@@ -233,8 +220,8 @@ def stub_lib(t, out, soname, names):
     asm = out / (soname + '.s')
     asm.write_text('.text\n.align 2\n' + ''.join(
         f'.global {n}\n.type {n},@function\n{n}:\n .long 0\n' for n in sorted(names)))
-    t.run('ntosh-as', ['-little', '-o', out / (soname + '.o'), asm])
-    t.run('ntosh-ld', ['-EL', '-shared', '-soname', soname, '-o', out / soname, out / (soname + '.o')])
+    t.run('as', ['-little', '-o', out / (soname + '.o'), asm])
+    t.run('ld', ['-EL', '-shared', '-soname', soname, '-o', out / soname, out / (soname + '.o')])
     return out / soname
 
 
@@ -250,7 +237,7 @@ def compile_all(t, srcs, obj, flags, deps=()):
         o = obj / (f.parent.name + '_' + f.stem + '.o')
         if (not stamp.exists() or not o.exists() or o.stat().st_mtime < max(f.stat().st_mtime, newest_dep)
                 or f.is_relative_to(ROOT)):
-            t.run('ntosh-gcc-3.3.5', flags + ['-c', rel(f), '-o', o])
+            t.run('gcc', flags + ['-c', rel(f), '-o', o])
         objs.append(o)
     stamp.touch()
     return objs
@@ -261,23 +248,8 @@ def compile_all(t, srcs, obj, flags, deps=()):
 # (an undefined dynsym entry with a value), the linker binds our GOT slot to that stub. On B1107-501-1121A this happens
 # for __sdivsi3_i4 and crashes HmiMain when r0 is overwritten with the stub's literal. So they are linked in from libgcc,
 # and the build fails if one is imported.
-SFUNC_MEMBERS = ('_sdivsi3_i4.o', '_udivsi3_i4.o', '_movstr_i4.o')
 SFUNCS = ('__sdivsi3_i4', '__udivsi3_i4', '__sdivsi3', '__udivsi3', '__movstr', '__movmem', '__ashrsi3', '__ashlsi3',
           '__lshrsi3', '__ic_invalidate', '__set_fpscr')
-
-
-def libgcc_sfuncs(t, b):
-    lib = t.host / 'usr/lib/gcc-lib/sh-unknown-nto-qnx6.3.0/3.3.5/pic/libgcc.a'
-    d = b / 'obj/libgcc'
-    d.mkdir(parents=True, exist_ok=True)
-    out = []
-    for m in SFUNC_MEMBERS:
-        r = subprocess.run([str(t.bin / exe('ntosh-ar')), 'p', str(lib), m], env=t.env, capture_output=True)
-        if r.returncode != 0 or not r.stdout:
-            raise SystemExit(f'ntosh-ar p {lib} {m}: {r.stderr.decode()}')
-        (d / m).write_bytes(r.stdout)
-        out.append(d / m)
-    return out
 
 
 def check_no_imported_sfuncs(lib):
@@ -303,7 +275,7 @@ def check_no_imported_sfuncs(lib):
                 bad.append(s)
     if bad:
         raise SystemExit(f'{lib.name}: imports libgcc sfunc helpers {bad}: another module\'s PLT stub could clobber r0/r1 '
-                         '(see SFUNC_MEMBERS in tools/build.py)')
+                         '(see SFUNCS in tools/build.py)')
 
 
 def build_libcicplay(t, b, mbedtls):
@@ -322,14 +294,13 @@ def build_libcicplay(t, b, mbedtls):
     lwip = ROOT / 'third_party/lwip'
     lwip_inc = ['-I' + rel(SRC / 'lwip_port'), '-I' + rel(lwip / 'src/include')]
     lwip_srcs = third_party_sources('lwip') + [SRC / 'lwip_port/sys_arch.c']
-    # gcc 3.3.5 warns of a type-punned void ** in tcpip.c's mailbox loop.
     objs += compile_all(t, lwip_srcs, b / 'obj/lwip',
                         ['-std=gnu99', '-fno-strict-aliasing', '-I' + rel(SRC / 'common')]
                         + lwip_inc + common)
     # FAAD2, AAC-LC and AAC-ELD only (ELD_DEC: our patch, on a copy), in float: on the SH4's FPU it runs about half the
     # instructions of its fixed-point build.
-    # -O2 with inlining: decoded for every 21 ms of media; not -fomit-frame-pointer, with which this gcc can use wrong
-    # stack slots. NDEBUG: an assert would take HmiMain down.
+    # -O2 with inlining: decoded for every 21 ms of media; not -fomit-frame-pointer, with which gcc 3.3.5 used
+    # wrong stack slots. NDEBUG: an assert would take HmiMain down.
     # The second patch has its filterbank, Huffman decoding, dequantisation and 16 bit output done by src/cic/aac_fb.c and
     # aac_spectrum.c, with SH4 assembly below.
     faad = patched_tree(b, 'faad2', 'faad2-2.11.4-aac-eld.patch', 'faad2-2.11.4-sh4.patch')
@@ -366,7 +337,7 @@ def build_libcicplay(t, b, mbedtls):
     # Audio and video ChaCha20-Poly1305 run on every packet. Stream AEAD goes
     # through ap_chacha_aead.c and the hand-written SH4 assembly kernels below
     # (ap_chacha_sh4.h); monocypher stays for X25519/Ed25519 and keeps
-    # -finline-functions -fomit-frame-pointer so gcc 3.3.5 inlines its helpers.
+    # -finline-functions -fomit-frame-pointer so its helpers are inlined.
     fast_srcs = {SRC / 'airplay/ap_crypto.c', SRC / 'airplay/ap_chacha_aead.c',
                  ROOT / 'third_party/monocypher/src/monocypher.c'}
     lib_srcs = []
@@ -394,20 +365,20 @@ def build_libcicplay(t, b, mbedtls):
                         + sorted((SRC / 'cic').glob('aec_sse_*_sh4.S')),
                         b / 'obj/cicplay', ['-m4', '-ml', '-fPIC'])
     hmi_o = b / 'obj/cicplay/plugin_cpl_hmi.o'
-    t.run('ntosh-g++-3.3.5', ['-m4', '-ml', '-D_QNX_SOURCE', '-fPIC', '-Os', '-fno-exceptions', '-fno-rtti',
+    t.run('g++', ['-m4', '-ml', '-D_QNX_SOURCE', '-fPIC', '-Os', '-fno-exceptions', '-fno-rtti',
                               '-I' + rel(SRC / 'cic'), '-I' + rel(SRC / 'plugin'),
                               '-c', rel(SRC / 'plugin/cpl_hmi.cpp'), '-o', hmi_o])
     objs.append(hmi_o)
-    objs += libgcc_sfuncs(t, b)
+    objs += [t.gcc]
     lib = b / 'libcicplay.so'
     # -Bsymbolic: our calls stay inside the library. lwIP's names (sys_init,
     # mem_malloc, netif_add, ...) are not prefixed, and HmiMain or a library it
     # loaded first could have one of the same name. No -lsocket: every socket
     # is lwIP's, so the library needs nothing of the OS's network stack.
-    t.run('ntosh-gcc-3.3.5', ['-m4', '-ml', '-shared', '-Wl,-z,defs', '-Wl,-Bsymbolic',
+    t.run('gcc', ['-m4', '-ml', '-shared', '-Wl,-z,defs', '-Wl,-Bsymbolic',
                               '-Wl,-soname,libcicplay.so',
                               '-o', lib] + objs + ['-lusbdi', '-lm', '-lc'])
-    t.run('ntosh-strip', ['--strip-unneeded', lib])
+    t.run('strip', ['--strip-unneeded', lib])
     check_no_imported_sfuncs(lib)
     return lib
 
@@ -416,19 +387,20 @@ def build_plugin(t, b):
     stubs = b / 'stubs'
     stubs.mkdir(parents=True, exist_ok=True)
     o = b / 'CPPlugin.o'
-    t.run('ntosh-g++-3.3.5', ['-m4', '-ml', '-fPIC', '-Os', '-fno-exceptions', '-fno-rtti', '-fcheck-new',
+    t.run('g++', ['-m4', '-ml', '-fPIC', '-Os', '-fno-exceptions', '-fno-rtti', '-fcheck-new',
                               '-I' + rel(SRC / 'cic'), '-c', rel(SRC / 'plugin/CPPlugin.cpp'), '-o', o])
     libs = []
     for p in json.loads((ROOT / 'tools/link_providers.json').read_text()):
         if p['soname'] == 'libc.so.2':
             continue
         libs.append(stub_lib(t, stubs, p['soname'], set(p['symbols'])))
-    libs += [t.target / 'shle/lib/libc.so.2',
-             t.host / 'usr/lib/gcc-lib/sh-unknown-nto-qnx6.3.0/3.3.5/pic/libgcc.a']
+    libs += [t.gcc, t.libc]
     out = b / 'CPPlugin.so'
-    t.run('ntosh-ld', ['-EL', '-shared', '-soname', 'CPPlugin.so', '-z', 'defs', '-o', out, o] + libs)
+    # QNX 6.3 maps 4 KiB pages. GNU SH ld defaults to 128 bytes, causing dlopen to fail.
+    alignment = ['-z', 'max-page-size=4096']
+    t.run('ld', ['-EL', '-shared', '-soname', 'CPPlugin.so', '-z', 'defs', '-o', out, o] + alignment + libs)
     # As libcicplay.so: HmiMain's loader needs only the dynamic symbols (pluginAppInfo and the imports).
-    t.run('ntosh-strip', ['--strip-unneeded', out])
+    t.run('strip', ['--strip-unneeded', out])
     # libc.so.2 exports the sfuncs and comes before libgcc.a, so an import would bind to HmiMain's PLT stub on B1107-501-1121A.
     check_no_imported_sfuncs(out)
     return out
@@ -436,12 +408,12 @@ def build_plugin(t, b):
 
 def build_auxsrc(t, b):
     o = b / 'auxsrc.o'
-    t.run('ntosh-gcc-3.3.5', ['-m4', '-ml', '-std=gnu99', '-D_QNX_SOURCE', '-Os', '-Wall', '-fno-strict-aliasing',
+    t.run('gcc', ['-m4', '-ml', '-std=gnu99', '-D_QNX_SOURCE', '-Os', '-Wall', '-fno-strict-aliasing',
                               '-I' + rel(SRC / 'cic'), '-I' + rel(SRC / 'auxsrc'), '-c', rel(SRC / 'auxsrc/auxsrc.c'),
                               '-o', o])
     out = b / 'auxsrc'
-    t.run('ntosh-gcc-3.3.5', ['-m4', '-ml', o, '-o', out])
-    t.run('ntosh-strip', [out])
+    t.run('gcc', ['-m4', '-ml', o, '-o', out])
+    t.run('strip', [out])
     return out
 
 
@@ -460,21 +432,21 @@ def build_cicaalive(t, b):
     names = json.loads((DSP_SRC / 'libdspipc_symbols.json').read_text())
     dspipc = stub_lib(t, stubs, 'libdspipc.so', names)
     o = b / 'cicaalive.o'
-    t.run('ntosh-gcc-3.3.5', ['-m4', '-ml', '-std=gnu99', '-D_QNX_SOURCE', '-Os', '-Wall',
+    t.run('gcc', ['-m4', '-ml', '-std=gnu99', '-D_QNX_SOURCE', '-Os', '-Wall',
                               '-I' + rel(DSP_SRC / 'include'), '-c', rel(DSP_SRC / 'cicaalive/cicaalive.c'), '-o', o])
     out = b / 'cicaalive'
-    t.run('ntosh-gcc-3.3.5', ['-m4', '-ml', o, dspipc, '-o', out])
-    t.run('ntosh-strip', [out])
+    t.run('gcc', ['-m4', '-ml', o, dspipc, '-o', out])
+    t.run('strip', [out])
     return out
 
 
 def build_dspload(t, b):
     o = b / 'dspload.o'
-    t.run('ntosh-gcc-3.3.5', ['-m4', '-ml', '-std=c99', '-D_QNX_SOURCE', '-Os', '-Wall',
+    t.run('gcc', ['-m4', '-ml', '-std=c99', '-D_QNX_SOURCE', '-Os', '-Wall',
                               '-I' + rel(DSP_SRC / 'include'), '-c', rel(DSP_SRC / 'dspload/dspload.c'), '-o', o])
     out = b / 'dspload'
-    t.run('ntosh-gcc-3.3.5', ['-m4', '-ml', o, '-o', out])
-    t.run('ntosh-strip', [out])
+    t.run('gcc', ['-m4', '-ml', o, '-o', out])
+    t.run('strip', [out])
     return out
 
 

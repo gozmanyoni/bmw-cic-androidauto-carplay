@@ -75,6 +75,7 @@ static void cp_ehci_log(const char *w) { (void)w; }
 static void cp_ehci_log_chip(const char *w) { (void)w; }
 static void cp_ehci_log_ports(const char *w) { (void)w; n_ports++; }
 static void cp_ehci_pci_stock(void) {}
+static void cp_ohci_rest(int r) { (void)r; }
 static int same_dev(const usbd_device_instance_t *a, const usbd_device_instance_t *b) { return a->devno == b->devno; }
 static int table_has(const usbd_device_instance_t *d) { return p_listed && d->devno == 1; }
 static int pick_phone(usbd_device_instance_t *in, const usbd_device_instance_t *skip)

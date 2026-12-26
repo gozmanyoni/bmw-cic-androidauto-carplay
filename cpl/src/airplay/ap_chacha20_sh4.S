@@ -1,7 +1,7 @@
 /*
  * ChaCha20 (RFC 8439) block function and keystream XOR for the BMW CIC's SH4
  * (SH7785, little-endian, QNX 6.3.2), hand-scheduled. ABI and contract:
- * ap_chacha_sh4.h. Assembled with ntosh-gcc-3.3.5 -m4 -ml -fPIC; leaf code,
+ * ap_chacha_sh4.h. Assembled with GCC -m4 -ml -fPIC; leaf code,
  * PC-relative branches only, no literal pools, no relocations.
  *
  * Register map during the rounds (16 state words, 15 usable GPRs):

@@ -165,9 +165,6 @@ Developers: `tools/hmi_profile.py` builds a profile from that dump; see
 Needs **QNX Momentics 6.3.x** (SDK + GPL components with the SH target, own license, not
 distributed here) and Python 3.8+. mbed TLS 3.6.7 is a submodule.
 
-On macOS or Linux, the Linux-host ISO of 6.3.0 SP3 works instead, through Docker and without its installer: see
-[Building on macOS or Linux](../cpl/README.md#building-on-macos-or-linux-docker) (`tools/qnx630/build.sh aa`).
-
 ```bash
 git clone --recursive https://github.com/josemalm32/bmw-cic-androidauto.git
 cd bmw-cic-androidauto

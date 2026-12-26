@@ -91,7 +91,7 @@ static int io_usb_pid(void)
         char path[40];
         union {
             procfs_debuginfo i;
-            char room[1100];
+            char room[1104];
         } u;
         if (pid <= 1)
             continue;
@@ -178,7 +178,7 @@ static int read_cmd(int pid, struct iousb_cmd *c)
 {
     union {
         procfs_debuginfo i;
-        char room[1100];
+        char room[1104];
     } u;
     procfs_info info;
     char as[40];
@@ -509,6 +509,12 @@ void cp_ehci_log_chip(const char *when)
                 hc_unmap(r);
             }
         }
+        for (i = 0; i < 2; i++)          /* cp_ohci_rest(): do they still? HcControl & 0xc0: 0x80 at work, 0xc0 at rest */
+            if (hc_find(&kHc[i], &a) == 0 && (r = hc_map(&a)) != NULL) {
+                cp_hangrec(CP_LOG_INFO, TAG, "%s %s: HcControl %08x, frame number %08x", kHc[i].name, when,
+                           (unsigned)r[0x04 / 4], (unsigned)r[0x3c / 4]);
+                hc_unmap(r);
+            }
         pci_detach((unsigned)h);
     }
     pthread_mutex_unlock(&g_look);
@@ -850,6 +856,63 @@ void cp_ehci_pci_stock(void)
                      rc == PCI_SUCCESS && now == ((was & 0xffff0000u) | STOCK_LATENCY << 8 | STOCK_LINE)
                          ? "put back to the CIC's" : "NOT PUT BACK", (unsigned)now);
             }
+        }
+        pci_detach((unsigned)h);
+    }
+    pthread_mutex_unlock(&g_look);
+}
+
+/* ---------------- the chip's slow controllers ---------------- */
+
+#define OHCI_CONTROL (0x04 / 4)          /* registers, as words */
+#define OHCI_HCCA (0x18 / 4)
+#define OHCI_FRAME (0x3c / 4)
+#define OHCI_RH_A (0x48 / 4)
+#define OHCI_RH_PORT (0x54 / 4)
+#define OHCI_HCFS 0xc0u                  /* HcControl's state: */
+#define OHCI_OPERATIONAL 0x80u
+#define OHCI_SUSPEND 0xc0u
+#define OHCI_SMM 0x100u                  /* HcControl: the BIOS has it */
+
+/* One OHCI, its registers r, to state want (OHCI_SUSPEND or OHCI_OPERATIONAL), only from the other of the two, and to
+ * suspend only with nothing on its ports. What is said in the log. */
+static const char *ohci_to(volatile uint32_t *r, uint32_t want)
+{
+    uint32_t v = r[OHCI_CONTROL];
+    unsigned i, n = r[OHCI_RH_A] & 0xff;
+    if ((v & OHCI_HCFS) == want)
+        return "already so";
+    if ((v & OHCI_HCFS) != (want ^ (OHCI_SUSPEND ^ OHCI_OPERATIONAL)) || (v & OHCI_SMM) || !r[OHCI_HCCA] || n < 1 || n > 15)
+        return "left alone, not as expected";
+    for (i = 0; want == OHCI_SUSPEND && i < n; i++)
+        if (r[OHCI_RH_PORT + i] & 1)
+            return "left alone, something is on its port";
+    r[OHCI_CONTROL] = (v & ~OHCI_HCFS) | want;
+    (void)r[OHCI_CONTROL];
+    return (r[OHCI_CONTROL] & OHCI_HCFS) == want ? "done" : "NOT TAKEN";
+}
+
+void cp_ohci_rest(int rest)
+{
+    struct hc_at a;
+    volatile uint32_t *r;
+    int h, i;
+    pthread_mutex_lock(&g_look);
+    if ((h = pci_attach(0)) != -1) {
+        for (i = 0; i < 2; i++) {
+            uint32_t was, f0, f1;
+            const char *what;
+            if (hc_find(&kHc[i], &a) != 0 || !(r = hc_map(&a)))
+                continue;
+            was = r[OHCI_CONTROL];
+            what = ohci_to(r, rest ? OHCI_SUSPEND : OHCI_OPERATIONAL);
+            sleep_ms(3);                 /* a frame that was under way ends */
+            f0 = r[OHCI_FRAME];
+            sleep_ms(3);
+            f1 = r[OHCI_FRAME];
+            LOGI(TAG, "%s %s: %s (HcControl %08x -> %08x, frames %s)", kHc[i].name, rest ? "to rest" : "back to work", what,
+                 (unsigned)was, (unsigned)r[OHCI_CONTROL], f0 == f1 ? "stand" : "run");
+            hc_unmap(r);
         }
         pci_detach((unsigned)h);
     }
@@ -1621,6 +1684,11 @@ int cp_ehci_fast_unwedge(int (*moved)(void *user), void *user)
 
 void cp_ehci_pci_stock(void)
 {
+}
+
+void cp_ohci_rest(int rest)
+{
+    (void)rest;
 }
 
 int cp_ehci_connected(void)

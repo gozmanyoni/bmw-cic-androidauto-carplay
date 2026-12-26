@@ -40,6 +40,13 @@ int cp_ehci_fast_unwedge(int (*moved)(void *user), void *user);
  * the test values (08, 80) of an earlier version whose process was killed. Else nothing is written. Logged if so. */
 void cp_ehci_pci_stock(void);
 
+/* 1: the chip's two slow controllers (OHCI) rest, their state "suspend", while the iPhone is on the fast one (EHCI). At
+ * work each writes its frame number into memory every millisecond, also with nothing on its ports, over the same PCI
+ * interface as the EHCI's receives. A trial against the EHCI's hangs. One with something on a port is left at work, and
+ * something slow that is plugged in meanwhile only works after the session. 0: back to work. A session that was killed
+ * before that leaves them at rest until the next one ends or the CIC restarts. Logged. */
+void cp_ohci_rest(int rest);
+
 /* Something on an EHCI-owned port: 1, nothing: 0, not known: -1. */
 int cp_ehci_connected(void);
 

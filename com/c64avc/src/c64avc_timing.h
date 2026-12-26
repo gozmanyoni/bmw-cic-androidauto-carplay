@@ -1,6 +1,6 @@
 /*
  * c64avc_timing.h: where a picture's decode time goes, per stage. Measuring build only (C64_STAGE_TIMING:
- * STAGET=1 for scripts/dsp_build.sh); without it every macro is empty and the code is the normal build's.
+ * STAGET=1 for gcc/build.sh); without it every macro is empty and the code is the normal build's.
  *
  * Times are the image's htime counts (62.5 per us, CPU / 8). They are wall time: whatever preempts the decode task
  * (audio, the PCI interrupts) counts in the stage it interrupts. The shim takes and clears the sums at every picture.

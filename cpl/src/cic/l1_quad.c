@@ -550,7 +550,7 @@ static int surfs_get(unsigned i, unsigned not_in)
         LOGI(TAG, "quad: memory plan %u: %s, two destinations, %u bytes in zone %d; free in all zones %ld", i + 1,
              k_plan_name[one], need, zone, mem_free());
         if (surfs_plan(zone, one) == 0) {
-            LOGI(TAG, "quad: memory plan %u is used: %u bytes, kept until HmiMain ends; zone %d has at least %u more in one "
+            LOGI(TAG, "quad: memory plan %u is used: %u bytes, kept until HmiMain ends if the engine draws there; zone %d has at least %u more in one "
                       "piece, free in all zones %ld", i + 1, need, zone, Q_SPARE_H * L1Q_STRIDE, mem_free());
             Q.plan = i;
             return 0;
@@ -629,8 +629,8 @@ static int q_eng_idle(uint32_t gctr) { return Q_FIFO_FREE(gctr) == 64u && (gctr 
 
 static int q_room(void) { return Q_FIFO_FREE(Q_GET(*g_gctr)) >= Q_FIFO_MIN; }
 
-/* Worker, once per process. They stay: a flip, the DSP or the engine may be using any of them when a route ends. 0; -1: not
- * now, may be had at the next set-up. */
+/* Worker, once per process. They stay, unless prepare() finds them of no use: a flip, the DSP or the engine may be using any
+ * of them when a route ends. 0; -1: not now, may be had at the next set-up. */
 static int objs_get(void)
 {
     unsigned char info[256];
@@ -1219,6 +1219,20 @@ static void hung(void)
          Q_MARK_FILE, rc == 0 ? "written" : "could not be written");
 }
 
+/* prepare() has found that the engine cannot be used here. It has finished what it was given, or is idle and lost it, and no
+ * route has had the surfaces yet: they go back, and as the context still names one, it is not used again. Not tried again
+ * before HmiMain's next start: the same would come of it. */
+static void no_use(void)
+{
+    pthread_mutex_lock(&Q.lock);
+    Q_SET(Q.off, OFF_GOOD);
+    pthread_mutex_unlock(&Q.lock);
+    Q_SET(Q.sent, 0);                    /* nobody looks at a marker */
+    Q_BAR();
+    surfs_free();
+    LOGI(TAG, "quad: its surfaces are given back, not tried again before the CIC's next start; free in all zones %ld", mem_free());
+}
+
 /* All that a picture needs, before the first one: memory, context, and in which order the marker's colour arrives. Whatever
  * may pass is left to the first picture. 0: pictures can be drawn. */
 static int prepare(void)
@@ -1232,6 +1246,7 @@ static int prepare(void)
         LOGW(TAG, "quad: not in memory zone %d: another one is tried", k_plan[Q.plan].zone);
         if (next_zone(&bad) != 0) {
             LOGW(TAG, "quad: RESULT: OFF: the engine draws in none of the memory tried; it does not hang");
+            no_use();
             return -1;
         }
     }
@@ -1246,6 +1261,7 @@ static int prepare(void)
     }
     if (rc == E_CPU || rc == E_LIST) {
         LOGW(TAG, "quad: RESULT: OFF: %s: another driver than this was made for", t_why(rc));
+        no_use();
         return -1;
     }
     LOGI(TAG, "quad: ready after %lld ms%s%s: pictures are stretched from the first one on", q_ms() - t0, rc ? ", but " : "",

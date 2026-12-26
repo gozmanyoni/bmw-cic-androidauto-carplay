@@ -209,10 +209,11 @@ with tempfile.TemporaryDirectory() as tmp:
     disk.mkdir()
     inc = [f"-I{src}", f"-I{src / 'cic'}", f"-I{src / 'common'}", f"-I{src / 'bt'}"]
     objs = []
+    # macOS has no pthread_condattr_setclock (on Linux the macro would break its declaration); nothing here waits
+    no_setclock = ["-Dpthread_condattr_setclock(a,b)=0"] if sys.platform == "darwin" else []
     for f in ("bt/bt_stack.c", "bt/bt_l2cap.c", "bt/bt_rfcomm.c", "bt/bt_sdp.c", "bt/bt_rtl_fw.c", "common/cp_log.c"):
         objs.append(tmp / (Path(f).stem + ".o"))
-        # macOS has no pthread_condattr_setclock; nothing here waits
-        subprocess.run(["cc", "-std=gnu99", "-w", "-D_GNU_SOURCE", "-Dpthread_condattr_setclock(a,b)=0", *inc, "-c", src / f, "-o", objs[-1]],
+        subprocess.run(["cc", "-std=gnu99", "-w", "-D_GNU_SOURCE", *no_setclock, *inc, "-c", src / f, "-o", objs[-1]],
                        check=True)
     exe = tmp / "test"
     subprocess.run(["c++", "-Wall", "-Wno-unused", "-pthread", *inc, tmp / "main.cpp", *objs, "-o", exe], check=True)
