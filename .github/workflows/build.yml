@@ -1,8 +1,9 @@
-# Compiles CarPlay (cpl/) for the CIC and runs the tests that need no car.
+# Builds CarPlay (cpl/) for the CIC with open compilers only, runs the tests that need no car, and publishes each build of
+# main-cpl as the pre-release "main-cpl-latest".
 #
-# The compiler is the public GCC 13 toolchain of cpl/README.md, "Optional GCC 13 build for SH4": QNX's own SDK cannot be
-# used here. The H.264 decoder blobs (com/c64avc) need TI's compiler, so the stick made here has no decoder and a
-# placeholder icon: it shows that the code builds, is not for a car, and is therefore not uploaded.
+# Head unit code: the public GCC 13 toolchain of cpl/README.md, "Optional GCC 13 build for SH4". DSP decoder: com/c64avc/gcc.
+# Neither QNX's SDK nor TI's compiler can be used here, so aa/ (Android Auto), which needs both, is tested but not built.
+# There is no MFi identity in the zip and never may be one in this workflow.
 name: Build
 
 on:
@@ -16,11 +17,53 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  inputs:
+    name: DSP decoder and icons
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1    # v7.0.1
+        with:
+          persist-credentials: false
+      # Kept while com/c64avc is unchanged: Fedora may remove the pinned compiler packages one day.
+      - id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9    # v6.1.0
+        with:
+          path: ci-inputs/dsp
+          key: dsp-gcc-${{ hashFiles('com/c64avc/**') }}
+      - name: Build the decoder for the five DSP images
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          docker build -t c6x-gcc com/c64avc/gcc
+          for image in 2356132 2363004 2362340 2362232 2026684; do
+            dir=dsp-$image-c64avc
+            [ "$image" = 2356132 ] && dir=dsp-c64avc
+            mkdir -p "work/$dir" "ci-inputs/dsp/$dir"
+            echo "::group::$image"
+            docker run --rm -v "$PWD:/repo:ro" -v "$PWD/work/$dir:/out" -e IMAGE=$image -e PYTHONDONTWRITEBYTECODE=1 \
+              c6x-gcc /repo/com/c64avc/gcc/build.sh
+            echo "::endgroup::"
+            cp "work/$dir/blob.bin" "work/$dir/blob.map" "ci-inputs/dsp/$dir/"
+          done
+      - name: Draw the icons
+        run: |
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install pillow
+          /tmp/venv/bin/python cpl/tools/car_glyph.py /tmp/car.png
+          /tmp/venv/bin/python cpl/tools/make_oem_icon.py --input /tmp/car.png --out ci-inputs/icons
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9    # v7.0.2
+        with:
+          name: ci-inputs
+          path: ci-inputs
+          retention-days: 7
+          if-no-files-found: error
+
   cpl:
-    name: CarPlay (GCC 13, no decoder)
+    name: CarPlay
+    needs: inputs
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     container: ghcr.io/ubis/qnx6-sh4-toolchain@sha256:84d34bde358ae10334d38c4f8dbef62e87d48dbfb03b9d2bb9088d48e932ad7a
@@ -29,14 +72,31 @@ jobs:
         with:
           submodules: true
           persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333    # v8.0.2
+        with:
+          name: ci-inputs
+          path: /tmp/ci-inputs
       - name: Build
         env:
           CPL_UBIS: '1'
-          ICONS_DIR: /tmp/ci-icons
+          ICONS_DIR: /tmp/ci-inputs/icons
+          DSP_BUILD: /tmp/ci-inputs/dsp
+        shell: bash
         run: |
-          mkdir -p "$ICONS_DIR"
-          python3 cpl/tools/phone_icon.py "$ICONS_DIR/placeholder.png"
-          python3 cpl/tools/build.py --no-blob --out /tmp/cpl-ci-output
+          find "$DSP_BUILD" -type f -exec touch {} +    # build.py wants the decoder newer than the checkout
+          python3 cpl/tools/build.py --out /tmp/cpl-ci-output
+          mkdir dist
+          sha=$(echo "$GITHUB_SHA" | cut -c1-7)
+          for zip in /tmp/cpl-ci-output/cic_cpl-*.zip; do
+            cp "$zip" "dist/$(basename "$zip" .zip)-gcc-$sha.zip"
+          done
+          cd dist && sha256sum -- *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9    # v7.0.2
+        with:
+          name: carplay-stick
+          path: dist
+          retention-days: 30
+          if-no-files-found: error
 
   tests:
     name: Tests
@@ -64,3 +124,39 @@ jobs:
             [ "$ok" = 1 ] || { echo "::error file=$t::$t failed"; failed=1; }
           done
           exit $failed
+
+  publish:
+    name: Publish the pre-release
+    needs: [cpl, tests]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main-cpl' && !github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: main-cpl-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333    # v8.0.2
+        with:
+          name: carplay-stick
+          path: dist
+      - name: Replace the pre-release
+        run: |
+          cat > notes.md <<NOTES
+          > [!WARNING]
+          > **Automatic test build, not tried in a car.** The head unit code is built with GCC 13 instead of the QNX compiler and
+          > has never run in a car in this form. The DSP decoder is built with GCC as well; it ran in one car, for a few minutes,
+          > and only for the DSP image 2363004. USB hangs while driving are a known, open problem.
+          > Keep the recovery stick at hand.
+
+          Built from $GITHUB_SHA by [this run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). The next push to main-cpl replaces it.
+
+          - \`cic_cpl-<version>-gcc-<commit>.zip\`: the CarPlay stick. It has no MFi identity, and CarPlay does not connect without one: see [cpl/README.md]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/cpl/README.md#what-you-need).
+          - \`cic_cpl-recovery-gcc-<commit>.zip\`: a stick that uninstalls CarPlay.
+
+          Free, for noncommercial use: the licences are in the zip. Source: this commit and its submodules.
+          NOTES
+          gh release delete "$TAG" --cleanup-tag --yes || true
+          gh release create "$TAG" --prerelease --target "$GITHUB_SHA" --title "Latest automatic build (untested)" --notes-file notes.md dist/*

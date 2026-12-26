@@ -25,6 +25,10 @@ and AAC-ELD within 1 of 16 bits. Not run in a car yet. `cicplay.log` names the c
 The loader in QNX 6.3.2 needs page-aligned ELF segments. The GCC 13 build passes
 `-z max-page-size=4096` to SH ld for CPPlugin.so.
 
+GitHub builds every push to `main-cpl` this way, with the DSP decoder built by GCC too (`com/c64avc/gcc`), and publishes it as the
+pre-release [main-cpl-latest](../../../releases/tag/main-cpl-latest) (`.github/workflows/build.yml`). It is a test build: the GCC 13
+head unit code has not run in a car. It has no MFi identity.
+
 ## Getting the sources
 
 ```
