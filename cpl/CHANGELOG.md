@@ -2,7 +2,7 @@
 
 A version is the date of the build, plus a number when there is more than one build that day.
 
-## Unreleased
+## 2026.12.26.15
 
 - **Video helper:** the DSP connection is really freed at the end of a session (`dspipc_destroy` got the handle's address instead of the
   handle). `cicaalive.log` says so if it fails: `dspipc_destroy rc=`. Not tested in a car.
