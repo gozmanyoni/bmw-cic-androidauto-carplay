@@ -134,6 +134,11 @@ enum {
     MODEL_STATUS = 382,
     MODEL_GAP = 386,         /* the blank line between the buttons and the status */
     MODEL_BTN_FIRST = 440,   /* 440..442: button labels, in CPL_W_BTN_* order */
+    MODEL_PHONES_TITLE = 443,
+    MODEL_ADD_PHONE_TITLE = 444,
+    MODEL_REMOVE_PHONE_TITLE = 445,
+    MODEL_PAIR_TITLE = 446,
+    MODEL_DARK_TITLE = 447,
     ACTION_SET_FIRST = 520, ACTION_SET_ROWS = 3,   /* 520..522: Settings and its rows (cicplay_hmi_settings 0..2) */
     ACTION_SET_DARK = 525, ACTION_SET_COUNT = 4,   /* Settings' Dark mode row: cicplay_hmi_settings 3 */
     PAGE_MAIN = 20, PAGE_MAIN_FIRST = 21,
@@ -352,11 +357,11 @@ static void sh_buttons(void* a) {
         sh_ui(a, MODEL_BTN_FIRST + i, b);
     }
     const bool ru = sh_lang == CPL_LANG_RU;
-    sh_ui(a, 443, ru ? "Телефоны" : "Phones");
-    sh_ui(a, 444, ru ? "Добавить телефон" : "Add a phone");
-    sh_ui(a, 445, ru ? "Удаление телефона" : "Remove phone");
-    sh_ui(a, 446, ru ? "Сопряжение Bluetooth" : "Bluetooth pairing");
-    sh_ui(a, 447, ru ? "Тёмная тема" : "Dark mode");
+    sh_ui(a, MODEL_PHONES_TITLE, ru ? "Телефоны" : "Phones");
+    sh_ui(a, MODEL_ADD_PHONE_TITLE, ru ? "Добавить телефон" : "Add a phone");
+    sh_ui(a, MODEL_REMOVE_PHONE_TITLE, ru ? "Удаление телефона" : "Remove phone");
+    sh_ui(a, MODEL_PAIR_TITLE, ru ? "Сопряжение Bluetooth" : "Bluetooth pairing");
+    sh_ui(a, MODEL_DARK_TITLE, ru ? "Тёмная тема" : "Dark mode");
     sh_ui(a, MODEL_GAP, " ");
 }
 static void sh_trigger_event(void* a, unsigned e) {
@@ -548,6 +553,8 @@ static int sh_menu_load(bmw::PluginApp* app) {
      * start() returning true guarantees DescFile was read into CLocalCommAdapter. */
     if (sh_real_activate) sh_real_activate(app);
     sh_menu_loaded = 1;
+    /* Language updates before start() were dropped. Pairing can open before the main page. */
+    sh_buttons(app);
     sh_menu_posted = 0;
     sh_clog("[cpl.menu.loaded] HMI menu loaded from " CPL_XML);
     return 1;
@@ -812,7 +819,7 @@ static bool onDark(void* obj, const bmw::Parcel&) {
 }
 
 /* ---------------- the CIC's language ---------------- */
-/* Two sources. Normalize the text database number in sh_lang_sync. First what HmiMain shows its own menus in, read from its text database
+/* Two sources. Both return mmi.language IDs. First what HmiMain shows its own menus in, read from its text database
  * (sh_lang_menus). If that cannot be found, the RHMI request model 431 (mmi.language), registered and read like
  * vehicle.location: its answer can be late or never come, and it is asked for from the page only. Both are logged. */
 static unsigned long* const* sh_textdb = 0;   /* HmiMain's TextDatabaseSubsystem::m_pInstance */
@@ -834,7 +841,7 @@ static void sh_textdb_init(void* self) {
     sh_textdb_vptr[2] = v2 ? v2 + 8 : 0;
     sh_textdb = (unsigned long* const*)dlsym(self, "_ZN21TextDatabaseSubsystem11m_pInstanceE");
 }
-/* The language number of HmiMain's menu texts: subsystem {vptr, database}, database {vptr, language byte}. 0 if an
+/* The mmi.language ID of HmiMain's menu texts: subsystem {vptr, database}, database {vptr, language byte}. 0 if an
  * object is not there (yet) or is not of the class expected. */
 static int sh_lang_menus() {
     const unsigned long* s = sh_textdb ? *(unsigned long* const volatile*)sh_textdb : 0;
@@ -843,7 +850,7 @@ static int sh_lang_menus() {
     if (!db || ((unsigned long)db & 3) ||
         !((sh_textdb_vptr[1] && db[0] == sh_textdb_vptr[1]) || (sh_textdb_vptr[2] && db[0] == sh_textdb_vptr[2]))) return 0;
     int n = *((const volatile unsigned char*)db + 4);
-    return n == 0xff ? 0 : n;
+    return cpl_lang_from_textdb(n, sh_textdb_vptr[2] && db[0] == sh_textdb_vptr[2]);
 }
 static void sh_lang_set(void* app, int cic) {
     sh_cic_lang = cic;
@@ -860,8 +867,7 @@ static void sh_lang_set(void* app, int cic) {
 static void sh_lang_sync(void* app) {
     int n = sh_lang_menus();
     if (n && n != sh_menu_lang) { sh_menu_lang = n; sh_clog_val("language of the CIC's menus", n); }
-    if (n) n = cpl_textdb_to_cic(n);
-    else if (!sh_menu_lang) n = sh_lang_seen;
+    if (!n && !sh_menu_lang) n = sh_lang_seen;
     if (n && n != sh_cic_lang) sh_lang_set(app, n);
 }
 static void* lang_thread(void*) {

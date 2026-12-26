@@ -23,19 +23,22 @@ enum {
     CPL_LANG_NL, CPL_LANG_PT, CPL_LANG_PL, CPL_LANG_RU, CPL_LANGS
 };
 
-/* F13 HmiMain reports Russian as 17 and Portuguese as 14 in its text
- * database. Keep the existing mmi.language numbering on the plugin interface. */
-static int cpl_textdb_to_cic(int id) {
-    return id == 17 ? 13 : id == 14 ? 17 : id;
+/* B1107-501-1123S swaps Russian and Portuguese in CHmiTextDatabase.
+ * CHmiZipTextDatabase uses mmi.language IDs directly (14 ru.txt, 17 pt.txt).
+ * See wdijahah/bmw-cic-mmi@9f54cbd. */
+static inline int cpl_lang_from_textdb(int n, int zip) {
+    if (n < 1 || n > 23) return 0;
+    if (!zip && (n == 14 || n == 17)) return n == 14 ? 17 : 14;
+    return n;
 }
 
-/* The CIC's language number -> column. Mapped are 1 de, 2 and 3 en, 4 es, 5 it,
- * 6 fr, 7 and 8 nl, 13 ru, 17 pt, 18 pl; every other number is shown in English. */
+/* mmi.language -> column. 13 is Japanese (English fallback), 14 Russian,
+ * 15 Canadian French, 16 US Spanish, 17 Portuguese and 18 Polish. */
 static int cpl_lang_from_cic(int cic) {
     static const unsigned char kByCic[19] = {
         CPL_LANG_EN, CPL_LANG_DE, CPL_LANG_EN, CPL_LANG_EN, CPL_LANG_ES, CPL_LANG_IT, CPL_LANG_FR, CPL_LANG_NL,
-        CPL_LANG_NL, CPL_LANG_EN, CPL_LANG_EN, CPL_LANG_EN, CPL_LANG_EN, CPL_LANG_RU, CPL_LANG_EN, CPL_LANG_EN,
-        CPL_LANG_EN, CPL_LANG_PT, CPL_LANG_PL
+        CPL_LANG_NL, CPL_LANG_EN, CPL_LANG_EN, CPL_LANG_EN, CPL_LANG_EN, CPL_LANG_EN, CPL_LANG_RU, CPL_LANG_FR,
+        CPL_LANG_ES, CPL_LANG_PT, CPL_LANG_PL
     };
     return cic >= 0 && cic < (int)sizeof kByCic ? kByCic[cic] : CPL_LANG_EN;
 }
