@@ -140,7 +140,7 @@ jobs:
           > [!WARNING]
           > **Automatic build: nobody has tried exactly this one in a car. No warranty, no guarantee, at your own risk.**
           > Builds like it ran in one car, for a few minutes, with the DSP image 2363004. A crash of the plugin at the CIC's start could make
-          > the CIC restart over and over; the recovery stick is untested in that state. USB hangs are a known, open problem.
+          > the CIC restart over and over; neither the loop guard nor the recovery stick has been tried against that in a car. USB hangs are a known, open problem.
           > Read [Before you install]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md#before-you-install) and make the recovery stick first.
 
           Built from $GITHUB_SHA by [this run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). The next push to main-cpl replaces it.

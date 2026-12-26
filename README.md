@@ -10,8 +10,8 @@ used with the iDrive controller and the car's own speakers. No extra screen or v
 
 This fork works mainly on CarPlay: a smoother full-screen picture, recovery when USB stops, and settings on the CIC's screen.
 
-**Current CarPlay version: 2026.12.26.11** ([what changed](cpl/CHANGELOG.md)). It ran in one car for two short sessions, one of which
-ended with a USB hang. See [Tested on](#tested-on).
+**Current CarPlay version: 2026.12.26.12** ([what changed](cpl/CHANGELOG.md)). It adds a guard against restart loops and has not been in a car. 2026.12.26.11 ran in one
+car for two short sessions, one of which ended with a USB hang. See [Tested on](#tested-on).
 
 > [!CAUTION]
 > **Unofficial software for a car's head unit, with no warranty and no guarantee of any kind.** It may not work, it may stop working, and it can
@@ -19,8 +19,8 @@ ended with a USB hang. See [Tested on](#tested-on).
 > costs, a lost warranty or anything else that follows. It has been tested in **one car**.
 >
 > **A restart loop is possible.** The CarPlay plugin is loaded each time the CIC starts. If it crashed the CIC's interface at that point, the CIC could
-> restart over and over, or stay without a menu. We have not seen this in a car, but nobody can rule it out for yours, and **the recovery stick has
-> not been tested in that state**. In the worst case the unit has to be repaired or reprogrammed.
+> restart over and over, or stay without a menu. We have not seen this in a car, but nobody can rule it out for yours. **The recovery stick
+> cannot help if the CIC restarts within about 50 seconds**, and has been tried in such a loop only in an emulator. In the worst case the unit has to be repaired or reprogrammed.
 >
 > **Read [Before you install](#before-you-install) and the [FAQ](FAQ.md) first.** Set things up while parked, never while driving.
 
@@ -95,6 +95,7 @@ This fork has been tested on **one unit**, with an iPhone. All sessions with log
 
 | Build | Picture | Result in the car |
 |---|---|---|
+| **2026.12.26.12** | as 2026.12.26.11 | Not in a car yet. Adds the loop guard. |
 | **2026.12.26.11** | Balanced, 40 offered | 2 sessions, 1.6 minutes of pictures with the one DSP decoder for every CIC: 33 to 37 pictures a second for most of it, no decode errors, no crash; 1 USB hang, CarPlay was back after about 23 seconds |
 | **2026.12.25.2** | Balanced | 2 sessions, 2.4 minutes, new Settings menu: 26 to 29 pictures a second in motion, 0 USB hangs |
 | **2026.12.25** | Balanced, Sharp | 3 sessions, 1.7 minutes: Connect, changing the picture mode and the driver's side worked, 0 USB hangs |
@@ -145,11 +146,15 @@ If you cannot accept losing the radio, navigation and menus until the unit is re
 4. **Leave Auto-open off** (it is off by default) until CarPlay has worked several times by hand.
 5. **Try it parked:** restart the CIC once or twice, then open CarPlay, before you drive.
 
-**If the CIC keeps restarting:**
+**If the CIC keeps restarting, or its menu does not come up:**
 
-1. Unplug the iPhone, the CarPlay stick and any dongle, and let it restart once more without them.
-2. If the menu comes up, even briefly, plug in the recovery stick as soon as it does, and leave it in over a few restarts. It removes CarPlay and
-   restarts the CIC once. This is the way we would try; it is untested in a loop, because the CIC only reads the stick once it has started far enough.
+1. Unplug the iPhone, the CarPlay stick and any dongle, and let it restart up to six times. CarPlay's [loop guard](cpl/README.md#the-loop-guard) should switch CarPlay
+   off after 2 to 5 failed starts. If it stays on without a menu, restart it yourself that often (usually by holding the volume knob for about 30 seconds). The guard is new in 2026.12.26.12 and has been tried only in an emulator. If the menu stays, you are done: CarPlay is off until you install it again.
+2. If not: **keep the recovery stick in your hand and wait until about 40 seconds after the CIC starts, then plug it in.** The CIC starts the program that reads
+   the stick only after about 36 seconds. A stick that is already in at that moment was ignored in our car. If nothing happens within 15 seconds, pull it
+   out and plug it in again. If the CIC restarts first, pull the stick out and repeat. The stick removes CarPlay and restarts the CIC once.
+   Tested in an emulated CIC only: [what works and what does not](cpl/README.md#recovery-from-a-restart-loop).
+   **If the CIC restarts sooner than about 50 seconds after it starts, the stick cannot help.**
 3. If that does not help, the plugin has to be removed by someone with access to the unit, or the CIC reprogrammed. The installer does not
    change BMW's own HmiMain, DSP image or boot software.
 
