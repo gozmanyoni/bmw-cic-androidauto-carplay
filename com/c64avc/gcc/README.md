@@ -8,7 +8,8 @@ A feasibility study that became a working build. **It has run in one car, for a 
 **Yes, without anything from TI.** GCC and binutils build the blob, and the loops GCC cannot pipeline are in `kernels/`,
 written by us. In the simulator the result is bit-exact and, with estimated cache misses, a little faster than TI's build:
 0-6 % without weighted prediction, about 30 % with it; the picture conversion 2 % (widened) and 8 %. The version before
-this one ran in the car and was no faster than TI's; **this one has not run in a car yet**. Until one has had a long drive,
+this one ran in the car and was no faster than TI's. This one [ran there too](#in-the-car), for about a minute and a half: the
+conversion is faster than TI's, the decoding about the same. Until one has had a long drive,
 CI should reuse prebuilt TI blobs.
 
 "Cycles" here come from a simulator. It has the core's rules and, with `-c`, a rough model of the caches: good for
@@ -172,9 +173,22 @@ picture (`avc: dk`), 800x320; windows that span a change of mode are left out. D
 So about the same for ordinary pictures, slower for the largest (7-17 %) and in the conversion (about 10 %). The gain with
 weighted prediction in the simulator does not show. Sharp has no comparable TI session.
 
+**The present version** (commit 6540c24, blob fnv 0xfcafe363), 2026-12-26, the same car, about 25 s in Sharp and 60 s in Balanced,
+against the version before it, logged minutes earlier. No decode errors, no dropped or wrong pictures. 800x320:
+
+| Blob | < 3 KB | 3-8 KB | 8-30 KB | >= 30 KB | Conversion with widening | Shown/s |
+| --- | --- | --- | --- | --- | --- | --- |
+| GCC, version before, same day | 6.0 | 7.9 | 14.9 | 29.5 | 7.5 | 26.5 |
+| GCC, present | 5.5 | 7.6 | 14.7 | 28.8 | 5.7 | 27.3 |
+
+The conversion takes 23 % less time than before, and 7-16 % less than in two TI sessions (6.2 and 6.9 ms). Decoding at equal
+coded size is about 3 % faster than before (the simulator said 10 %) and about 4 % slower than TI's long session. That
+rests on four windows of 300 pictures, so it is not a sure difference. Sharp: too few pictures to say; its conversion 3.9 ms, 4.1
+to 4.4 before. Pictures a second depend on what the phone sends.
+
 ## Not tested
 
-- **The present version in a car**, long playback, and any other car or DSP image.
+- Long playback, and any other car or DSP image.
 - The cache model's costs are round guesses, the size of the L2 cache is an assumption, and SDRAM traffic of the QDMA and memory
   bank conflicts are not in it. It gave the right sign for the conversion (slower than TI's, as the car showed).
 - In the simulator, the shim's own entry points, the video output (`rgbout.c`, `pcim.c`), the clock block and calls into the car's image:
@@ -186,7 +200,7 @@ weighted prediction in the simulator does not show. Sharp has no comparable TI s
 
 ## What is left
 
-1. A car test of this version, then a longer one: the same route with both blobs, long playback, and each supported DSP image that can be reached.
+1. A longer car test: the same route with both blobs, long playback, and each supported DSP image that can be reached.
 2. Run the shim's entry points and the output path in the simulator or on the emulator.
 3. Bound the longest stretch with interrupts off in GCC's own code.
 4. Fedora may remove old package builds, so keep a built tools image rather than installing at each CI run.
