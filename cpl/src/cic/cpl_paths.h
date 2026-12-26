@@ -11,7 +11,7 @@
  * day on, N 2 or higher; nothing compares it): logged at start (libcicplay, CPPlugin), sent to the phone as the accessory's firmware version, written to
  * the stick's VERSION by cpl/tools/build.py (the installer's first line). Set
  * it for every stick. */
-#define CPL_VERSION "2026.12.26.9"
+#define CPL_VERSION "2026.12.26.10"
 #define CPL_DIR                                                                \
   "/mnt/hbdebug/cpl" /* HDD: binaries + MFi identity (installer) */
 #define CPL_LOGS_ON CPL_DIR "/logs.on" /* exists = logging enabled */

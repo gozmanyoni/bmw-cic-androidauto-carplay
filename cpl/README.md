@@ -148,11 +148,12 @@ The line `USB session end:` in `cicplay.log` (and `so far:` every 5 minutes) has
 second, the CPU load, the minutes of streaming and the number of hangs. `USB at ... speed:` has the KB/s in and out every 5
 seconds.
 
-If the controller stops (`USB hangs` in `cicplay.log`), CarPlay tries to go on without ending the session (since 2026.12.26.8, not
-seen to help: in its one try in a car the iPhone left the bus after the signal): the controller is reset without its ports, and the iPhone's port gets USB's wake-up signal. The log says `the iPhone's
-wake-up was given` or `NOT WOKEN` and why, then `DATA MOVES` and `USB moves again` if it helped. Earlier attempts without the
-wake-up got the controller running 6 times, but the iPhone did not answer. If no data moves, the session ends and CarPlay
-connects again.
+If the controller stops (`USB hangs` in `cicplay.log`), CarPlay switches the controller's list of transfers off and on once,
+without ending the session. A hang that shows in the controller's registers and lists as all recorded ones did is acted on
+after about 0.4 seconds, any other after two. If it does not take up its work again, or no data moves within 2.5 seconds after
+it did, the session ends and CarPlay connects again. In cars no attempt within the session has got a hang going again, also not
+resetting the controller and waking the iPhone (2026.12.26.8 and .9: the iPhone left the bus, and it took 61 s until CarPlay ran again), so
+nothing more is tried.
 
 If that does not help (`the USB link is dead`), the session ends and the next Connect, automatic
 or not, shows "Restarting USB..." while it switches the phone's port off and on, a second time for longer if needed

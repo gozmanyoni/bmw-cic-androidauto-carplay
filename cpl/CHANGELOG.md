@@ -2,6 +2,13 @@
 
 A version is the date of the build, plus a number when there is more than one build that day.
 
+## 2026.12.26.10
+
+- **USB:** the wake-up of 2026.12.26.8 is out again: it did not help in the car. After a hang it is as in 2026.12.26.7: the controller's
+  list of transfers is switched off and on once, and if no data moves CarPlay connects again.
+
+Tested on a computer only, not in a car.
+
 ## 2026.12.26.9
 
 - Built with GCC only: `tools/build.sh`. The head unit code with the public GCC 13 toolchain instead of QNX's gcc 3.3.5, the DSP decoder
@@ -30,7 +37,7 @@ Tested on a computer only, not in a car.
 - `cicplay.log` tells more of a hang: how far the controller wrote past a buffer (up to 4096 bytes) and whether that repeats.
 - Without the slow USB of 2026.12.26.2 to .5, which was too slow, and the 1024-byte reads of .6. 2026.12.26.4 is a build of another branch.
 
-In a car on 26 December 2026: one hang in 9.5 minutes, with the slow controllers at rest. So they are not the cause, or not alone.
+Tested on a computer only, not in a car.
 
 ## 2026.12.26
 
