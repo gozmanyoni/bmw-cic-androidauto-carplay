@@ -2,6 +2,16 @@
 
 A version is the date of the build, plus a number when there is more than one build that day.
 
+## 2026.12.26.7
+
+- **USB, a trial against the hangs:** the USB chip's two slow controllers, which the CIC lets run all the time, rest while an
+  iPhone is connected.
+- **USB:** reads of up to 16384 bytes again. Smaller ones (2048, and 1024 in 2026.12.26.6) did not keep it from hanging.
+- `cicplay.log` tells more of a hang: how far the controller wrote past a buffer (up to 4096 bytes) and whether that repeats.
+- Without the slow USB of 2026.12.26.2 to .5, which was too slow, and the 1024-byte reads of .6. 2026.12.26.4 is a build of another branch.
+
+Tested on a computer only, not in a car.
+
 ## 2026.12.26
 
 - **Picture:** when the CIC's graphics turn out not to be able to stretch Balanced or Smooth, the video memory reserved for it

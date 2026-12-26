@@ -75,10 +75,6 @@
 #define OUT_AGAIN_MS 250
 #define OUT_STOOD_MS 1000                /* a round takes 0.4 s at most: over that this process stood still */
 #define OUT_SURE_MS 2000
-/* The largest bulk IN transfer, NCM and usbmux: also the smallest NTB size a host may ask for.
- * One full-size frame makes an NTB of three full packets and a short one; the recorded hangs all came with a transfer of
- * four full packets or more. */
-#define CP_USB_SMALL_IN 2048
 #define ABORT_WAIT_MS 1000
 /* The controller has stopped and has taken up its work again (unstick; if it has not, nothing is waited for): how long
  * after it data has to move, the phone may be slow, how much longer the
@@ -192,7 +188,6 @@ static volatile unsigned g_outs[2];         /* completed bulk OUT: NCM, usbmux (
 static int64_t g_out_since[2];              /* under g_mx: since when a write is out, as g_outs; 0: none */
 static int64_t g_stalled_at;                /* under g_mx: when a write that had been out for STALL_MS ended with an error */
 static unsigned g_hangs, g_moved;           /* under g_mx: hangs, and those that ended with data moving again */
-static size_t g_in_size;                    /* CP_USB_SMALL_IN; 0 before the first session */
 static volatile uint32_t g_in_bytes[2], g_out_bytes[2];   /* NCM, usbmux; each by one thread at a time */
 
 static pthread_mutex_t g_cb_lock = PTHREAD_MUTEX_INITIALIZER;   /* held while arrived runs */
@@ -449,7 +444,7 @@ static void in_log_text(const struct in_log *l, uint32_t now, char *out, size_t 
  *
  * And before each transfer a mark at the start of each 512 bytes (a high-speed packet) of its buffer: at a hang, or after
  * an overrun, the ones that are gone show which of these blocks the controller has written, in each buffer. */
-#define IN_GUARD 1024
+#define IN_GUARD 4096                       /* in cars all of 1024 was written over */
 #define BLOCK 512
 #define BLOCK_WORD(i) (0xc35aa5c3u ^ (uint32_t)(i) * 0x01010101u)
 #define GUARD_WORDS (IN_GUARD / 4)
@@ -565,6 +560,23 @@ static unsigned guard_check(struct guard *g)
         cp_hangrec(CP_LOG_ERROR, TAG, "%s buffer %d: OVERRUN, the controller wrote past the end of the buffer: %u of %u "
                                       "guard bytes, changed from offset %u to %u; 512-byte blocks written: %s", g->name,
                    g->nth, end, IN_GUARD, first, end - 1, blocks);
+    /* Is it the same as what is in the buffer, or as the packet before, or one value: garbage of the controller's? Told
+     * without the bytes, which may be the phone's. */
+    if (g_overruns <= 20) {
+        const volatile uint32_t *b = (const volatile uint32_t *)(const volatile void *)((const volatile uint8_t *)at - g->size);
+        char sums[(IN_GUARD / BLOCK + 4) * 9 + 1];
+        size_t n = 0;
+        int k, w;
+        for (k = -4; k < IN_GUARD / BLOCK; k++) {
+            const volatile uint32_t *p = k < 0 ? b + (k + 4) * (BLOCK / 4) : at + k * (BLOCK / 4);
+            uint32_t sum = 0;
+            for (w = 0; w < BLOCK / 4 && (k >= 0 || (unsigned)(k + 5) * BLOCK <= g->size); w++)
+                sum = (sum << 5 | sum >> 27) ^ p[w];
+            n += (size_t)snprintf(sums + n, sizeof(sums) - n, " %08x", (unsigned)sum);
+        }
+        cp_hangrec(CP_LOG_INFO, TAG, "%s buffer %d: checksums of its first four 512-byte blocks, then of the guard's:%s",
+                   g->name, g->nth, sums);
+    }
     guard_fill(at);
     return end;
 }
@@ -2072,6 +2084,7 @@ static void u_free(struct cp_usb *b)
     struct qusb *u = (struct qusb *)b;
     xfer_close(u->in);
     xfer_close(u->out);
+    cp_ohci_rest(0);                     /* before any recovery: the port's or io-usb's */
     if (u->mq)
         q_put(u->mq);
     q_put(u->q);
@@ -2361,8 +2374,7 @@ static struct cp_usb *finish_open(struct qdev *q, const struct cfg_info *f,
     if (!u)
         goto fail;
     u->q = q;
-    g_in_size = CP_USB_SMALL_IN;
-    LOGI(TAG, "%s speed: bulk IN transfers of up to %d bytes", f->mux_in.mps < 512 ? "full" : "high", (int)g_in_size);
+    LOGI(TAG, "%s speed: bulk IN transfers of up to 16384 bytes", f->mux_in.mps < 512 ? "full" : "high");
     g_outs[0] = g_outs[1] = 0;
     g_in_log[0].n = 0;                   /* else the last session's, if NCM does not start */
     pthread_mutex_lock(&g_mx);
@@ -2381,7 +2393,6 @@ static struct cp_usb *finish_open(struct qdev *q, const struct cfg_info *f,
     u->in->log = &g_in_log[1];
     u->in->log->n = 0;
     u->out->outs = &g_outs[1];
-    u->base.read_size = g_in_size;
     u->base.write = u_write;
     u->base.read = u_read;
     u->base.free = u_free;
@@ -2416,7 +2427,6 @@ static struct cp_usb *finish_open(struct qdev *q, const struct cfg_info *f,
         if (strlen(mac) < 12 || parse_mac(mac, n->base.phone_mac) != 0)
             LOGW(TAG, "NCM: no usable iMACAddress (index %d, %u characters)", f->mac_index, cp_log_len(mac));
         n->base.max_segment = f->max_segment ? f->max_segment : 1514;
-        n->base.in_size = g_in_size;
         n->base.control = n_control;
         n->base.start = n_start;
         n->base.write = n_write;
@@ -2634,6 +2644,7 @@ struct cp_usb *cp_usb_qnx_open(int64_t deadline_ms, int (*cancelled)(void), stru
                             cp_ehci_log("at the start");    /* what a good one looks like */
                             cp_ehci_log_chip("at the start");
                             cp_ehci_pci_stock();            /* no bulk transfer is out yet */
+                            cp_ohci_rest(1);
                             (void)cp_iousb_restartable();   /* logs whether a hang could end in a restart */
                         }
                         conn_put();
@@ -2755,7 +2766,7 @@ void cp_usb_qnx_counts(struct cp_usb_qnx_counts *c)
     c->hangs = g_hangs;
     c->moved = g_moved;
     pthread_mutex_unlock(&g_mx);
-    c->mux_read = g_in_size ? (unsigned)g_in_size : 16384;
+    c->mux_read = 16384;
 }
 
 int cp_usb_qnx_apple_present(void)

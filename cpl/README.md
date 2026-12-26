@@ -162,6 +162,16 @@ register `6C`, which does nothing here; and two PCI settings (cache line size 32
 minutes with them, one in 3.2 minutes with the CIC's own, too few to compare, but not a cure, so they are left as the CIC
 has them. In the hang with them the controller wrote 512 bytes past the end of a receive buffer.
 
+In drives on 26 December 2026 it stopped 7 times in 27 minutes (2026.12.26, reads of 2048 bytes) and 4 times in 8 minutes (2026.12.26.6, 1024 bytes),
+once before CarPlay had begun, with next to nothing on the cable. There the controller wrote 2048 bytes or more
+where the iPhone sends replies of about 80. So neither bandwidth nor the size of the reads is the cause, nor is the charging current (it
+hung with 0 mA offered, too, with 2026.12.16). Since 2026.12.26.7 the reads are 16384 bytes again, as at first.
+
+Also since 2026.12.26.7, a trial: the chip's two slow controllers (OHCI) rest while an iPhone is connected. The CIC lets them
+run without a break, and each then writes to memory every millisecond through the same chip, even with nothing connected. Whether
+that disturbs the fast one, a long drive has to show. `OHCI 0 to rest: done ... frames stand` in `cicplay.log` says that it
+worked. A slow USB device plugged into the other port during a session works only after it.
+
 The line `USB session end:` in `cicplay.log` (and `so far:` every 5 minutes) has the speed, the data and the transfers per
 second, the CPU load, the minutes of streaming and the number of hangs. `USB at ... speed:` has the KB/s in and out every 5
 seconds.
