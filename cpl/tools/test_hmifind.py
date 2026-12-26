@@ -369,7 +369,7 @@ def main():
                 assert base is None or base == line.split('|')[1], (case, line)     # another copy, the same callee
                 right += 1
         print(f'altered copies: {len(cases)}, refused {refused}, right {right}, wrong 0')
-        cut = [len(d) // 3, len(d) - 4096, ds[1] + 100]
+        cut = [len(d) // 3, ds[1] + ds[4] - 4, ds[1] + 100]     # a file from the flash can end in padding
         for c in cut:
             (tmp / 'cut').write_bytes(d[:c])
             assert run('check', tmp / 'cut')[0] == 1

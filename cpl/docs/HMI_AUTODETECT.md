@@ -53,21 +53,31 @@ implied by the constructor). A function that starts, is used and is as long as b
 
 ## What was measured
 
-- **B1107-501-1123S (Build 46)**, the only HmiMain at hand: all 34 found. Of the 32 that the tables have, 31 are the same; one is another copy of the same code.
-  The signatures are not from this build, but the rules were written while looking at it: not a blind test.
-- Altered copies of it (583): 148 refused, 435 right, 0 wrong. Moved copies: 3 of 3 right; with a changed distance: 3 of 3 refused.
-- **The other 21 listed builds: not measured**, their HmiMain is not at hand. From the tables alone, 20 builds fit the 13 distances;
-  B1003-500-0947B and B0909-500-0920E have another layout and are refused.
-- **B0903-500-0846A (2008, DSP image 2021600)**, from [wdijahah/bmw-cic-mmi#316](https://github.com/wdijahah/bmw-cic-mmi/issues/316), never seen
-  while the rules were written: both halves refused it. It cannot run CarPlay whatever is found: this HmiMain does not use
-  `libAppFramework.A.so`, which loads plugins. Its CIC needs a software update.
+HmiMain and DSP images from the issues of [wdijahah/bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi/issues), on a computer:
+
+| HmiMain | Listed | HmiMain search | DSP image |
+|---|---|---|---|
+| **B1203-490-1203A** (Build 100, #62) | **no** | **all 34 found** | found, the same file as the 1123 builds' |
+| B1107-501-1123L, 1123O, 1123Q (#138, #106, #157) | yes | all 34 found, as their tables | found, as its table |
+| B1107-501-1123S | yes | all 34 found, as its table | found, as its table |
+| B1003-500-0947B, B0909-500-0920E (#33, #243) | yes, another layout | refused | 0920E: refused; 0947B: no image attached |
+| B0903-500-0846A, 0851A, B1008-515-0831B, B1108-520-0835C (#316, #89, #225, #217) | no | refused | refused |
+
+- The signatures come from 9283417A (1123L's table) and the rules were written while looking at 1123S. All the others are blind; nothing was changed for them.
+- **1203A has no table to compare with.** Checked in other ways: its 27 functions are instruction for instruction those of 1123Q; the data addresses
+  are loaded by the same code or carry the class's symbol; `aa/tools/hmi_profile.py` gives the same for the 24 it can resolve and no other.
+- "As their tables": one of the 32 addresses in the tables can be another copy of the same code.
+- The four of 2008 and early 2009 cannot run CarPlay whatever is found: their HmiMain does not use `libAppFramework.A.so`, which loads plugins. They need
+  a software update.
+- Altered copies (583 of each of the five that are found): 148 refused, 435 right, 0 wrong, each. Moved copies: 3 of 3 right; with a changed distance: 3 of 3 refused.
+- The other listed builds are not measured. From the tables alone, 20 of the 22 fit the 13 distances, all but 0947B and 0920E.
 - **In an emulator** that runs a CIC's own software, with this HmiMain taken off CarPlay's lists:
   - the search in the running HmiMain takes under a second and gives the same file as on a computer;
   - nothing found is used at the start. Connect finds the HMI thread's unit and its executor, a job runs through it, the session begins
     and the mark goes from "trying" to "ran". It ends there: no phone, no MFi identity, no sound hardware;
   - with one address changed to a wrong one on purpose (the file otherwise valid), Connect ends HmiMain and the CIC restarts once.
     After that Connect is refused, HmiMain goes on running and there is no second restart. The mark also stays through a new install.
-- **Not proven anywhere:** picture, sound, camera and release with found addresses; a real unlisted build that is accepted; any car. Whether
+- **Not proven anywhere:** picture, sound, camera and release with found addresses; the search on an unlisted CIC itself (1203A was read from a file); any car. Whether
   the recovery stick works while HmiMain crashes at every start is not tested either.
 
 `python3 cpl/tools/test_hmifind.py HmiMain` repeats this for any HmiMain (`tools/extract_fs0.py`); a listed one is compared with its table.
