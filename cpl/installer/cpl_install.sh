@@ -26,7 +26,7 @@ CPL_MENU="settings.txt logs.on autostart.off"
 CPL_MENU_OLD="maxfps.txt drive.txt charge.txt offdelay.txt popups.on name.txt"
 # Switch files the stick sets. buttons.txt (button remappings) only if the car has none: the car's own stays.
 CPL_SET_ONLY="buttons.txt"
-CPL_SWITCHES="nosvs.on"
+CPL_SWITCHES="nosvs.on quickrec.off"
 [ -f "$USB/CPLSET/switches.list" ] && CPL_SWITCHES="$CPL_SWITCHES $(cat "$USB/CPLSET/switches.list")"
 # Switch files of the test builds. No code reads them any more: exactly these are removed from the car, and one still on the
 # stick is not installed. (maxfps.txt is in CPL_MENU_OLD: CarPlay makes a picture mode of it, then deletes it.)

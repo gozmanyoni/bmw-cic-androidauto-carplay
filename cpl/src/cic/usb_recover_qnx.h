@@ -33,8 +33,10 @@ int cp_ehci_async_stuck(int early);
  * the SOFs gone for well under 3 ms. moved (may be NULL) is asked before it and every 5 ms for up to 200 ms after
  * it: 1 = data has moved since the call, 0 = not yet, -1 = the phone is gone or a transfer ended with an error (then
  * nothing more is done). Logged with the port's register over that time, also into an open hang record.
+ * reset: if the list off and on does not help, a light reset (LHCRST) comes next, the first step of the quick recovery
+ * (usb_qnx.c). It gets the controller going, not the session: the phone leaves the bus and comes back by itself.
  * 1 = it took up what waited, or data moves, 0 = neither, -1 = not tried (nothing was changed). */
-int cp_ehci_fast_unwedge(int (*moved)(void *user), void *user);
+int cp_ehci_fast_unwedge(int reset, int (*moved)(void *user), void *user);
 
 /* Once per process: puts the controller's PCI cache line size and latency timer back to the CIC's (00, 20) if it still has
  * the test values (08, 80) of an earlier version whose process was killed. Else nothing is written. Logged if so. */
@@ -54,7 +56,8 @@ int cp_ehci_connected(void);
 int cp_ehci_port_owned(void);
 
 /* Takes the power from the EHCI ports with something on them for off_ms: io-usb should report the phone removed and
- * then inserted. 0 = switched off and on, -1 = not possible. */
+ * then inserted. With nothing on any, the port that had the phone at the last light reset of cp_ehci_fast_unwedge(), once:
+ * it may have left the bus and not come back. 0 = switched off and on, -1 = not possible. */
 int cp_ehci_port_cycle(int off_ms);
 
 /* Reads the program and command line of the running io-usb and looks whether it could be started with them again

@@ -125,9 +125,10 @@ after that the car's own stay, whatever the stick has. The other files are for e
 | `buttons.txt` | see [Button remapping](#button-remapping-cplsetbuttonstxt) |
 | `phone.png`, `phone.default` | your own icon on the Phones page, and back to the default: see [Your own icon](#your-own-icon-cplsetphonepng) |
 | `nosvs.on` | see [Troubleshooting](#troubleshooting) |
+| `quickrec.off` | no quick recovery after a USB hang, only the port's power off and on, as in 2026.12.26.14: see [Troubleshooting](#troubleshooting) |
 | `findhmi.on` | **experimental, never tried in a car:** on an HmiMain that is not listed, look for its addresses. See [HMI_AUTODETECT.md](docs/HMI_AUTODETECT.md) first |
 
-A switch file removed from the stick (`nosvs.on`, `findhmi.on`) is removed from the car at the next install; `buttons.txt` is only
+A switch file removed from the stick (`nosvs.on`, `quickrec.off`, `findhmi.on`) is removed from the car at the next install; `buttons.txt` is only
 installed if the car has none, and `phone.png` is only ever set.
 A `switches.list` on the stick names further switch files it manages.
 
@@ -172,13 +173,17 @@ If the controller stops (`USB hangs` in `cicplay.log`), CarPlay switches the con
 without ending the session. A hang that shows in the controller's registers and lists as all recorded ones did is acted on
 after about 0.4 seconds, any other after two. If it does not take up its work again, or no data moves within 2.5 seconds after
 it did, the session ends and CarPlay connects again. In cars no attempt within the session has got a hang going again, also not
-resetting the controller and waking the iPhone (2026.12.26.8 and .9: the iPhone left the bus, and it took 61 s until CarPlay ran again), so
-nothing more is tried.
+resetting the controller and waking the iPhone (2026.12.26.8 and .9: the iPhone left the bus, and it took 61 s until CarPlay ran again).
 
-If that does not help (`the USB link is dead`), the session ends and, while it does, the phone's port is switched off and on.
+So the next step is for the next session, not for this one: the quick recovery resets the controller at once (its light reset, without
+the port's power). The iPhone leaves the bus and should come back by itself about a second later; while the old session is still being closed it is
+asked for its CarPlay mode and held for the next Connect, which starts as soon as the old picture is closed. If it does not get that
+far, what follows is done as before. `quickrec.off` turns the quick recovery off.
+
+If that does not help either (`quick recovery given up`, with the reason), or is off, the session ends and, while it does, the phone's port is switched off and on.
 The next Connect, automatic (3 s after the session's end) or not, shows "Restarting USB..." while it waits for the iPhone, and
 switches the port a second time for longer if needed (up to about half a minute). Once the picture is back, one line in
-`cicplay.log`, `USB recovery:`, tells how long it all took and each part of it. Only then does it restart the CIC's USB driver `io-usb`, and only if the driver's program can
+`cicplay.log`, `USB recovery:`, tells how long it all took, each part of it, and at its end which way it went and why. Only then does it restart the CIC's USB driver `io-usb`, and only if the driver's program can
 be opened: on some CICs `/sbin/io-usb` cannot be opened once the CIC runs, and ending it left USB dead, the CIC's own
 iPod function included. Whether it could be restarted is logged at each wired session's start (`could be started again` /
 `could not be started again`). If none of this helped, the status says one of two things. "Replug the iPhone, or

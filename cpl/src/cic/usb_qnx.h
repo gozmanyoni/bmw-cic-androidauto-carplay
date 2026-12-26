@@ -31,12 +31,16 @@ int cp_usb_qnx_apple_present(void);
 int cp_usb_qnx_dead(void);
 /* The session has let go of its phone. If USB hung, the port goes off and on now, on a thread, not only in the next
  * cp_usb_qnx_open(), which waits for what is left of it. Until the phone is back (7 s at most) it counts as present and the
- * link as dead, and its return is not told to the watch: nobody plugged it in. */
+ * link as dead, and its return is not told to the watch: nobody plugged it in.
+ * If the hung session had got the controller going (the quick recovery, off with CPL_QUICKREC_OFF), the thread first waits
+ * for the phone to come back without that, asks it for its CarPlay mode and holds it for the next cp_usb_qnx_open(). Only if
+ * it does not come back the port goes off and on. */
 void cp_usb_qnx_closed(void);
 /* A step of the recovery after a hang, if there is one going on: with the first picture its log line comes. */
 void cp_usb_qnx_mark(enum usb_rec_step step);
 /* How USB hung in the last session, 0 if not: 1 = cp_usb_qnx_dead(), 2 = and the phone was reported removed then, at the
- * hang or within 10 s of the attempt to get the controller going. Until the next cp_usb_qnx_open(). */
+ * hang or within 10 s of the attempt to get the controller going. 3 = the quick recovery is at work or holds the phone
+ * ready; it becomes 1 if that gives up. Until the next cp_usb_qnx_open(). */
 int cp_usb_qnx_hung(void);
 /* Is anything on a USB port, by the controllers' registers, whether io-usb lists it or not? Also 1 if not known. */
 int cp_usb_qnx_plugged(void);

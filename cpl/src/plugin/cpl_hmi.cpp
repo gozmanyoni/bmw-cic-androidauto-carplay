@@ -5723,6 +5723,7 @@ static int ao_settled(long armed, long usb_ms) {
     return (unsigned long)(now - usb_ms) >= (unsigned long)CPL_AUTO_SETTLE_MS && (unsigned long)(now - armed) >= (unsigned long)CPL_AUTO_ARMED_MS;
 }
 static void ao_wait(int for_usb, int for_settle, long armed, long usb_ms) {
+    if (g_usb_again == 3 && (unsigned long)(mono_ms() - g_usb_again_ms) < (unsigned long)CPL_AUTO_COOLDOWN_MS) { struct timespec t = {0, CPL_USB_AGAIN_LOOK_MS * 1000000L}; nanosleep(&t, 0); return; }
     if (!for_usb && !for_settle) { sleep(1); return; }
     for (int i = 0; i < 5; ++i) {
         struct timespec t = {0, 200000000}; nanosleep(&t, 0);
@@ -5816,6 +5817,11 @@ static void hmi_ao_loop(volatile int* quit_flag) {
         int again = g_usb_again;
         if (again && !g_cp_polling && !g_ao_running) {
             long now = mono_ms();
+            /* The quick recovery (3) may have given up since: then the wait is the usual one. */
+            if (again == 3 && g_cp_usb_hung && (again = g_cp_usb_hung()) != 3) {
+                if (!again) again = 1;
+                g_usb_again = again; clog_val("USB hang: quick recovery over, going on as (1 port switched, 2 phone back)", again);
+            }
             if (again == 2 && (!g_cp_usb_plugged || !g_cp_usb_plugged())) plugged_ms = 0;
             else if (!plugged_ms) plugged_ms = now;
             int go = cpl_usb_again_go(again, now - g_usb_again_ms, plugged_ms ? now - plugged_ms : -1,
