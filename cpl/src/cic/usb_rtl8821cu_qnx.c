@@ -615,8 +615,12 @@ static const uint8_t g_cd_eject[6] = {0x1b, 0, 0, 0, 0x02, 0};    /* Start Stop 
 #include <devctl.h>
 #include <dirent.h>
 #include <fcntl.h>
+#ifdef CPL_UBIS
+#include "ubis_qnx.h"
+#else
 #include <sys/cpt.h>
 #include <sys/dcmd_cam.h>
+#endif
 #include <unistd.h>
 
 #define UMASS_DIR "/dev/umass"

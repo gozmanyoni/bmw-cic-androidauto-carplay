@@ -35,6 +35,22 @@ The stick is `out/usb/` (copy its contents to the root of a FAT32 stick); `out/c
 without the MFi identity, and `out/cic_cpl-recovery.zip` is a stick that uninstalls CarPlay. `--no-blob` builds
 without the DSP decoder blobs (the TI tools are then not needed).
 
+### With GCC 13 instead of the QNX SDK (optional)
+
+`CPL_UBIS=1` builds with the public [ubis/qnx6-sh4-toolchain](https://github.com/ubis/qnx6-sh4-toolchain) (GCC 13), which needs no
+QNX licence. It is expected in `/opt/qnx6-sh4`, as in its container image. Without `CPL_UBIS=1` the build uses QNX's gcc 3.3.5 as before.
+The DSP decoder still needs the TI tools, so this builds a stick without it, in `cpl/out/usb/`:
+
+```bash
+docker run --rm --platform linux/amd64 -v "$PWD:/cic-repo" -v /path/to/icons:/icons:ro -w /cic-repo \
+    -e CPL_UBIS=1 -e ICONS_DIR=/icons \
+    ghcr.io/ubis/qnx6-sh4-toolchain@sha256:84d34bde358ae10334d38c4f8dbef62e87d48dbfb03b9d2bb9088d48e932ad7a \
+    python3 cpl/tools/build.py --no-blob
+```
+
+Experimental: a build from this repository with GCC 13 has not run in a car yet. `build.py` refuses a stick whose files
+name the repository's directory, so mount it under a name that is in no source file (`/src` is).
+
 ## Supported HmiMain builds
 
 | HmiMain build                             | Date       | DSP image | Status |

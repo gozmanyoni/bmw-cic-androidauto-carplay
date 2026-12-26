@@ -69,6 +69,9 @@
 #include <sys/syspage.h>
 
 #include <hw/pci.h>
+#ifdef CPL_UBIS
+#include "ubis_qnx.h"
+#endif
 #endif
 
 #if defined(__QNXNTO__) || defined(CP_IOUSB_HOST_TEST) || defined(CP_EHCI_HOST_TEST)

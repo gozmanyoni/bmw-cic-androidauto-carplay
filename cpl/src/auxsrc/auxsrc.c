@@ -43,6 +43,9 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef CPL_UBIS
+#include "ubis_qnx.h"
+#endif
 
 #define MAX_MAPS 2048
 #define AUXSRC_PRIO 11
