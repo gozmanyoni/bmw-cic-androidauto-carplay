@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Performance and fixes from upstream's 1.1.4 (PR 147)
+
+- Received data is decrypted straight from the USB buffer, with an SH-4 assembler
+  AES-GCM kernel. It is checked against mbedTLS at the first use; if it does not match,
+  the C code is used. `AA GCM receive kernel:` in the log says which one runs.
+- Video frames are put together directly in the shared ring; no extra copy of the first picture.
+- `aadsp` passes the handle itself to `dspipc_destroy`: it was never freed before.
+
+Car-tested by upstream (120 s, no errors or drops), not yet as built from this fork.
+
 ### New features
 
 - **Dutch for CIC language code 8, Polish texts for code 18.** A C13 E9x

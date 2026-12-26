@@ -1,5 +1,6 @@
 """Compare start codes and test the production AVC ring across its cached NAL limit."""
 from pathlib import Path
+import os
 import subprocess
 import tempfile
 
@@ -120,6 +121,6 @@ int main(void) {
 """
 with tempfile.TemporaryDirectory() as tmp:
     exe=Path(tmp)/'video.exe'
-    subprocess.run(['gcc','-O2','-pthread','-static','-I',src,'-x','c','-','-o',exe],cwd=tmp,input=code.encode(),check=True)
+    subprocess.run(['gcc','-O2','-pthread',*(['-static'] if os.name == 'nt' else []),'-I',src,'-x','c','-','-o',exe],cwd=tmp,input=code.encode(),check=True)
     subprocess.run([exe],check=True)
 print("PASS 524288 start-code comparisons and 1..65 NALs including SPS/PPS and IDR")

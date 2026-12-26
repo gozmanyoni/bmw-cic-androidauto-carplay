@@ -157,7 +157,7 @@ with TemporaryDirectory() as tmp:
            if f.name not in ('net_sockets.c', 'timing.c')]
     cfg = root / 'src/libcicaa'
     # The project config has no platform entropy: the test seeds the DRBG itself.
-    subprocess.run(['gcc', '-std=c99', '-O2', '-w', '-static', '-I' + str(cfg), '-I' + str(m / 'include'),
+    subprocess.run(['gcc', '-std=c99', '-O2', '-w', *(['-static'] if os.name == 'nt' else []), '-I' + str(cfg), '-I' + str(m / 'include'),
                     '-I' + str(m / 'library'), '-I' + str(m / 'tests/include'),
                     '-DMBEDTLS_CONFIG_FILE=<cicaa_config.h>', 't.c', str(cfg / 'aa_tls_rx.c'), str(cfg / 'aa_gcm_fast.c'),
                     str(m / 'tests/src/certs.c'), *map(str, lib), '-o', 't.exe'] + (['-lws2_32'] if os.name == 'nt' else []), cwd=t, check=True, capture_output=True)

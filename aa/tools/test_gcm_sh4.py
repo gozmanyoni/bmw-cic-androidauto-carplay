@@ -4,12 +4,13 @@ aa_gcm_blocks_c on mbedTLS key schedules and GHASH tables.
 A host program (mbedTLS + aa_gcm_fast.c) writes the cases: AES-128/256,
 1..5 blocks, aligned and unaligned input and output, random counter and
 GHASH state, and the C kernel's results. The assembler, built with
-ntosh-as, must give the same output bytes, counter and GHASH state, and
+ntosh-as or another SH-4 GNU as (sh4-linux-gnu-, qnx6-sh4's), must give the same output bytes, counter and GHASH state, and
 must not touch memory outside the output and its stack frame.
 """
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -22,6 +23,11 @@ m = Path(os.environ.get('MBEDTLS_DIR', root / 'third_party/mbedtls')).resolve()
 if not (m / 'library/gcm.c').exists():
     raise SystemExit('Set MBEDTLS_DIR to mbed TLS 3.6.7')
 src = root / 'src/libcicaa'
+
+tool = next((p for p in (os.environ.get('SH4_PREFIX'), 'ntosh-', 'sh4-linux-gnu-', 'qnx6-sh4-')
+             if p and shutil.which(p + 'as')), None)
+if not tool:
+    raise SystemExit('No SH-4 assembler: install binutils-sh4-linux-gnu or set SH4_PREFIX')
 
 gen = r'''
 #include <stdio.h>
@@ -65,12 +71,12 @@ with TemporaryDirectory() as tmp:
     lib = [str(m / 'library' / f) for f in ('aes.c', 'gcm.c', 'cipher.c', 'cipher_wrap.c', 'block_cipher.c',
                                             'platform.c', 'platform_util.c', 'constant_time.c')]
     (t / 'g.c').write_text(gen)
-    subprocess.run(['gcc', '-std=c99', '-O1', '-w', '-static', '-I' + str(src), '-I' + str(m / 'include'),
+    subprocess.run(['gcc', '-std=c99', '-O1', '-w', *(['-static'] if os.name == 'nt' else []), '-I' + str(src), '-I' + str(m / 'include'),
                     '-I' + str(m / 'library'), '-DMBEDTLS_CONFIG_FILE=<cicaa_config.h>', 'g.c', *lib,
                     '-o', 'g.exe'], cwd=t, check=True)
     subprocess.run([str(t / 'g.exe')], cwd=t, check=True)
-    subprocess.run(['ntosh-as', '-little', '-o', str(t / 'k.o'), str(src / 'aa_gcm_sh4.s')], check=True)
-    subprocess.run(['ntosh-objcopy', '-O', 'binary', '-j', '.text', str(t / 'k.o'), str(t / 'k.bin')], check=True)
+    subprocess.run([tool + 'as', '-little', '-o', str(t / 'k.o'), str(src / 'aa_gcm_sh4.s')], check=True)
+    subprocess.run([tool + 'objcopy', '-O', 'binary', '-j', '.text', str(t / 'k.o'), str(t / 'k.bin')], check=True)
     code = (t / 'k.bin').read_bytes()
     data = (t / 'cases.bin').read_bytes()
 
