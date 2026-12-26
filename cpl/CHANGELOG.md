@@ -9,7 +9,9 @@ A version is the date of the build, plus a number when there is more than one bu
 - A test: the picture modes offer 25 (Sharp), 40 (Balanced) and 50 (Smooth) pictures a second instead of 20, 30 and 30.
 - Otherwise the same as 2026.12.26.8.
 
-Tested on a computer and in an emulated CIC, not in a car.
+In a car on 26 December 2026, in Balanced, with the DSP image 2363004: it installed and ran two sessions, of 5 minutes each. The first
+ended with a USB hang. The wake-up did not heal it: the iPhone went to sleep as it should, but left the bus right after the wake-up
+signal. It was on the bus again about 51 s after the hang, and CarPlay ran again after 61 s.
 
 ## 2026.12.26.8
 

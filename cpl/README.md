@@ -56,7 +56,7 @@ GitHub builds every push to `main-cpl` too and publishes it as the pre-release
 
 Until 2026.12.26.8 the head unit code was built with gcc 3.3.5 of the QNX SDK, and the decoder with TI's compiler.
 
-- **Head unit code: not run in a car yet.** In an emulated CIC (26 December 2026) it installs, HmiMain loads it and a session starts, as
+- **Head unit code:** run in one car on 26 December 2026, for two sessions of 5 minutes. In an emulated CIC (26 December 2026) it installs, HmiMain loads it and a session starts, as
   far as that goes without an MFi identity. A test program in there gave the same results with the libraries of both compilers: mbed
   TLS's self-tests, ChaCha20-Poly1305, X25519, Ed25519, SRP and Opus bit for bit, AAC-LC and AAC-ELD within 1 of 16 bits. `cicplay.log`
   names the compiler in its first line.
@@ -149,7 +149,7 @@ second, the CPU load, the minutes of streaming and the number of hangs. `USB at 
 seconds.
 
 If the controller stops (`USB hangs` in `cicplay.log`), CarPlay tries to go on without ending the session (since 2026.12.26.8, not
-seen in a car yet): the controller is reset without its ports, and the iPhone's port gets USB's wake-up signal. The log says `the iPhone's
+seen to help: in its one try in a car the iPhone left the bus after the signal): the controller is reset without its ports, and the iPhone's port gets USB's wake-up signal. The log says `the iPhone's
 wake-up was given` or `NOT WOKEN` and why, then `DATA MOVES` and `USB moves again` if it helped. Earlier attempts without the
 wake-up got the controller running 6 times, but the iPhone did not answer. If no data moves, the session ends and CarPlay
 connects again.
