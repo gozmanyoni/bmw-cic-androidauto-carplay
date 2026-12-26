@@ -335,7 +335,7 @@ or when HmiMain ends in order. A note that is still there at the next start mean
 The CIC then starts without CarPlay, and **Apple CarPlay is gone from the menu**. Plugging the install stick in again, best with a version that fixes the
 fault, brings it back. If you only want CarPlay gone, use the recovery stick.
 
-Tried in an emulated CIC with a plugin made to crash on purpose, not in a car: a crash 20 s after the start and one while the plugin is created switched CarPlay off
+Tried in an emulated CIC with a plugin made to crash on purpose, not in a car: crashes 3 s and 20 s after the start, a freeze after 3 s and a crash while the plugin is created switched CarPlay off
 after 5 starts, a crash after 50 s with a crash dump after 2, and the menu then stayed. After a crash while the plugin is created the CIC did not restart by itself: it has
 to be restarted by hand each time (usually by holding the volume knob for about 30 seconds). Installing again brought CarPlay back, and a good start leaves no note.
 
