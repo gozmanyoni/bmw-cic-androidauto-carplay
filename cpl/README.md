@@ -16,6 +16,12 @@ CPL_UBIS=1 ICONS_DIR=/icons python3 cpl/tools/build.py --no-blob --out /cpl-outp
 ```
 
 Tested with `ghcr.io/ubis/qnx6-sh4-toolchain@sha256:84d34bde358ae10334d38c4f8dbef62e87d48dbfb03b9d2bb9088d48e932ad7a`.
+On macOS, or with Docker: `CPL_UBIS=1 ICONS_DIR=/path/to/icons tools/qnx630/build.sh cpl --no-blob` does the same.
+
+In an emulated CIC (26 December 2026) this build installs, HmiMain loads it and a session starts. A test program in there gave the same
+results with the libraries of both compilers: mbed TLS's self-tests, ChaCha20-Poly1305, X25519, Ed25519, SRP and Opus bit for bit, AAC-LC
+and AAC-ELD within 1 of 16 bits. Not run in a car yet. `cicplay.log` names the compiler in its first line.
+
 The loader in QNX 6.3.2 needs page-aligned ELF segments. The GCC 13 build passes
 `-z max-page-size=4096` to SH ld for CPPlugin.so.
 

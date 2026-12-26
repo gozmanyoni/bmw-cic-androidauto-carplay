@@ -226,6 +226,8 @@ class Tool:
     def run(self, tool, args):
         if self.ubis:
             tool = tool.replace('ntosh-', 'qnx6-sh4-').removesuffix('-3.3.5')
+            if tool in ('qnx6-sh4-g++', 'qnx6-sh4-gcc'):
+                args = ['-fno-strict-aliasing'] + args    # gcc 3.3.5 hardly used those rules, and ap_net_lwip.c bends them
             if tool == 'qnx6-sh4-g++':
                 args = ['-std=gnu++98', '-fno-threadsafe-statics', '-DCPL_UBIS'] + args
             if 'src/cic/usb_recover_qnx.c' in args:

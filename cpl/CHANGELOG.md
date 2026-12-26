@@ -2,6 +2,13 @@
 
 A version is the date of the build, plus a number when there is more than one build that day.
 
+## 2026.12.26.9
+
+- The same as 2026.12.26.8, for a build with the public GCC 13 toolchain instead of QNX's gcc 3.3.5: `CPL_UBIS=1 tools/qnx630/build.sh cpl`.
+  Without `CPL_UBIS=1` it is still gcc 3.3.5. `cicplay.log` names the compiler.
+
+Tested on a computer and in an emulated CIC, not in a car.
+
 ## 2026.12.26.8
 
 - **USB, a trial:** when the USB controller hangs, the session is not given up at once. The controller is reset without its ports and the

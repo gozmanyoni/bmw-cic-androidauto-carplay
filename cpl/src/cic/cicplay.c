@@ -1870,7 +1870,7 @@ static void *worker(void *arg)
     pthread_sigmask(SIG_BLOCK, &set, NULL);
 
     log_setup();
-    LOGI(TAG, "=== libcicplay " CPL_VERSION " ===");
+    LOGI(TAG, "=== libcicplay " CPL_VERSION " === (gcc " __VERSION__ ")");
     LOGI(TAG, "picture mode of this session: %s, %dx%d, at most %d pictures/s, %s%s", cpl_plan()->name, cpl_plan()->w, cpl_plan()->h,
          cpl_plan()->fps, cpl_plan()->stretch ? "stretched" : "not stretched",
          cpl_plan()->tvofree ? ", tvofree" : "");

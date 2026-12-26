@@ -4,6 +4,7 @@
 #   tools/qnx630/build.sh                       cpl/tools/build.py (CarPlay)
 #   tools/qnx630/build.sh aa                    aa/tools/build.py (Android Auto)
 #   tools/qnx630/build.sh cpl --no-blob         arguments after the project go to its build.py
+#   CPL_UBIS=1 tools/qnx630/build.sh cpl ...    CarPlay with the public GCC 13 toolchain (cpl/README.md), no QNX SDK needed
 #   tools/qnx630/build.sh shell                 a shell with the toolchain on PATH
 #
 # QNX630_DIR  the tree made by extract_qnx630.py (default ~/qnx630)
@@ -19,11 +20,16 @@ set -e
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 QNX=${QNX630_DIR:-$HOME/qnx630}
 IMAGE=qnx630-sh4
-if [ ! -x "$QNX/host/linux/x86/usr/bin/ntosh-gcc-3.3.5" ]; then
+UBIS=ghcr.io/ubis/qnx6-sh4-toolchain@sha256:84d34bde358ae10334d38c4f8dbef62e87d48dbfb03b9d2bb9088d48e932ad7a
+if [ "${CPL_UBIS:-}" = 1 ]; then
+    [ "${1:-cpl}" = cpl ] || { echo "CPL_UBIS=1 is for cpl only" >&2; exit 2; }
+elif [ ! -x "$QNX/host/linux/x86/usr/bin/ntosh-gcc-3.3.5" ]; then
     echo "no toolchain in $QNX: python3 tools/qnx630/extract_qnx630.py <6.3.0 SP3 Linux-host ISO>" >&2
     exit 1
 fi
-if ! docker image inspect "$IMAGE" >/dev/null 2>&1 || [ "$ROOT/tools/qnx630/Dockerfile" -nt "$ROOT/tools/qnx630/.image" ]; then
+if [ "${CPL_UBIS:-}" = 1 ]; then
+    :    # docker run fetches it
+elif ! docker image inspect "$IMAGE" >/dev/null 2>&1 || [ "$ROOT/tools/qnx630/Dockerfile" -nt "$ROOT/tools/qnx630/.image" ]; then
     docker build --platform linux/386 -t "$IMAGE" "$ROOT/tools/qnx630"
     touch "$ROOT/tools/qnx630/.image"
 fi
@@ -57,5 +63,9 @@ case "$what" in
     shell)  set -- bash ;;
     *)      echo "usage: $0 [cpl|aa|shell] [build.py arguments]" >&2; exit 2 ;;
 esac
+if [ "${CPL_UBIS:-}" = 1 ]; then
+    # shellcheck disable=SC2086
+    exec docker run --rm $tty --platform linux/amd64 -v "$ROOT:/cic-repo" -w /cic-repo -e CPL_UBIS=1 $envs "$UBIS" "$@"
+fi
 # shellcheck disable=SC2086
 exec docker run --rm $tty --platform linux/386 -v "$QNX:/opt/qnx630:ro" -v "$ROOT:/cic-repo" -w /cic-repo $envs "$IMAGE" "$@"
