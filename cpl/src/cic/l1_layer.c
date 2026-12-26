@@ -49,6 +49,7 @@
 #include "l1_layer.h"
 #include "l1_quad.h"
 #include "rgb_mailbox.h"
+#include "usb_qnx.h"
 
 #undef TAG
 #define TAG "l1"
@@ -790,6 +791,7 @@ static int take_locked(const char *why)
     LOGI(TAG, "L1 taken (%s): capture unbound, front surface sid %u, update rc %d, colour %s range (ycc 0x%08x); "
               "take %lu",
          why, L1S.s[L1S.front].info.sid, rc, ycc_full(L1S.ycc) ? "full" : "limited", (unsigned)L1S.ycc, L1S.takes);
+    cp_usb_qnx_mark(USB_REC_PICTURE);    /* only after a USB hang */
     return 0;
 }
 

@@ -1,5 +1,6 @@
 """Run cp_usb_qnx_open and scan_configs of src/cic/usb_qnx.c with a made-up io-usb and clock: every way round the loop has to
-see the deadline and Disconnect, and a phone that is listed but gone (ENODEV) is not switched. argv[1]: another usb_qnx.c."""
+see the deadline and Disconnect, a phone that is listed but gone (ENODEV) is not switched, and one that comes back after the CarPlay
+mode request is looked at at once. argv[1]: another usb_qnx.c."""
 from pathlib import Path
 import re
 import subprocess
@@ -58,10 +59,19 @@ static int64_t g_unstick_at, g_now;
 static struct qdev g_q, *g_open;
 static struct cp_usb g_usb;
 /* the phone: listed or not, its configuration; what its descriptor reads say; whether a switch holds */
+static int p_cfg_ncm = 6, n_attach, p_plain;    /* p_plain: no CarPlay configuration before the mode request */
+static int64_t p_gone_at, p_again_at;
 static int p_listed, p_config, p_enodev, p_sticks, p_refs, n_switch, n_ports, cancel_after;
 static int64_t p_back_at;
 static int64_t now_ms(void) { return g_now; }
-static void sleep_ms(int ms) { g_now += ms; if (p_back_at && g_now >= p_back_at) p_enodev = p_back_at = 0; }
+static void sleep_ms(int ms) { g_now += ms; if (p_back_at && g_now >= p_back_at) p_enodev = p_back_at = 0;
+    if (p_gone_at && g_now >= p_gone_at) p_listed = 0, p_gone_at = 0;
+    if (p_again_at && g_now >= p_again_at) p_listed = 1, p_plain = 0, p_again_at = 0; }
+enum { EARLY_NONE, EARLY_RUNS, EARLY_ON };
+static int g_early;
+static void rec_late(void) {}
+static void cp_usb_qnx_mark(int step) { (void)step; }
+enum { USB_REC_LISTED, USB_REC_OPENED };
 static int conn_get(void) { return 0; }
 static void conn_put(void) {}
 static int conn_renew(void) { return 0; }
@@ -84,10 +94,14 @@ static int pick_phone(usbd_device_instance_t *in, const usbd_device_instance_t *
     in->path = 1; in->devno = 1; in->config = p_config;
     return 1;
 }
-static struct qdev *q_attach(usbd_device_instance_t *in, int *err) { (void)in; *err = 0; p_refs++; return &g_q; }
+static struct qdev *q_attach(usbd_device_instance_t *in, int *err) { (void)in; *err = 0; p_refs++; n_attach++; return &g_q; }
 static void q_put(struct qdev *q) { (void)q; p_refs--; }
 static int q_control(struct qdev *q, int t, int r, int v, int i, uint8_t *b, int n, int ms)
-{ (void)q; (void)t; (void)r; (void)v; (void)i; (void)b; (void)ms; return n; }
+{
+    (void)q; (void)t; (void)v; (void)i; (void)b; (void)ms;
+    if (r == CP_USB_SET_MODE && p_plain) p_gone_at = g_now + 50, p_again_at = g_now + 1300;   /* the car's times */
+    return n;
+}
 static usbd_device_descriptor_t *usbd_device_descriptor(void *d, struct usbd_desc_node **n)
 { static usbd_device_descriptor_t dd = {0x05ac, 0x12a8, 6}; (void)d; (void)n; return &dd; }
 static void *usbd_alloc(size_t n) { return calloc(1, n); }
@@ -98,8 +112,8 @@ static int read_config_tree(struct qdev *q, int cfg, uint8_t *b, size_t cap, siz
 { (void)q; (void)cap; b[5] = (uint8_t)cfg; *len = 9; return 0; }      /* what libusbdi kept: reads for a gone phone, too */
 static void parse_config(const uint8_t *b, size_t len, struct cfg_info *f)
 { (void)len; memset(f, 0, sizeof(*f)); f->value = b[5]; f->interfaces = 1; f->mux_out.mps = f->mux_in.mps = 512; }
-static int has_mux(const struct cfg_info *f) { return f->value == 6; }
-static int has_ncm(const struct cfg_info *f) { return f->value == 6; }
+static int has_mux(const struct cfg_info *f) { return f->value == p_cfg_ncm && !p_plain; }
+static int has_ncm(const struct cfg_info *f) { return f->value == p_cfg_ncm && !p_plain; }
 static int usbd_select_config(void *d, _uint8 v)
 { (void)d; if (++n_switch > 1000) { puts("FAIL: switches without end"); exit(1); } if (p_sticks && !p_enodev) p_config = v; return EOK; }
 static char *str_err(int e) { return strerror(e); }
@@ -119,6 +133,12 @@ int main(void)
 {
     assert(run(1, 0, 1, 0, 0) == &g_usb && n_switch == 1);                      /* a good phone: one switch */
     assert(run(6, 0, 1, 0, 0) == &g_usb && n_switch == 0);
+    p_plain = 1;                                 /* asked for CarPlay, back 1.3 s later as the same device: no 3 s wait */
+    assert(run(1, 0, 1, 0, 0) == &g_usb && n_switch == 1 && g_now >= 1300 && g_now <= 1300 + 250 + 250);
+    p_plain = 1; n_attach = 0; p_sticks = 1; g_now = 0; p_listed = 1; p_config = 1; p_enodev = 0;
+    p_cfg_ncm = 99;                              /* never has one: listed all the time after that, looked at every 3 s only */
+    assert(!cp_usb_qnx_open(10000, cancelled, NULL) && n_attach >= 3 && n_attach <= 5);
+    p_cfg_ncm = 6; p_plain = 0; p_gone_at = p_again_at = 0;
     assert(!run(1, 0, 0, 0, 0) && g_now >= 30000 && g_now < 31000 && p_refs == 0 && n_ports);  /* back in 1 each time */
     assert(!run(1, 0, 0, 0, 5000) && g_now < 6000 && p_refs == 0);              /* and Disconnect meanwhile */
     assert(!run(1, 1, 1, 0, 0) && n_switch == 0 && g_now >= 30000 && g_now < 31000 && p_refs == 0);   /* listed, but gone */
