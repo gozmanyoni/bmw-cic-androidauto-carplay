@@ -2,6 +2,11 @@
 
 A version is the date of the build, plus a number when there is more than one build that day.
 
+## Unreleased
+
+- **Video helper:** the DSP connection is really freed at the end of a session (`dspipc_destroy` got the handle's address instead of the
+  handle). `cicaalive.log` says so if it fails: `dspipc_destroy rc=`. Not tested in a car.
+
 ## 2026.12.26.14
 
 - **USB: CarPlay is back sooner after a hang**: 13.4 s after the last data in the one hang so far, instead of about 24. The hangs themselves are

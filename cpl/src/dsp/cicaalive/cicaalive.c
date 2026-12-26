@@ -35,7 +35,7 @@ typedef int (*cmd_cb)(void *ch, unsigned size, const unsigned char *data, void *
 typedef int (*buf_cb)(void *ch, unsigned x, void *user);
 typedef struct { int fd; unsigned char *ptr; int id; } dsp_mem;
 int dspipc_create(const char *path, void **h);
-int dspipc_destroy(void **h);
+int dspipc_destroy(void *h);   /* the handle itself, not &h (libdspipc 0x123a0) */
 int dspipc_alloc(void *h, unsigned size, dsp_mem *m);
 int dspipc_free(void *h, dsp_mem *m);
 int dspipc_opencommandchannel_prio(void *h, int chan, cmd_cb cb, void *user, void **ch, int prio);
@@ -1095,7 +1095,7 @@ static void dsp_close(void)
     if (d.cmd) dspipc_closechannel(d.cmd);
     if (d.dbg) dspipc_closechannel(d.dbg);
     if (d.have_mem) dspipc_free(d.h, &d.mem);
-    if (d.h) dspipc_destroy(&d.h);
+    if (d.h) { int rc = dspipc_destroy(d.h); if (rc) lg("dspipc_destroy rc=%d", rc); }
     d.h = d.dbg = d.cmd = d.strm = 0; d.have_mem = 0;
     lg("DSP closed");
 }
