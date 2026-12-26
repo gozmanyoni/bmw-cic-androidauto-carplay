@@ -3,7 +3,7 @@
  * one Ethernet-like interface (the phone's CDC NCM function), IPv6 link-local
  * only, BSD-style sockets under their lwip_* names for src/airplay/ap_net_lwip.c.
  * The same file builds on Linux (gcc, the host tests) and on the
- * CIC (QNX 6.3.2, SH4, gcc 3.3.5 -std=gnu99).
+ * CIC (QNX 6.3.2, SH4, GCC -std=gnu99).
  *
  * What it has to carry: the phone sends H.264 at a few Mbit/s on one TCP
  * connection (the screen stream) plus AAC/Opus audio on UDP, and we send

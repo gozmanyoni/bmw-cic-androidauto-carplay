@@ -177,7 +177,7 @@ they hold private data.
 | [`com/c64avc/`](com/c64avc/README.md) | H.264 decoder for the CIC's DM642 video chip |
 | [`com/instmenu/`](com/instmenu/README.md) | Install menu for one stick with both plugins |
 | `com/wireless/realtek/` | Realtek's RTL8821CU Wi-Fi and Bluetooth firmware |
-| [`tools/qnx630/`](cpl/README.md#building-on-macos-or-linux-docker) | The build on macOS and Linux |
+| [`tools/build.sh`](cpl/README.md#building-the-stick) | Builds CarPlay with GCC only, in Docker. Android Auto still needs its own tools: [`aa/`](aa/README.md#building) |
 
 Clone with `--recurse-submodules`, or run `git submodule update --init --recursive` after a plain clone.
 

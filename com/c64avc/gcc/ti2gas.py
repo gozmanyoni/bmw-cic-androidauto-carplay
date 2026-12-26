@@ -6,7 +6,7 @@ usage: ti2gas.py IN.asm OUT.s [-D SYMBOL]... [-F FUNCTION]...
 -F: branches to FUNCTION go to __far_FUNCTION, the veneer build.sh makes for one out of reach.
 
 One TI instruction becomes one GNU instruction on the same line number (macro uses expand in place). The machine code is
-not byte for byte asm6x's (padding, equivalent encodings); compare_asm.py checks that the instructions are the same. The differences handled:
+not byte for byte asm6x's (padding, equivalent encodings), but the instructions were compared and are the same. The differences handled:
   [ B0]                      no blank inside a predicate
   _name                      ELF C symbols have no leading underscore (a local label that would clash keeps one)
   .sect ".s:sub" / .clink    .section .s.sub,"ax"

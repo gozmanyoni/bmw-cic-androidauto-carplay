@@ -2,7 +2,7 @@
 #define CPL_BUTTONS_H
 /* Configurable button-hook mappings loaded from CPLSET/buttons.txt (/mnt/hbdebug/cpl/buttons.txt).
  *
- * Plain freestanding C for gcc 3.3.5 C++ (SH4) and host C/C++ tests:
+ * Plain freestanding C for GCC C++ (SH4) and host C/C++ tests:
  * no libc stdio/stdlib/ctype dependencies, no dynamic allocation, no integer division/modulo,
  * and no large struct copies.
  *

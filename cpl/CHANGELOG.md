@@ -4,8 +4,10 @@ A version is the date of the build, plus a number when there is more than one bu
 
 ## 2026.12.26.9
 
-- The same as 2026.12.26.8, for a build with the public GCC 13 toolchain instead of QNX's gcc 3.3.5: `CPL_UBIS=1 tools/qnx630/build.sh cpl`.
-  Without `CPL_UBIS=1` it is still gcc 3.3.5. `cicplay.log` names the compiler.
+- Built with GCC only: `tools/build.sh`. The head unit code with the public GCC 13 toolchain instead of QNX's gcc 3.3.5, the DSP decoder
+  with GCC instead of TI's compiler. The scripts for the old compilers are gone. `cicplay.log` names the compiler.
+- A test: the picture modes offer 25 (Sharp), 40 (Balanced) and 50 (Smooth) pictures a second instead of 20, 30 and 30.
+- Otherwise the same as 2026.12.26.8.
 
 Tested on a computer and in an emulated CIC, not in a car.
 

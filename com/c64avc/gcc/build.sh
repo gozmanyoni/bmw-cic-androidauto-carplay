@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
-# PROTOTYPE: builds the H.264 blob with GCC and GNU binutils instead of TI's tools. NOT tested in a car: see README.md here.
-# The TI build (scripts/dsp_build.sh) is not touched and stays the one the stick uses.
+# Builds the H.264 blob with GCC and GNU binutils: see README.md here. tools/build.sh runs this for every IMAGE.
 #
 #   docker build -t c6x-gcc com/c64avc/gcc
 #   docker run --rm -v "$PWD:/repo:ro" -v "$OUT:/out" -e IMAGE=2363004 c6x-gcc /repo/com/c64avc/gcc/build.sh
 #
-# KERNELS_ASM=DIR takes the four files whose loops need software pipelining (yuvpack, hup, hscale, c64avc_mc) as
-# assembly from DIR instead: cl6x -k writes them (TI build: $BUILD/dsp*-c64avc/obj). An experiment, see README.md.
+# STAGET=1: the measuring build with the decoder's stage times in the log ("avc: tm" lines, src/c64avc_timing.h).
 # C_LOOPS=1 leaves out the hand-written loops of kernels/ and compiles their C, for comparison.
-# Output: /out/{blob.elf, blob.bin, blob.map, obj/}. IMAGE as in scripts/dsp_build.sh.
+# Output: /out/{blob.elf, blob.bin, blob.map, obj/}.
+# IMAGE: the DSP image the blob is for (its size). 2356132 = C13 (B1009-500-1019C). 2363004 = C1A (B1107-501-1121A), linked at the
+# 2356132 address + 0x4000 (its image reaches 0x819f3960; +0x4000 keeps the cache set indices). 2362340 = CIC 1023C's DSP 4.01,
+# 2362232 = CIC 1023B's DSP 3.92, 2026684 = CIC 0947B's DSP of Sep 4 2009, all three untested on hardware and at the 2363004 address
+# (their images end below it: 0x819f38e0, 0x819f3960, 0x819c7f18). The values are in shim_image*.h and blob_patch.py.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 OUT=${OUT:-/out}
@@ -19,13 +21,15 @@ case "$IMAGE" in
 2363004|2362340|2362232|2026684) ORG=0x819f70e0; LEN=0x00108f20; IMGP=-DIMG_$IMAGE ;;
 *) echo "build.sh: unknown IMAGE $IMAGE" >&2; exit 1 ;;
 esac
+TM=; [ "${STAGET:-0}" != 1 ] || TM=-DC64_STAGE_TIMING
+TMA=${TM:+-D C64_STAGE_TIMING}
 O=$OUT/obj
 rm -rf "$O"; mkdir -p "$O"
 # -mno-dsbt -fno-pic: the package defaults to uClinux shared-library code. -msdata=none: far data, never B14, as
 # --mem_model:data=far. -mlong-calls: code runs in L2 and in SDRAM, too far apart for a B.
 CF=(-march=c64x -mlittle-endian -mno-dsbt -fno-pic -msdata=none -mlong-calls ${OPT:--O2 -fno-guess-branch-probability -fno-tree-ter -fno-tree-sink} -std=gnu99 -ffreestanding
     -fno-tree-loop-distribute-patterns -ffunction-sections -fdata-sections -Wall -Wno-unknown-pragmas
-    -Dfar= -Dnear= -include c6x.h -DC64_OPT_SCAN -DNDEBUG $IMGP
+    -Dfar= -Dnear= -include c6x.h -DC64_OPT_SCAN -DNDEBUG $IMGP $TM
     -I"$ROOT/gcc/include" -I"$ROOT/src" -I"$ROOT/shim" -I"$ROOT/shim/c64x" ${EXTRA_CFLAGS:-})
 AF=(-march=c64x -mlittle-endian)
 
@@ -43,23 +47,19 @@ own() {     # options of one file
 one() {     # source -> object
     local s=$1 b
     b=$(basename "${s%.*}")
-    if [ -n "${KERNELS_ASM:-}" ] && [[ $b =~ ^(yuvpack|hup|hscale|c64avc_mc)$ ]]; then
-        python3 "$ROOT/gcc/ti2gas.py" "$KERNELS_ASM/$b.asm" "$O/$b.s" && "${P}as" "${AF[@]}" "$O/$b.s" -o "$O/$b.o"
-        return
-    fi
     case "$s" in
-    *.asm) python3 "$ROOT/gcc/ti2gas.py" "$s" "$O/$b.s" && asm "$b" ;;
-    *.c)   python3 "$ROOT/gcc/ti2gcc.py" $([ -n "${KERNELS_ASM:-}${C_LOOPS:-}" ] || echo -k) "$s" "$O/$b.c" && 
+    *.asm) python3 "$ROOT/gcc/ti2gas.py" "$s" "$O/$b.s" $TMA && asm "$b" ;;
+    *.c)   python3 "$ROOT/gcc/ti2gcc.py" $([ -n "${C_LOOPS:-}" ] || echo -k) "$s" "$O/$b.c" &&
            # (own: at -O2 the CABAC file is too big for L2, and the deblocking without its options)
            "${P}gcc" "${CF[@]}" $(own "$b") -S "$O/$b.c" -o "$O/$b.s" && asm "$b" ;;
     esac
 }
 python3 "$ROOT/gcc/ti2gcc.py" "$ROOT/src/c64avc_internal.h" "$O/c64avc_internal.h"
 pids=()
-[ -n "${KERNELS_ASM:-}${C_LOOPS:-}" ] || "${P}as" "${AF[@]}" "$ROOT/gcc/kernels/kernels.s" -o "$O/kernels.o"
+[ -n "${C_LOOPS:-}" ] || "${P}as" "${AF[@]}" "$ROOT/gcc/kernels/kernels.s" -o "$O/kernels.o"
 for s in "$ROOT"/src/*.c "$ROOT"/src/c64x/*.asm "$ROOT"/shim/*.c "$ROOT"/shim/c64x/*.c "$ROOT"/shim/blob/*.c \
          "$ROOT"/gcc/libc_gcc.c; do
-    [ "$(basename "$s")" = c64avc_timing.c ] && continue
+    [ "$(basename "$s")" = c64avc_timing.c ] && [ -z "$TM" ] && continue
     one "$s" & pids+=($!)
     if [ ${#pids[@]} -ge 6 ]; then wait "${pids[0]}"; pids=("${pids[@]:1}"); fi
 done
@@ -90,12 +90,10 @@ if [ -n "$far" ]; then
             printf '        mvkl .s2 %s, b31\n        mvkh .s2 %s, b31\n        b .s2 b31\n        nop 5\n' "$f" "$f"
         done
     } > "$O/veneers.s"
-    asms=("$ROOT"/src/c64x/*.asm)
-    [ -z "${KERNELS_ASM:-}" ] || asms+=("$KERNELS_ASM"/{yuvpack,hup,hscale,c64avc_mc}.asm)
-    for a in "${asms[@]}"; do
+    for a in "$ROOT"/src/c64x/*.asm; do
         b=$(basename "${a%.*}")
         # shellcheck disable=SC2086
-        python3 "$ROOT/gcc/ti2gas.py" "$a" "$O/$b.s" $(printf -- '-F %s ' $far)
+        python3 "$ROOT/gcc/ti2gas.py" "$a" "$O/$b.s" $TMA $(printf -- '-F %s ' $far)
         asm "$b"
     done
     "${P}as" "${AF[@]}" "$O/veneers.s" -o "$O/veneers.o"
@@ -107,6 +105,6 @@ link
 if grep -qiE '\bb14\b|\bsploop' "$OUT/blob.dis"; then echo "ERROR: B14 or SPLOOP in the blob" >&2; exit 1; fi
 end=$("${P}nm" "$OUT/blob.elf" | awk '$3=="blob_end"{print $1}')
 echo "blob $ORG..0x$end = $(stat -c %s "$OUT/blob.bin") bytes"
-# the one line cpl/tools/build.py reads from TI's map
+# the one line cpl/tools/build.py reads, in the form of a TI map
 printf 'ENTRY POINT SYMBOL: "_blob_header"  address: %s\n' "${ORG#0x}" > "$OUT/blob.map"
 "${P}size" -A "$OUT/blob.elf"
