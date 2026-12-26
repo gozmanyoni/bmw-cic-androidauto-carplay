@@ -36,9 +36,10 @@ def build(tmp):
         (tmp / 'inc' / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp / 'inc' / name).write_text(text)
     exe = tmp / 'dspload'
+    (tmp / 'ram.c').write_text('#include <errno.h>\nint ram_fsync(int fd) { (void)fd; errno = ENOSYS; return -1; }\n')   # as /tmp on a CIC
     subprocess.run([os.environ.get('CC', 'cc'), '-std=gnu99', '-O1', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
                     '-Wall', '-Wno-deprecated-declarations', '-Wno-unused-function', f'-I{tmp}/inc', f'-I{SRC}/include', '-DORIG="orig.bin"',
-                    '-DBLOB="blob.bin"', '-DAUTO="auto.bin"', str(SRC / 'dspload/dspload.c'), '-o', str(exe)], check=True)
+                    '-DBLOB="blob.bin"', '-DAUTO="auto.bin"', '-Dfsync=ram_fsync', str(tmp / 'ram.c'), str(SRC / 'dspload/dspload.c'), '-o', str(exe)], check=True)
     return exe
 
 

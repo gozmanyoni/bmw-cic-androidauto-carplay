@@ -112,7 +112,7 @@ cpl_switches() {
             continue
             ;;
         esac
-        case " $CPL_MENU $CPL_MENU_OLD $CPL_RETIRED " in *" $N "*) continue ;; esac
+        case " $CPL_MENU $CPL_MENU_OLD $CPL_RETIRED findhmi.on " in *" $N "*) continue ;; esac
         if [ "$N" = nosvs.on ] && [ "$AUTO_NOSVS" = 1 ]; then
             continue
         elif [ -f "$USB/CPLSET/$N" ]; then
@@ -189,6 +189,67 @@ cpl_dsp() {
     rm -f /tmp/cpl_dsp.bin
 }
 
+# An HmiMain that CarPlay does not list. Only with CPLSET/findhmi.on on the stick (experimental, not there by default):
+# hmifind reads the running HmiMain's memory (its file is gone once it runs) and looks for the addresses CarPlay needs, before anything is installed. A listed one:
+# nothing changes. All found, and the DSP image known or its addresses found too: they go to $CDIR/hmi_auto.bin with the
+# switch, and CarPlay uses them once the user presses Connect (src/plugin/cpl_hmi_auto.h). Any doubt: nothing is installed.
+# Without the switch on the stick both files are removed. hmi_auto.run (the mark of a try) is left alone: it blocks
+# another try after one that did not end well.
+cpl_find_hmi() {
+    FOUND=/tmp/cpl_hmi.bin
+    HMI_NEW=0
+    if [ ! -f "$USB/CPLSET/findhmi.on" ]; then
+        for N in findhmi.on hmi_auto.bin; do
+            [ -f "$CDIR/$N" ] || continue
+            rm -f "$CDIR/$N" && echo "HMI_FIND_OFF $N removed"
+        done
+        return 0
+    fi
+    rm -f "$FOUND"
+    cp "$CPAY/hmifind" /tmp/cpl_hmifind && chmod 755 /tmp/cpl_hmifind && "$V" verify /tmp/cpl_hmifind "$CPAY/hmifind" || {
+        rm -f /tmp/cpl_hmifind
+        echo "HMI_FIND_NO_TOOL"
+        return 1
+    }
+    /tmp/cpl_hmifind write running "$FOUND"
+    RC=$?
+    rm -f /tmp/cpl_hmifind
+    case "$RC" in
+    0)
+        rm -f "$CDIR/findhmi.on" "$CDIR/hmi_auto.bin"
+        return 0
+        ;;
+    3) ;;
+    *)
+        echo "HMI_NOT_FOUND rc=$RC (nothing installed)"
+        return 1
+        ;;
+    esac
+    [ ! -f "$CDIR/hmi_auto.run" ] || echo "HMI_MARK (CarPlay was tried here before: see hmi_auto.run)"
+    # The DSP's half: what cpl_dsp does, into /tmp only (dspload keeps what it finds in $CDIR/dsp_auto.bin).
+    if [ -d "$CDIR" ]; then MADE=0; else mkdir "$CDIR" && MADE=1 || return 1; fi
+    if "$V" fit "$CPAY/h264blob_any.bin" /tmp/cpl_blob.bin && "$V" blob /tmp/cpl_blob.bin; then
+        "$V" patch /tmp/cpl_dsp.bin
+        case "$?" in 0 | 6) HMI_NEW=1 ;; esac    # 6: the blob installed now does not fit; cpl_dsp replaces it
+    fi
+    rm -f /tmp/cpl_blob.bin /tmp/cpl_dsp.bin
+    [ "$HMI_NEW" = 0 ] || return 0
+    rm -f "$FOUND"
+    [ "$MADE" = 0 ] || rm -Rf "${CDIR:?}"
+    echo "DSP_NOT_FOUND (nothing installed)"
+    return 1
+}
+cpl_keep_hmi() {
+    [ "$HMI_NEW" = 1 ] || return 0
+    inst "$FOUND" "$CDIR/hmi_auto.bin" 644 && inst "$USB/CPLSET/findhmi.on" "$CDIR/findhmi.on" 644 && {
+        rm -f "$FOUND"
+        echo "HMI_FIND_ON (experimental: found addresses, used only after Connect)"
+        return 0
+    }
+    rm -f "$FOUND" "$CDIR/findhmi.on" "$CDIR/hmi_auto.bin"
+    return 1
+}
+
 # OEM exit icons (optional, from the stick's ICONS/: *.png + optional label.txt).
 # Without ICONS/ on the stick the CIC's installed icons are left untouched; when ICONS/ is
 # present on the stick its PNGs replace the CIC's copy (stale PNGs removed) and label.txt
@@ -225,6 +286,8 @@ cpl_install() {
         return 0
     }
 
+    cpl_find_hmi || return 1
+
     prog "5 SAVING LOGS"
     if [ -n "$CPL_SKIP_LOGS" ]; then
         echo "LOGS_SKIPPED (the install menu copied them)"
@@ -241,6 +304,7 @@ cpl_install() {
     done
     prog "15 PATCHING DSP"
     cpl_dsp || return 1
+    cpl_keep_hmi || return 1
     prog "50 COPYING FILES"
     cpl_first_settings
     inst "$CPAY/libcicplay.so" "$CDIR/libcicplay.so" 644 || return 1

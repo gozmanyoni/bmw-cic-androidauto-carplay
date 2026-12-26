@@ -474,7 +474,7 @@ static int write_all(const char *path, const void *d, long n)
 {
     int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644), bad;
     if (fd < 0) { printf("WRITE %s failed err=%d\n", path, errno); return 1; }
-    bad = write(fd, d, n) != n || fsync(fd);
+    bad = write(fd, d, n) != n || (fsync(fd) && errno != ENOSYS);   /* ENOSYS: /tmp, RAM on a CIC */
     if (close(fd)) bad = 1;
     if (bad) { printf("WRITE %s failed err=%d\n", path, errno); unlink(path); }
     return bad;

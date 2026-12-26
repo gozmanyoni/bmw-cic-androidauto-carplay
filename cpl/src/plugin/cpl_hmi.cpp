@@ -23,6 +23,9 @@ int write(int, const void*, unsigned int);
 int close(int);
 int read(int, void*, unsigned int);
 int fsync(int);
+long lseek(int, long, int);
+int getpid(void);
+void sync(void);
 int unlink(const char*);
 int rename(const char*, const char*);
 int mkdir(const char*, int);
@@ -757,6 +760,7 @@ static const IbaProfile* iba_profile_select() {
     }
     return 0;
 }
+#include "cpl_hmi_auto.h"
 static int auto_busy_control();
 static void auto_tick(void*);
 static void dark_tick(long);
@@ -849,6 +853,10 @@ static int iba_signatures() {
     if (g_logs) { char b[112]; unsigned n = put_str(b, 0, "HmiMain profile "); n = put_str(b, n, pr->name); b[n] = 0; clog(b); }
     return 1;
 }
+/* The request and the release of an audio connection. Found ones (hmi_auto_use) that may not be used yet: "not sent", 0. */
+static int iba_conn_none(void*, unsigned short, unsigned short) { return 0; }
+static unsigned long iba_build_fn() { return hmi_auto_use(HG_REQUEST) ? iba_a(0x08b9d308UL) : (unsigned long)&iba_conn_none; }
+static unsigned long iba_remove_fn() { return hmi_auto_use(HG_RELEASE) ? iba_a(0x08b9d460UL) : (unsigned long)&iba_conn_none; }
 static int iba_list(CmMember m, void* cb, int property = 0) {
     typedef int (*AddListener)(void*, void*, void*, unsigned);
     if (!iba_before("register listener")) return 0;
@@ -1023,6 +1031,7 @@ static void hsct_subscribe(int need) {
 }
 static int iba_check(void* app) {
     if (g_iba_checked) return g_iba.ready;
+    if (!hmi_auto_use(HG_SHOW)) { iba_ui(app, CPL_MSG_UNSUPPORTED_VERSION); return 0; }
     if (g_iba_tid == -1) g_iba_tid = pthread_self();
     g_iba_checked = 1;
     if (!iba_before("firmware check")) { iba_ui(app, CPL_MSG_WRONG_HMI_THREAD); return 0; }
@@ -1235,11 +1244,20 @@ static int g_cam_left = 0;            /* the user left CarPlay during the view (
 static const char* volatile g_cam_note = "";   /* status line */
 static int tuiv_installed();
 static int auto_request(int);
-/* HMI thread, once g_iba_mgr and the draw object are known: verify the addresses; always returns 1 (degrades cleanly). */
+/* HMI thread, once g_iba_mgr and the draw object are known: verify the addresses; returns 1 (degrades cleanly), 0 only
+ * with found addresses (cpl_hmi_auto.h): no display without the guard. */
 static int cam_arm() {
     const CamBuild* b = 0;
     for (unsigned i = 0; i < IBA_N(kCamBuilds); ++i)
         if (g_iba_profile && str_eq(kCamBuilds[i].profile, g_iba_profile->name)) b = &kCamBuilds[i];
+    if (g_iba_auto) {   /* need_tuiv 0: the layer 26 counter always counts, so in doubt the screen is HmiMain's */
+        static CamBuild found;
+        found.profile = g_iba_profile->name;
+        found.appmgr = g_ha.addr[HA_APPMGR]; found.app_vptr = g_ha.addr[HA_APP_VPTR]; found.commit = g_ha.addr[HA_COMMIT];
+        found.commit_sig0 = 0x4f222fe6UL; found.commit_sig1 = 0x88015041UL;
+        found.draw_begin = g_ha.addr[HA_DRAW_BEGIN]; found.draw_end = g_ha.addr[HA_DRAW_END]; found.need_tuiv = 0;
+        b = &found;
+    }
     if (!b || g_cam_b) return 1;
     typedef void* (*Draw)(); void* draw = ((Draw)iba_a(0x08ae34e4UL))();
     void* self = dlopen(0, 2);
@@ -1253,6 +1271,7 @@ static int cam_arm() {
     clog_val("camera guard armed", ok ? 1 : 0);
     if (ok) g_cam_b = b;
     g_cam_note = "";
+    if (!ok && g_iba_auto) { clog("camera guard: checks failed with found addresses: no display"); return 0; }
     if (!ok) { g_cam_note = CPL_MSG_NOTE_NO_CAMERA_GUARD; clog("camera guard: checks failed, CarPlay runs without it"); }
     return 1;
 }
@@ -1280,6 +1299,11 @@ static int cam_view() {
 }
 /* HmiMain re-applies its own list: the menu layer's alpha back, dirty flag (mgr + 4), commit. No list of ours. */
 static void cam_give_back() {
+    if (!hmi_auto_use(HG_CAMERA)) {   /* found addresses that may not be used: menu and camera by the system's library */
+        LmgrShow f = lmgr_show_fn(); int cids[2] = {256, 28}; if (f) f(cids, 2, 0);
+        g_menu_idx = -1; g_menu_saved = 255;
+        return;
+    }
     typedef void* (*Draw)(); void* draw = ((Draw)iba_a(0x08ae34e4UL))();
     if (!g_iba_mgr || !draw) return;
     unsigned long* vt = *(unsigned long**)g_iba_mgr; unsigned long* dvt = *(unsigned long**)draw;
@@ -1648,6 +1672,7 @@ static void rgb_end(const char* why) { if (g_rgb_active) rgb_stop_lib(why); }
 /* One step of the native flow (HMI thread only). */
 static void iba_do(void* app, int stopping) {
     if (pthread_self() != g_iba_tid) { iba_ui(app, CPL_MSG_ACTION_THREAD); return; }
+    if (!stopping && !hmi_auto_use(HG_SHOW)) { g_iba.failed = 1; iba_ui(app, CPL_MSG_UNSUPPORTED_VERSION); return; }
     if (!g_iba.ready) { if (!stopping) iba_check(app); return; }
     if (g_iba_suspended) { iba_ui(app, CPL_MSG_CALLBACK_THREAD); return; }
     g_iba.expire(mono_ms());
@@ -1675,7 +1700,8 @@ static void iba_do(void* app, int stopping) {
         if (!g_iba_mgr) { g_iba.failed = 1; return; }
         vt = *(unsigned long**)g_iba_mgr;
         if (vt[lm_slot(14)] != iba_a(0x08af0210UL) || vt[lm_slot(15)] != iba_a(0x08af0278UL)) { g_iba.failed = 1; return; }
-        cam_arm();   /* always returns 1 (degrades with status note if checks fail); a start under a view waits for its end */
+        /* 1, also if its checks fail (status note), but for found addresses; a start under a view waits for its end */
+        if (!cam_arm()) { g_iba.failed = 1; iba_ui(app, CPL_MSG_UNSUPPORTED_VERSION); return; }
         g_iba.issue(op, 0, mono_ms());
         g_iba_layer = 1;
         /* Our L1 surfaces, shown at their first DSP picture; a failure ends the display. */
@@ -1704,8 +1730,8 @@ static void iba_do(void* app, int stopping) {
         g_iba.ack(op, h, 1); voice_media_released();
         return;
     }
-    if (op == CPL_OP_AUDIO) rc = ((Connection)iba_a(0x08b9d308UL))(iba_cm(CM_BUILD), (unsigned short)h, CONN_ENT);
-    else if (op == CPL_OP_RELEASE) rc = ((Connection)iba_a(0x08b9d460UL))(iba_cm(CM_REMOVE), (unsigned short)h, CONN_ENT);
+    if (op == CPL_OP_AUDIO) rc = ((Connection)iba_build_fn())(iba_cm(CM_BUILD), (unsigned short)h, CONN_ENT);
+    else if (op == CPL_OP_RELEASE) rc = ((Connection)iba_remove_fn())(iba_cm(CM_REMOVE), (unsigned short)h, CONN_ENT);
     clog_media(op == CPL_OP_AUDIO ? "requested, rc" : "release requested, rc", rc);
     clog_val(kIbaNames[op], rc);
     /* A release that was not even sent stays unanswered: media_unanswered sends it again. */
@@ -1748,7 +1774,8 @@ static void iba_capture_pu() {
     if (g_iba_no_profile) { clog("IBA: no HmiMain profile matched: display steps off"); return; }
     unsigned long cur_fn = iba_a(0x08d5c528UL);
     void* pu = 0;
-    if (g_host.hmi_pu && g_host.hmi_pu_fn == cur_fn) pu = g_host.hmi_pu;
+    if (g_iba_auto) pu = g_ha_pu;
+    else if (g_host.hmi_pu && g_host.hmi_pu_fn == cur_fn) pu = g_host.hmi_pu;
     else if (pthread_self() == g_hmi_tid) pu = ((IbaCurrentPU)cur_fn)();
     if (!pu) { clog("IBA: no HMI ProcUnit on the loading thread: display steps off"); return; }
     unsigned off = 0x3c8;
@@ -1982,8 +2009,8 @@ static int voice_issue(int st, int conn, long now) {
     if (!iba_before(tag)) return 0;
     unsigned h = iba_handle();
     typedef int (*Connection)(void*, unsigned short, unsigned short);
-    int rc = st == V_REL ? ((Connection)iba_a(0x08b9d460UL))(iba_cm(CM_REMOVE), (unsigned short)h, (unsigned short)conn)
-                         : ((Connection)iba_a(0x08b9d308UL))(iba_cm(CM_BUILD), (unsigned short)h, (unsigned short)conn);
+    int rc = st == V_REL ? ((Connection)iba_remove_fn())(iba_cm(CM_REMOVE), (unsigned short)h, (unsigned short)conn)
+                         : ((Connection)iba_build_fn())(iba_cm(CM_BUILD), (unsigned short)h, (unsigned short)conn);
     clog_val(tag, rc);
     if (!rc) return 0;
     g_v.st = st; g_v.handle = h; g_v.since = now;
@@ -2095,8 +2122,8 @@ static int prompt_issue(int st, long now) {
     if (!iba_before(tag)) return 0;
     unsigned h = iba_handle();
     typedef int (*Connection)(void*, unsigned short, unsigned short);
-    int rc = st == P_REL ? ((Connection)iba_a(0x08b9d460UL))(iba_cm(CM_REMOVE), (unsigned short)h, CONN_PROMPT)
-                         : ((Connection)iba_a(0x08b9d308UL))(iba_cm(CM_BUILD), (unsigned short)h, CONN_PROMPT);
+    int rc = st == P_REL ? ((Connection)iba_remove_fn())(iba_cm(CM_REMOVE), (unsigned short)h, CONN_PROMPT)
+                         : ((Connection)iba_build_fn())(iba_cm(CM_BUILD), (unsigned short)h, CONN_PROMPT);
     clog_val(tag, rc);
     if (!rc) return 0;
     g_p.st = st; g_p.handle = h; g_p.since = now;
@@ -2201,7 +2228,7 @@ struct NativeBackend {
         if (g_ent_stray && ent_listed() == 1) {   /* connected after all: a Build would change nothing, its input would stay */
             typedef int (*Connection)(void*, unsigned short, unsigned short);
             unsigned h = iba_handle();
-            if (iba_before("release a late 0x80")) clog_val("late 0x80 released, rc", ((Connection)iba_a(0x08b9d460UL))(iba_cm(CM_REMOVE), (unsigned short)h, CONN_ENT));
+            if (iba_before("release a late 0x80")) clog_val("late 0x80 released, rc", ((Connection)iba_remove_fn())(iba_cm(CM_REMOVE), (unsigned short)h, CONN_ENT));
             message(CPL_MSG_SOURCE_LATE); return false;
         }
         g_ent_stray = 0;
@@ -2277,7 +2304,7 @@ static void media_unanswered(long now) {
         if (in == 1) { iba_event(CPL_OP_AUDIO, g_iba.handles[CPL_OP_AUDIO], 1); return; }
         unsigned h = iba_handle(); g_ent_stray = 1;
         if (iba_before("take back the media audio"))
-            clog_media("taken back, rc", ((Connection)iba_a(0x08b9d460UL))(iba_cm(CM_REMOVE), (unsigned short)h, CONN_ENT));
+            clog_media("taken back, rc", ((Connection)iba_remove_fn())(iba_cm(CM_REMOVE), (unsigned short)h, CONN_ENT));
         if (iba_event(CPL_OP_AUDIO, g_iba.handles[CPL_OP_AUDIO], 0))
             g_iba_msg = CPL_MSG_SOURCE_NO_ANSWER;
     }
@@ -2297,7 +2324,7 @@ static void media_unanswered(long now) {
         unsigned h = iba_handle();
         if (!iba_before("release audio again")) return;
         g_iba.release_again(h, now);
-        clog_media("release requested, rc", ((Connection)iba_a(0x08b9d460UL))(iba_cm(CM_REMOVE), (unsigned short)h, CONN_ENT));
+        clog_media("release requested, rc", ((Connection)iba_remove_fn())(iba_cm(CM_REMOVE), (unsigned short)h, CONN_ENT));
         return;
     }
     clog_media("release given up (the CIC does not confirm it); listed", media_listed());
@@ -2376,7 +2403,7 @@ static void ent_renew_tick(long now) {
         g_renew.st = R_IDLE;
         if (!iba_before("release 0x80 to renew it")) return;
         unsigned h = iba_handle();
-        int rc = ((Connection)iba_a(0x08b9d460UL))(iba_cm(CM_REMOVE), (unsigned short)h, CONN_ENT);
+        int rc = ((Connection)iba_remove_fn())(iba_cm(CM_REMOVE), (unsigned short)h, CONN_ENT);
         clog_val("0x80 released to renew it, rc", rc);
         if (rc) { g_renew.st = R_REL; g_renew.at = now; }
     } else if (g_renew.st == R_REL) {
@@ -2404,7 +2431,7 @@ static int ent_release_foreign(const char* why) {
     unsigned h = iba_handle();
     hsct_log(why);
     if (!iba_before("release a 0x80 that is not ours")) return 0;
-    clog_val("0x80 already up: released first, rc", ((Connection)iba_a(0x08b9d460UL))(iba_cm(CM_REMOVE), (unsigned short)h, CONN_ENT));
+    clog_val("0x80 already up: released first, rc", ((Connection)iba_remove_fn())(iba_cm(CM_REMOVE), (unsigned short)h, CONN_ENT));
     return 1;
 }
 /* HMI thread, before a display start over 0x80: the CIC brings its last source back at boot, so 0x80 can be up already, built
@@ -2591,6 +2618,7 @@ static void auto_tick(void* app) {
         if (g_auto_player.phase == AUTO_STARTING || g_auto_player.phase == AUTO_PLAYING) { g_v.begin_wait = 0; g_auto_player.stop(b, mono_ms()); }
     }
     if (!g_cam) menu_hold(mono_ms());
+    hmi_auto_settle(g_rgb_shown);
     int voice = !abort && (voice_needs_tick() || prompt_needs_tick());
     pthread_mutex_lock(g_auto_mtx);
     g_auto_need_tick = !g_auto_abort && (g_auto_player.active() || voice || g_v.begin_wait || g_rgb_pending);
@@ -3090,11 +3118,20 @@ static void* cp_poll_thread(void*) {
  * executor. Returns 1 if a session was started. */
 static int do_connect(void* app, int automatic) {
     if (!app) return 0;
-    if (!g_iba_marshal_ok && pthread_self() == g_hmi_tid) iba_capture_pu();
+    if (!g_iba_marshal_ok) {
+        /* An HmiMain without a profile: found addresses, only when the user pressed Connect (cpl_hmi_auto.h). */
+        if (g_iba_no_profile && !automatic && !g_sw_connecting) hmi_auto_try();
+        if (g_iba_auto || pthread_self() == g_hmi_tid) iba_capture_pu();
+    }
     if (g_iba_no_profile) {
         ui(app, MODEL_STATUS, CPL_MSG_UNSUPPORTED_VERSION);
         clog("Connect refused: no HmiMain profile for this CIC build");
         if (automatic) ao_cancel("auto-open: no HmiMain profile");
+        return 0;
+    }
+    if (g_iba_auto && !g_iba_marshal_ok) {      /* the found functions did not lead to HmiMain's executor */
+        ui(app, MODEL_STATUS, CPL_MSG_UNSUPPORTED_VERSION);
+        clog("[cpl.hmiauto.refused] Connect refused: no executor with found addresses");
         return 0;
     }
     if (automatic && !g_ao_running) return 0;   /* given up meanwhile (ao_cancel) */
@@ -5292,7 +5329,7 @@ static void clamp_user() {
     pthread_mutex_lock(g_auto_mtx); cpl_clamp_user(&g_clamp); pthread_mutex_unlock(g_auto_mtx);
 }
 static void clamp_install(void* self) {
-    if (g_clamp_slot || g_clamp_said || !self || !iba_profile_select()) return;   /* the proxy does not change: once */
+    if (g_clamp_slot || g_clamp_said || !self || !iba_profile_select() || g_iba_auto) return;   /* the proxy does not change: once */
     unsigned long* vt = (unsigned long*)dlsym(self, kClampVtable);
     unsigned long* slot = vt ? vt + 8 : 0;           /* vtable symbol + 32 bytes */
     unsigned long h = slot ? *slot : 0;
@@ -5311,6 +5348,7 @@ static void clamp_restore() {
     g_clamp_slot = 0;
 }
 static void keys_install() {
+    if (g_iba_auto) { clog("keys: found addresses, no hooks in HmiMain"); return; }
     buttons_load();
     void* self = dlopen(0, 2);
     tui_key_install(self);                                 /* needs no HmiMain profile; resolves appmgr first */
@@ -5418,6 +5456,7 @@ static void ao_ahead() {
     prep_start();
 }
 static void ao_trigger() {
+    if (g_iba_auto) return;              /* found addresses: only when the user presses Connect */
     if (g_cp_polling || auto_busy_control() || g_sw.st != CPL_SW_IDLE) return;
     int other = foreign_live();
     if (other) { clog_val("auto-open: a cicaalive that is not ours runs, not starting; pid", other); return; }
@@ -5438,7 +5477,7 @@ static void ao_take(int* pending) {
     }
 }
 static int ao_eval() {
-    if (!iba_profile_select() || !g_iba_marshal_ok) return AO_NOHMI;
+    if (!iba_profile_select() || !g_iba_marshal_ok || g_iba_auto) return AO_NOHMI;   /* found addresses: only by Connect */
     if (g_ao_crash) return AO_CRASH;
     if (g_ao_off) return AO_OFF;
     if (g_ao_fails >= CPL_AUTO_MAX_FAILS) return AO_PAUSED;
@@ -5809,6 +5848,7 @@ static void hmi_ao_loop(volatile int* quit_flag) {
         if (dwatch && !g_dongle_again && !g_cp_polling && !g_ao_running) { g_cp_watch_stop(); dwatch = 0; }
         /* Clamp R: a session held for a call ends with the call; Clamp R on after its disconnect connects once more. The
            phone is still there, so there is no unplug to wait for. */
+        if (hmi_auto_due()) hmi_post(JOB_VOICE);   /* only a tick, for hmi_auto_settle */
         clamp_install(self);
         clamp_tick();
         sw_tick();
@@ -6251,7 +6291,7 @@ static void hmi_destroy() {
     if (g_cp_l1_release) { clog("destroy: L1 released, capture bound back"); g_cp_l1_release("plugin destroyed"); }
     /* DSP told to stop writing; the surfaces are not freed (it may still be mid-picture), they go with HmiMain. */
     if (g_cp_rgb_stop && (g_rgb_active || g_rgb_pending)) { clog("destroy: native route enable 0"); g_cp_rgb_stop(); }
-    if (g_iba_target_live && pthread_self() == g_iba_tid) {
+    if (g_iba_target_live && !g_iba_auto && pthread_self() == g_iba_tid) {
         typedef void (*Dtor)(void*); ((Dtor)iba_a(0x08d6ed6cUL))(g_iba_target); g_iba_target_live = 0;
     }
     cpl_meta_hmi_stop();   /* the entertainment page's and status bar's texts put back */

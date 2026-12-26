@@ -127,8 +127,9 @@ after that the car's own stay, whatever the stick has. The other files are for e
 | `buttons.txt` | see [Button remapping](#button-remapping-cplsetbuttonstxt) |
 | `phone.png`, `phone.default` | your own icon on the Phones page, and back to the default: see [Your own icon](#your-own-icon-cplsetphonepng) |
 | `nosvs.on` | see [Troubleshooting](#troubleshooting) |
+| `findhmi.on` | **experimental, never tried in a car:** on an HmiMain that is not listed, look for its addresses. See [HMI_AUTODETECT.md](docs/HMI_AUTODETECT.md) first |
 
-A switch file removed from the stick (`nosvs.on`) is removed from the car at the next install; `buttons.txt` is only
+A switch file removed from the stick (`nosvs.on`, `findhmi.on`) is removed from the car at the next install; `buttons.txt` is only
 installed if the car has none, and `phone.png` is only ever set.
 A `switches.list` on the stick names further switch files it manages.
 
@@ -355,7 +356,8 @@ supported build first
 
 A DSP image that is not listed may work without a change: the installer looks for the addresses the decoder needs in it
 (`dspload fit`) and goes on only if every one is certain. The lines that start with `FIND` in `CPLINSTALL.TXT` say what it found. **No
-car with an unlisted image has tried this.** HmiMain still has to be listed.
+car with an unlisted image has tried this.** HmiMain still has to be listed,
+unless the experimental switch `CPLSET/findhmi.on` is on the stick ([HMI_AUTODETECT.md](docs/HMI_AUTODETECT.md)).
 
 If your HmiMain is not listed, or the DSP image is refused:
 

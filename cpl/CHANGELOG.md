@@ -2,6 +2,17 @@
 
 A version is the date of the build, plus a number when there is more than one build that day.
 
+## 2026.12.26.8
+
+- **CIC versions that are not listed (experimental, off by default):** with `CPLSET/findhmi.on` on the stick, the installer looks for the
+  addresses CarPlay needs in the running HmiMain and installs only if every one is certain, in HmiMain and in the DSP image. They are used only
+  after Connect is pressed; if HmiMain ends then, they are not used again. See [HMI_AUTODETECT.md](docs/HMI_AUTODETECT.md).
+- **Installer:** the DSP decoder is installed again. `dspload` asked for its work file in `/tmp` to be written to disk; `/tmp` is memory
+  on a CIC and refuses that, so the build with one decoder for every CIC installed CarPlay without a decoder.
+- Listed versions: no other change.
+
+Tested on a computer and in an emulated CIC only, not in a car.
+
 ## 2026.12.26
 
 - **Picture:** when the CIC's graphics turn out not to be able to stretch Balanced or Smooth, the video memory reserved for it

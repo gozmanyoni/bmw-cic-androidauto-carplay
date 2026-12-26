@@ -24,7 +24,7 @@ Requirements:
 Usage:  python3 cpl/tools/build.py [--out DIR] [--no-blob]    (DIR defaults to cpl/out)
 Result: DIR/usb/                    copy its contents to the root of a FAT32 USB stick:
           copie_scr.sh              encoded CarPlay installer (cpl/installer/copie_scr.plain.sh)
-          CPL/                      CPPlugin.so, libcicplay.so, auxsrc, cicaalive, dspload,
+          CPL/                      CPPlugin.so, libcicplay.so, auxsrc, cicaalive, dspload, hmifind,
                                     CPPlugin.xml, CPPlugin.manifest, phone.png, install.sh, fw/, h264blob_any.bin
           CPLSET/                   settings from cpl/stick/CPLSET/
           ICONS/                    OEM exit icons from ICONS_DIR
@@ -467,6 +467,15 @@ def build_dspload(t, b):
     return out
 
 
+def build_hmifind(t, b):
+    o = b / 'hmifind.o'
+    t.run('ntosh-gcc-3.3.5', ['-m4', '-ml', '-std=c99', '-D_QNX_SOURCE', '-O2', '-Wall', '-c', rel(SRC / 'hmifind/hmifind.c'), '-o', o])
+    out = b / 'hmifind'
+    t.run('ntosh-gcc-3.3.5', ['-m4', '-ml', o, '-o', out])
+    t.run('ntosh-strip', [out])
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(epilog='The version is CPL_VERSION in cpl/src/cic/cpl_paths.h: the date of the build, YYYY.M.D, '
                                         'or YYYY.M.D.N (N 2 or higher) from the second build of a day on.')
@@ -491,6 +500,7 @@ def main():
         'auxsrc': build_auxsrc(t, b),
         'cicaalive': build_cicaalive(t, b),
         'dspload': build_dspload(t, b),
+        'hmifind': build_hmifind(t, b),
     }
 
     usb = out / 'usb'
