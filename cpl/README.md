@@ -49,7 +49,7 @@ docker run --rm --platform linux/amd64 -v "$PWD:/cic-repo" -v /path/to/icons:/ic
     python3 cpl/tools/build.py --no-blob
 ```
 
-Experimental: a build from this repository with GCC 13 has not run in a car yet. `build.py` refuses a stick whose files
+Experimental: a build from this repository with GCC 13 has run in one car so far, for a short time. `build.py` refuses a stick whose files
 name the repository's directory, so mount it under a name that is in no source file (`/src` is).
 
 ## Supported HmiMain builds
