@@ -15,7 +15,8 @@ A version is the date of the build, plus a number when there is more than one bu
 - `cicplay.log`: one line per recovery, `USB recovery:`, with the whole time and its parts.
 - With the loop guard of 2026.12.26.12. (An unpublished USB trial build had that number too; that trial is not in here.)
 
-Tested on a computer only, not in a car.
+Ran in one car and worked well, by its owner's report, with one crash from which it recovered. The times above are from the logs of earlier versions, not
+measured with this one.
 
 ## 2026.12.26.12
 
