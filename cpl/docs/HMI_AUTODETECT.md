@@ -77,7 +77,7 @@ HmiMain and DSP images from the issues of [wdijahah/bmw-cic-mmi](https://github.
     and the mark goes from "trying" to "ran". It ends there: no phone, no MFi identity, no sound hardware;
   - with one address changed to a wrong one on purpose (the file otherwise valid), Connect ends HmiMain and the CIC restarts once.
     After that Connect is refused, HmiMain goes on running and there is no second restart. The mark also stays through a new install.
-- **Not proven anywhere:** picture, sound, camera and release with found addresses; the search on an unlisted CIC itself (1203A was read from a file); any car. Whether
-  the recovery stick works while HmiMain crashes at every start is not tested either.
+- **Not proven anywhere:** picture, sound, camera and release with found addresses; the search on an unlisted CIC itself (1203A was read from a file); any car. The uninstall
+  stick while HmiMain crashes at every start has been tried [in an emulator only](../README.md#the-uninstall-stick-in-a-restart-loop).
 
 `python3 cpl/tools/test_hmifind.py HmiMain` repeats this for any HmiMain (`tools/extract_fs0.py`); a listed one is compared with its table.
