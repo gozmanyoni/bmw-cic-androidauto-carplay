@@ -18,7 +18,8 @@ Requirements:
   * mbed TLS 3.6.x source tree. MBEDTLS_DIR defaults to ../aa/third_party/mbedtls
   * ICONS_DIR: CarPlay OEM exit icon PNGs (+ optional label.txt), made by cpl/tools/make_oem_icon.py
   * Optional: MFI_DIR (certificate.p7b, identity.pk8; private, left out of the zip),
-    DSP_BUILD (default build/dsp at the repo root), STOCK_IMAGE_<image> (optional stock dvd_dm642.bin)
+    DSP_BUILD (default build/dsp at the repo root), STOCK_IMAGE_<image> (optional stock dvd_dm642.bin),
+    DSP_PREBUILT=1 (take the blobs in DSP_BUILD as they are, without TI_CGT: com/c64avc/gcc)
   * Python 3.9+
 
 Usage:  python3 cpl/tools/build.py [--out DIR] [--no-blob]    (DIR defaults to cpl/out)
@@ -168,12 +169,18 @@ def blob_inputs(image):
 
 def h264_blob(image='2356132'):
     """com/c64avc's blob for a DSP image in the file format dspload reads. Built again unless blob.sha256, written after
-    the last build here, has the hash of today's inputs and of the blob and map that are there."""
+    the last build here, has the hash of today's inputs and of the blob and map that are there. With DSP_PREBUILT=1 the
+    blob in DSP_BUILD is used as it is, for one that com/c64avc/gcc/build.sh made: nothing is built or compared here."""
     d = 'dsp-c64avc' if image == '2356132' else f'dsp-{image}-c64avc'
     blob, bmap, stamp = (DSP_BUILD / d / f for f in ('blob.bin', 'blob.map', 'blob.sha256'))
-    inputs = blob_inputs(image)
+    prebuilt = os.environ.get('DSP_PREBUILT') == '1'
+    inputs = None if prebuilt else blob_inputs(image)
     state = lambda: f'inputs {inputs}\nblob.bin {sha256(blob)}\nblob.map {sha256(bmap)}\n'
-    if all(f.is_file() for f in (blob, bmap, stamp)) and stamp.read_text() == state():
+    if prebuilt:
+        if not blob.is_file() or not bmap.is_file():
+            raise SystemExit(f'DSP_PREBUILT=1, but there is no {blob} with its blob.map')
+        print(f'== dsp-c64avc ({image}): {blob} as it is (DSP_PREBUILT)', flush=True)
+    elif all(f.is_file() for f in (blob, bmap, stamp)) and stamp.read_text() == state():
         print(f'== dsp-c64avc ({image}): unchanged (inputs {inputs[:12]}), not rebuilt', flush=True)
     else:
         print(f'== dsp-c64avc ({image}, scripts/dsp_build.sh)', flush=True)
