@@ -1,0 +1,1236 @@
+    0.008 PACE main loop priority 11 -> 13, libdspipc channel threads 13 (rtprio)
+    0.008 cicaalive start pid=356402
+    0.008 video lead 150 ms dsp_dbg=10 mode=pts
+    0.008 DSP debug level 80 for 2 s in every 60 s while the clock block drives the clock (dbgburst), else 10
+    0.008 VONLY no audio track: the DSP gets the picture only (its clock starts on video alone; no silent track, no fallback); the audio ring is not opened, CarPlay's sound is the DRA300's
+    0.009 CLKBLK mailbox page phys 0x5851c000 mapped read-only uncached at 38301000 (euid 0)
+    0.009 CLKBLK stream session 1164ef49 offered (mailbox phys 0x5851c000)
+    0.009 CLKBLK poll thread every 1 ms at priority 14 (main loop 13), after a snapshot asleep until 4 ms before the next is due: the clock comes from the DSP clock block while it is valid, ref lines are compared
+    0.009 RING attached size=2097152 cfg_len=35 frames_in=8 drop=8 1280x480 audio_ring=not used (CarPlay: no audio track)
+    0.009 === DSP session audio=none ===
+    0.010 dspipc_create rc=0 h=80a6078
+    0.017 dspipc_alloc rc=0 ptr=38302000 id=8001
+    0.018 open dbg 0x15 rc=0
+    0.019 open cmd 0x14 rc=0
+    0.020 open stream 0x20 rc=0 try=0
+    0.020 CMD SetDbgLvl id=0x82 len=4 rc=0
+    0.021 CMD GetBinInfo id=0x80 len=0 rc=0
+    0.021 CMD MuteRampUp id=0xa2 len=4 rc=0
+    0.021 CMD MuteRampDown id=0xa3 len=4 rc=0
+    0.022 CMD MuteTrigger id=0xa4 len=4 rc=0
+    0.022 CMD Start id=0xe1 len=0 rc=0
+    0.023 START wait started=1
+    0.024 CMD SetPlaySpeed id=0xed len=4 rc=0
+    0.024 CMD Resume id=0xe8 len=0 rc=0
+    0.024 HEADER avcC=35 1280x480
+    0.029 PKT mra=1 entries=8 data=127
+    0.029 STAT frames=0 bytes=0 skipped=0 ring_in=8 ring_drop=8 dsp_err=0 | audio none (CarPlay: no audio track; sound is the DRA300's)
+    0.029 CLKBLK 0 snapshots (seq 0..0, 0 missed), period avg 0 max 0 ms, off spread 0 ms, drift +0 ppm; block - ref line avg 0 min 0 max 0 ms (0 lines); rebases 0 (DSP count 0), frozen 0 ms, lock_wait max 0 us, torn 0 busy 0, ref check bad 0; ES ring 0..0 %, tvo ready max 0, pictures shown 0; video slews 0; poll avg 2 max 3 ms (6, 0 long sleeps, 0 phase lost); clock from clk.blk.no_magic
+    0.030 PACE video: 0 waits for the DSP ring (max 0 ms, limit 600 KB, 0 given up), in flight max 0 KB; packets 1: call 0/0, DSP 4/4, wake 0/0 ms (avg/max), full packet ~10 ms; priority-10 probe longest gap 0 ms, DSP messages 17; log write max 0 ms, buffer max 2 KB, 0 lines lost
+    0.030 PACE catch-up: 0 key frames asked, 0 jumps, 0 pictures dropped, oldest waiting picture 0 ms, sent and not yet decoded or shown max 0 pictures (limit 4); done when decoded 0, when shown first 0; decoded count not read yet, 0 warnings this DSP session
+    0.030 PACE cpu 16 ms: cicaalive 2 ms (12.5 %) | thread ms: main 2, clk 0, logger 0, writer 0, probe 0, ipc 0 (3 threads) | main loop 1 turns, 0 sleeps
+    0.058 DSP msg id=0x82 type=10 size=20
+    0.058 DSP msg id=0x90 type=70254592 size=20
+    0.058 DSP(91/544236883 size=76)  6 2010 10:28:27 Host: OABLP071 User: DBettampady a 
+    0.058 DSP(92/1262699842 size=28) ER 2010 f 
+    0.058 DSP(e7/256 size=92) 050:008.858:(004%)(0/000%/000%) tskStreamCommand Mute Ramp up = 40000 7U,
+    0.058 DSP(e7/256 size=88) 051:008.858:(004%)(0/000%/000%) tskStreamCommand Mute Ramp down = a x j
+    0.058 DSP msg id=0xe1 type=0 size=16
+    0.058 DSP(e7/256 size=100) 053:008.859:(004%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    0.058 DSP AVP_EVENT_STARTED
+    0.058 DSP(e7/256 size=88) 052:008.858:(004%)(0/000%/000%) tskStreamCommand Mute Trigger = 0 owj > 
+    0.058 DSP(e7/256 size=104) 054:008.859:(004%)(0/000%/000%) tskStreamCommand Received an AVPLAYER start command 
+    0.059 DSP msg id=0xed type=0 size=16
+    0.059 DSP msg id=0xe8 type=0 size=16
+    0.060 DSP(e7/256 size=100) 055:008.864:(005%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    0.060 DSP(e7/256 size=84) 056:008.864:(005%)(0/000%/000%) waitForAudioData No Audio Data r d m
+    0.060 DSP(e7/256 size=100) 057:008.864:(005%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    0.060 DSP(e7/256 size=84) 058:008.864:(005%)(0/000%/000%) waitForAudioData No Audio Data r f m
+    0.060 DSP(e7/256 size=100) 059:008.864:(005%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    0.060 DSP(e7/256 size=96) 060:008.864:(005%)(0/000%/000%) processProperty: Video FourCC = 1096172337 Q& 
+    1.056 DSP(e7/256 size=84) 061:009.864:(001%)(0/000%/000%) waitForAudioData No Audio Data j|x
+    1.056 DSP(e7/256 size=100) 062:009.864:(001%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    2.044 DSP(e7/256 size=84) 063:010.864:(001%)(0/000%/000%) waitForAudioData No Audio Data mux
+    2.044 DSP(e7/256 size=100) 064:010.864:(001%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    3.032 DSP(e7/256 size=84) 065:011.864:(001%)(0/000%/000%) waitForAudioData No Audio Data oxx
+    3.032 DSP(e7/256 size=100) 066:011.864:(001%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    4.072 DSP(e7/256 size=84) 067:012.864:(001%)(0/000%/000%) waitForAudioData No Audio Data q{x
+    4.072 DSP(e7/256 size=100) 068:012.864:(001%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    5.025 STAT frames=0 bytes=0 skipped=0 ring_in=8 ring_drop=8 dsp_err=0 | audio none (CarPlay: no audio track; sound is the DRA300's)
+    5.025 CLKBLK 0 snapshots (seq 0..0, 0 missed), period avg 0 max 0 ms, off spread 0 ms, drift +0 ppm; block - ref line avg 0 min 0 max 0 ms (0 lines); rebases 0 (DSP count 0), frozen 0 ms, lock_wait max 0 us, torn 0 busy 0, ref check bad 0; ES ring 0..0 %, tvo ready max 0, pictures shown 0; video slews 0; poll avg 3 max 4 ms (1663, 0 long sleeps, 0 phase lost); clock from clk.blk.no_magic
+    5.025 PACE video: 0 waits for the DSP ring (max 0 ms, limit 600 KB, 0 given up), in flight max 0 KB; packets 0: call 0/0, DSP 0/0, wake 0/0 ms (avg/max), full packet ~10 ms; priority-10 probe longest gap 31 ms, DSP messages 10; log write max 8 ms, buffer max 4 KB, 0 lines lost
+    5.025 PACE catch-up: 0 key frames asked, 0 jumps, 0 pictures dropped, oldest waiting picture 0 ms, sent and not yet decoded or shown max 0 pictures (limit 4); done when decoded 0, when shown first 0; decoded count not read yet, 0 warnings this DSP session
+    5.026 PACE cpu 5000 ms: cicaalive 7 ms (0.1 %) | thread ms: main 1, clk 1, logger 1, writer 1, probe 3, ipc 0 (3 threads) | main loop 1247 turns, 1247 sleeps
+    5.061 DSP(e7/256 size=84) 069:013.864:(001%)(0/000%/000%) waitForAudioData No Audio Data s~x
+    5.061 DSP(e7/256 size=100) 070:013.864:(001%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    6.049 DSP(e7/256 size=84) 071:014.864:(001%)(0/000%/000%) waitForAudioData No Audio Data vwx
+    6.049 DSP(e7/256 size=100) 072:014.864:(001%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    7.041 DSP(e7/256 size=84) 073:015.864:(001%)(0/000%/000%) waitForAudioData No Audio Data xzx
+    7.041 DSP(e7/256 size=100) 074:015.864:(001%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    7.258 LIVE end stop=1 fatal=0 frames=0 bytes=0 skipped=0 rc=0
+    7.258 VONLY session end: no audio sent, 0 pictures, decoding never seen, 0 warnings, mode 0x0 (0 frozen), DSP clock not started
+    7.259 VBUF session end: ES ring count checked against the DSP's frm_start lines: 0 pictures were counted, 0 not
+    7.259 CMD Stop id=0xe2 len=0 rc=0
+    7.301 DSP msg id=0xe2 type=0 size=16
+    7.301 DSP(e7/256 size=84) 075:016.097:(001%)(0/000%/000%) waitForAudioData No Audio Data ~ x
+    7.301 DSP(e7/256 size=100) 076:016.097:(001%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    7.301 DSP(e7/256 size=100) 077:016.127:(001%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    7.353 DSP(e7/256 size=104) 078:016.147:(001%)(0/000%/000%) tskStreamCommand:  Received a stop from the host 
+    7.574 DSP closed
+    7.574 PACE the host's RGB route is off (host session 0 or enable 0): the DSP outputs through vdd's pool, pictures count as done when shown
+    7.696 cicaalive exit rc=0
+    0.005 PACE main loop priority 11 -> 13, libdspipc channel threads 13 (rtprio)
+    0.005 cicaalive start pid=405554
+    0.005 video lead 150 ms dsp_dbg=10 mode=pts
+    0.006 DSP debug level 80 for 2 s in every 60 s while the clock block drives the clock (dbgburst), else 10
+    0.006 VONLY no audio track: the DSP gets the picture only (its clock starts on video alone; no silent track, no fallback); the audio ring is not opened, CarPlay's sound is the DRA300's
+    0.007 CLKBLK mailbox page phys 0x5851c000 mapped read-only uncached at 38301000 (euid 0)
+    0.007 CLKBLK stream session 31bf4951 offered (mailbox phys 0x5851c000)
+    0.007 CLKBLK poll thread every 1 ms at priority 14 (main loop 13), after a snapshot asleep until 4 ms before the next is due: the clock comes from the DSP clock block while it is valid, ref lines are compared
+    0.007 RING attached size=2097152 cfg_len=35 frames_in=21 drop=21 1280x480 audio_ring=not used (CarPlay: no audio track)
+    0.007 === DSP session audio=none ===
+    0.008 dspipc_create rc=0 h=80a6078
+    0.014 dspipc_alloc rc=0 ptr=38302000 id=8001
+    0.014 open dbg 0x15 rc=0
+    0.015 open cmd 0x14 rc=0
+    0.016 open stream 0x20 rc=0 try=0
+    0.016 CMD SetDbgLvl id=0x82 len=4 rc=0
+    0.017 CMD GetBinInfo id=0x80 len=0 rc=0
+    0.017 CMD MuteRampUp id=0xa2 len=4 rc=0
+    0.018 CMD MuteRampDown id=0xa3 len=4 rc=0
+    0.018 CMD MuteTrigger id=0xa4 len=4 rc=0
+    0.018 CMD Start id=0xe1 len=0 rc=0
+    0.020 START wait started=1
+    0.020 CMD SetPlaySpeed id=0xed len=4 rc=0
+    0.021 CMD Resume id=0xe8 len=0 rc=0
+    0.022 HEADER avcC=35 1280x480
+    0.023 PKT mra=1 entries=8 data=127
+    0.023 STAT frames=0 bytes=0 skipped=0 ring_in=21 ring_drop=21 dsp_err=0 | audio none (CarPlay: no audio track; sound is the DRA300's)
+    0.023 CLKBLK 0 snapshots (seq 0..0, 0 missed), period avg 0 max 0 ms, off spread 0 ms, drift +0 ppm; block - ref line avg 0 min 0 max 0 ms (0 lines); rebases 0 (DSP count 0), frozen 0 ms, lock_wait max 0 us, torn 0 busy 0, ref check bad 0; ES ring 0..0 %, tvo ready max 0, pictures shown 0; video slews 0; poll avg 3 max 3 ms (5, 0 long sleeps, 0 phase lost); clock from clk.blk.no_magic
+    0.024 PACE video: 0 waits for the DSP ring (max 0 ms, limit 600 KB, 0 given up), in flight max 0 KB; packets 1: call 0/0, DSP 1/1, wake 0/0 ms (avg/max), full packet ~10 ms; priority-10 probe longest gap 0 ms, DSP messages 16; log write max 0 ms, buffer max 2 KB, 0 lines lost
+    0.024 PACE catch-up: 0 key frames asked, 0 jumps, 0 pictures dropped, oldest waiting picture 0 ms, sent and not yet decoded or shown max 0 pictures (limit 4); done when decoded 0, when shown first 0; decoded count not read yet, 0 warnings this DSP session
+    0.024 PACE cpu 16 ms: cicaalive 8 ms (50.0 %) | thread ms: main 6, clk 1, logger 0, writer 0, probe 0, ipc 0 (3 threads) | main loop 1 turns, 0 sleeps
+    0.060 DSP(e7/256 size=100) 079:026.132:(001%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    0.060 DSP AVP_EVENT_STOPPED
+    0.060 DSP msg id=0x82 type=10 size=20
+    0.060 DSP msg id=0x90 type=70254592 size=20
+    0.060 DSP(91/544236883 size=76)  6 2010 10:28:27 Host: OABLP071 User: DBettampady * 
+    0.060 DSP(92/1262699842 size=28) ER 2010 f 
+    0.060 DSP(e7/256 size=92) 080:033.511:(001%)(0/000%/000%) tskStreamCommand Mute Ramp up = 40000 aI)
+    0.060 DSP msg id=0xe1 type=0 size=16
+    0.060 DSP(e7/256 size=88) 081:033.511:(001%)(0/000%/000%) tskStreamCommand Mute Ramp down = a u g
+    0.061 DSP(e7/256 size=88) 082:033.512:(001%)(0/000%/000%) tskStreamCommand Mute Trigger = 0 g* 
+    0.061 DSP AVP_EVENT_STARTED
+    0.061 DSP(e7/256 size=104) 083:033.512:(001%)(0/000%/000%) tskStreamCommand Received an AVPLAYER start command 
+    0.061 DSP(e7/256 size=84) 084:033.513:(001%)(0/000%/000%) waitForAudioData No Audio Data P xG
+    0.061 DSP(e7/256 size=100) 085:033.513:(001%)(0/000%/000%) audioMainLoop Audio output underflow type=128 mm =
+    0.061 DSP msg id=0xed type=0 size=16
+    0.061 DSP msg id=0xe8 type=0 size=16
+    0.141 PKT mra=2 entries=4 data=23659
+    0.141 FIRST IDR sent len=23659
+    0.141 VONLY first picture sent: no audio track (CarPlay's sound is the DRA300's), avSync Repeat/Skip off (SetDbgLvl byte 1 = 1)
+    0.224 PKT mra=3 entries=3 data=609
+    0.275 DSP TIME_START base=0 (0 ms); clock block: no base
+    0.275 CLOCK from TIME_START(0): started 51 ms ago -> live PTS
+    0.275 DSP(e7/256 size=116) 086:033.635:(002%)(0/000%/000%) avSyncAssociateVPts:  Video first PTS=0 ix=816d7080-816dcceb B
+    0.275 DSP(e7/256 size=88) 087:033.635:(002%)(0/002%/000%) CreateDecoder DSP version = 4.05  PT  
+    0.275 DSP(e7/256 size=132) 088:033.636:(002%)(0/002%/000%) avc: alloc params 248 max 720x576 fps 30 chroma 1: 5 memTabs 12604944 B + L2 27 f/ 
+    0.275 CLOCK moved -80 ms (from StartRefClk 0)
+    0.275 DSP(e7/256 size=100) 089:033.636:(004%)(0/002%/000%) StartRefClk:  avSync:Clk Start Video only at 0  
+    0.275 DSP(e7/256 size=92) 090:033.638:(004%)(0/002%/000%) avc: L2HOT2 loaded at 0x13c00 (7456 B) l w ^
+    0.275 DSP(e7/256 size=92) 091:033.638:(004%)(0/002%/000%) avc: L2CONST loaded at 0x15b00 (3448 B) @ 
+    0.275 DSP(e7/256 size=132) 092:033.638:(004%)(0/002%/000%) avc: init h 0x815fb9f0 arena 0x80a3b980 12320768 B (create used 12058752) in 0x N 
+    0.285 VONLY DSP clock started (145 ms after the first IDR, 4 pictures sent): pictures get PTS on it
+    0.312 CLKBLK first: seq 2 tick 33720 base_pts 4506 base_tick 33704 ref 5226 mode 0x1 speed 100 apts 0 aes 0 % disp -1 ready 0 rebases 0 session 31bf4951 lock_wait 3 us
+    0.312 CLKBLK clock start: base_pts 4506 (100 ms) at tick 33704, 16 ms ago (based after this DSP session's start)
+    0.312 CLKBLK drives the clock (+52 ms against the clock before)
+    0.333 CLKBLK the DSP counts a rebase: 0 -> 1
+    0.333 CLKBLK rebase: base_pts 4506 -> 6008, base_tick 33704 -> 33737: clock +0 ms
+    0.336 DSP(e7/256 size=132) 093:033.690:(013%)(0/002%/000%) CreateDecoder: Decoder Library Version: c64avc v0.1.0 High (bmw-cic dsp-h264 sh l 2
+    0.336 DSP msg id=0xe7 type=8 size=24
+    0.336 DSP(e7/256 size=96) 094:033.700:(013%)(0/003%/000%) avc: first NAL type 6 len 45 id 0x819134e8 WU 
+    0.336 DSP(e7/256 size=104) 095:033.700:(013%)(0/003%/000%) rgb: session 31bf4951 mailbox 0x5851c000 (SEI 1) 
+    0.336 DSP(e7/256 size=104) 096:033.700:(013%)(0/003%/000%) clk: task made (priority 14, default priority 1) :
+    0.336 DSP(e7/256 size=104) 097:033.701:(013%)(0/003%/000%) avc: L2 code copied to 0x1ce00 (45792 B), copy 1 8 
+    0.336 DSP(e7/256 size=100) 098:033.701:(013%)(0/003%/000%) avc: err libavc=0x6 xdm=0x0 nal 5 (errors 1) y 1y` 
+    0.336 DSP(e7/256 size=100) 099:033.702:(013%)(0/000%/000%) avc: err libavc=0x6 xdm=0x0 nal 1 (errors 2) y 1ua 
+    0.336 DSP(e7/256 size=100) 100:033.702:(013%)(0/000%/000%) avc: err libavc=0x6 xdm=0x0 nal 1 (errors 3) y 1vY 
+    0.337 DSP(e7/256 size=100) 101:033.703:(013%)(0/000%/000%) avc: err libavc=0x6 xdm=0x0 nal 1 (errors 4) y 1vZ 
+    0.337 DSP(e7/256 size=100) 102:033.713:(015%)(0/000%/000%) avc: err libavc=0x6 xdm=0x0 nal 1 (errors 5) v eu
+    0.337 DSP(e7/256 size=132) 103:033.720:(015%)(0/000%/000%) clk: block on (control magic 48435043 version 1 session 31bf4951 enable 1 perio y 
+    0.353 CLKBLK the DSP counts a rebase: 1 -> 2
+    0.353 CLKBLK rebase: base_pts 6008 -> 6759, base_tick 33737 -> 33754: clock +0 ms
+    0.373 CLKBLK the DSP counts a rebase: 2 -> 3
+    0.373 CLKBLK rebase: base_pts 6759 -> 7510, base_tick 33754 -> 33771: clock +0 ms
+    0.389 DSP(e7/256 size=100) 104:033.770:(017%)(0/000%/000%) avc: err libavc=0x6 xdm=0x0 nal 1 (errors 6) v ew
+    0.389 DSP(e7/256 size=100) 105:033.775:(018%)(0/001%/000%) avc: err libavc=0x6 xdm=0x0 nal 1 (errors 7) v ly
+    0.393 CLKBLK the DSP counts a rebase: 3 -> 4
+    0.413 CLKBLK the DSP counts a rebase: 4 -> 5
+    0.443 DSP(e7/256 size=100) 106:033.841:(007%)(0/001%/000%) avc: err libavc=0x6 xdm=0x0 nal 1 (errors 8) w ix
+    0.868 PACE catching up: 2 pictures dropped, the oldest 400 ms old, the key frame (23663 bytes) 266 ms
+    1.112 DSP(e7/256 size=84) 107:034.513:(001%)(0/000%/000%) waitForAudioData No Audio Data |x
+    1.112 DSP(e7/256 size=100) 108:034.513:(001%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    1.276 CMD SetDbgLvl(clk seen) id=0x82 len=4 rc=0
+    1.320 DSP msg id=0x82 type=10 size=20
+    1.863 PACE catching up: 11 pictures dropped, the oldest 1201 ms old, the key frame (23268 bytes) 683 ms
+    1.899 DSP(e7/256 size=100) 109:035.274:(001%)(0/002%/000%) avc: err libavc=0x6 xdm=0x0 nal 5 (errors 9) u rs
+    1.899 DSP(e7/256 size=100) 110:035.276:(001%)(0/002%/000%) avc: err libavc=0x6 xdm=0x0 nal 5 (errors 10) bz
+    1.899 DSP(e7/256 size=100) 111:035.277:(001%)(0/000%/000%) avc: err libavc=0x6 xdm=0x0 nal 1 (errors 11) dy
+    1.899 DSP(e7/256 size=100) 112:035.278:(001%)(0/000%/000%) avc: err libavc=0x6 xdm=0x0 nal 1 (errors 12) fz
+    1.899 DSP(e7/256 size=100) 113:035.280:(001%)(0/000%/000%) avc: err libavc=0x6 xdm=0x0 nal 1 (errors 13) _{
+    1.899 DSP(e7/256 size=100) 114:035.282:(001%)(0/000%/000%) avc: err libavc=0x6 xdm=0x0 nal 1 (errors 14) b|
+    1.900 DSP(e7/256 size=100) 115:035.284:(001%)(0/000%/000%) avc: err libavc=0x6 xdm=0x0 nal 1 (errors 15) e}
+    1.900 DSP(e7/256 size=100) 116:035.285:(001%)(0/001%/000%) avc: err libavc=0x6 xdm=0x0 nal 1 (errors 16) g 
+    2.108 DSP(e7/256 size=84) 117:035.513:(002%)(0/000%/000%) waitForAudioData No Audio Data }y
+    2.108 DSP(e7/256 size=100) 118:035.513:(002%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    2.188 vflow.warn.no_decoded: WARNING the DSP's decoded count (RGB block +0x70) has not been readable for 2003 ms while pictures are sent: no_block: no DSP block in this session yet (magic not CPRD: the DSP has written none since the host's session began). vpics/vflow count a picture as done only when it is shown (disp_pts / TIME_UPDATE, ~300 ms after arrival on the L1 route), so they hold pictures longer than the DSP needs; the limits stay on
+    3.104 DSP(e7/256 size=84) 119:036.513:(004%)(0/000%/000%) waitForAudioData No Audio Data {
+    3.104 DSP(e7/256 size=100) 120:036.513:(004%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    3.144 vonly.warn.no_decode: WARNING a picture sent 3003 ms ago and no sign of a decoded picture at all (50 pictures sent this session; sources seen: rgb block no, clock block yes, TIME_UPDATE no, avc lines 0; DSP clock running); nothing is switched
+    4.110 DSP(e7/256 size=84) 121:037.513:(004%)(0/000%/000%) waitForAudioData No Audio Data y{
+    4.110 DSP(e7/256 size=100) 122:037.513:(004%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    5.025 STAT frames=92 bytes=764535 skipped=0 ring_in=127 ring_drop=21 dsp_err=0 | audio none (CarPlay: no audio track; sound is the DRA300's)
+    5.025 VONLY decode watch (no audio track): 92 pictures sent; signs of decoding: rgb block 0 (decoded 0), clock block 0 (disp -1, tvo ready 0, mode 0x1), TIME_UPDATE 0, avc lines 0; decoding NO (warned); DSP clock running; DSP lines 46, of them 'Audio output underflow' 6
+    5.025 LAT video: 91 pictures, ring wait avg 84 max 1259 ms, send avg 1 max 40 ms; on screen (first Vid line of 0): ring->screen avg 0 min 0 max 0 ms; picture on screen aged avg 0 max 0 ms (0 samples); vofs 150 ms
+    5.025 LAT DSP: ES ring 0..0 %, cpu max 18 %, audio output underflows 6, 46 DSP lines; longest loop stall 40 ms
+    5.025 LAT arrival: 91 gaps between ring arrivals, median 41 ms, p90 55 ms, max 577 ms, over 60 ms 8 (8 %)
+    5.025 CLKBLK 236 snapshots (seq 2..472, 0 missed), period avg 19 max 21 ms, off spread 3 ms, drift +0 ppm; block - ref line avg 0 min 0 max 0 ms (0 lines); rebases 235 (DSP count 235), frozen 0 ms, lock_wait max 99 us, torn 0 busy 0, ref check bad 0; ES ring 0..0 %, tvo ready max 0, pictures shown 0; video slews 17; poll avg 8 max 18 ms (563, 236 long sleeps, 0 phase lost); clock from the block
+    5.026 PACE video: 1 waits for the DSP ring (max 1386 ms, limit 600 KB, 0 given up), in flight max 711 KB; packets 92: call 0/1, DSP 1/40, wake 0/1 ms (avg/max), full packet ~1 ms; priority-10 probe longest gap 83 ms, DSP messages 40; log write max 20 ms, buffer max 3 KB, 0 lines lost
+    5.026 PACE catch-up: 1 key frames asked, 2 jumps, 13 pictures dropped, oldest waiting picture 1259 ms, sent and not yet decoded or shown max 87 pictures (limit 4); done when decoded 0, when shown first 4; decoded count NOT readable for 4840 ms (no_block): pictures count until shown, 1 warnings this DSP session
+    5.026 PACE cpu 5003 ms: cicaalive 29 ms (0.5 %) | thread ms: main 13, clk 0, logger 5, writer 4, probe 5, ipc 2 (3 threads) | main loop 1280 turns, 1186 sleeps
+    5.031 CLKBLK rebase: base_pts 216288 -> 217039, base_tick 38409 -> 38425: clock +0 ms
+    5.051 CLKBLK rebase: base_pts 217039 -> 218541, base_tick 38425 -> 38459: clock +0 ms
+    5.071 CLKBLK rebase: base_pts 218541 -> 219292, base_tick 38459 -> 38475: clock +0 ms
+    5.108 DSP(e7/256 size=84) 123:038.513:(004%)(0/000%/000%) waitForAudioData No Audio Data |{
+    5.108 DSP(e7/256 size=100) 124:038.513:(004%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    6.104 DSP(e7/256 size=84) 125:039.513:(004%)(0/000%/000%) waitForAudioData No Audio Data {
+    6.104 DSP(e7/256 size=100) 126:039.513:(004%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    6.557 PACE video flow control off: no sent picture decoded or shown for 6197 ms with 939 KB on the way (decoded count NOT readable 0, disp_pts 4294967295)
+    6.706 PAD 5162 -> 1048576 (before 2640)
+    7.107 DSP(e7/256 size=84) 127:040.513:(004%)(0/000%/000%) waitForAudioData No Audio Data x{
+    7.107 DSP(e7/256 size=100) 000:040.513:(004%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    8.135 DSP(e7/256 size=84) 001:041.513:(004%)(0/000%/000%) waitForAudioData No Audio Data s{
+    8.135 DSP(e7/256 size=100) 002:041.513:(004%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    8.160 PACE the host's RGB route is off (host session 0 or enable 0): the DSP outputs through vdd's pool, pictures count as done when shown
+    9.132 DSP(e7/256 size=84) 003:042.513:(001%)(0/000%/000%) waitForAudioData No Audio Data vx
+    9.132 DSP(e7/256 size=100) 004:042.513:(001%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    9.257 LIVE end stop=1 fatal=0 frames=171 bytes=1240673 skipped=0 rc=0
+    9.257 VONLY session end: no audio sent, 171 pictures, decoding never seen, 1 warnings, mode 0x1 (0 frozen), DSP clock running
+    9.257 VBUF session end: ES ring count checked against the DSP's frm_start lines: 0 pictures were counted, 0 not
+    9.257 CMD Stop id=0xe2 len=0 rc=0
+    9.288 DSP msg id=0xe2 type=0 size=16
+    9.288 DSP(e7/256 size=84) 005:042.668:(002%)(0/000%/000%) waitForAudioData No Audio Data }y
+    9.288 DSP(e7/256 size=100) 006:042.668:(002%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    9.288 DSP(e7/256 size=132) 007:042.680:(002%)(0/000%/000%) clk: block off (control magic 48435043 version 1 session 31bf4951 enable 0 peri s 
+    9.288 DSP(e7/256 size=100) 008:042.698:(002%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+    9.373 CLKBLK stops driving the clock (clk.blk.stalled, last snapshot 201 ms ago): the ref lines drive it once the debug level is back at 80
+    9.392 DSP(e7/256 size=104) 009:042.797:(002%)(0/000%/000%) avc: flush (control 5), collected 0 slices, held 0 n
+    9.392 DSP(e7/256 size=84) 010:042.797:(002%)(0/000%/000%) avc: flush done, 0 pictures out x 
+    9.444 DSP(e7/256 size=104) 011:042.828:(002%)(0/000%/000%) tskStreamCommand:  Received a stop from the host 
+    9.571 DSP closed
+    9.571 VONLY session end: 167 pictures sent to this DSP session not seen decoded or shown; the decoded count is not readable (route_off): not reported as dropped
+    9.693 cicaalive exit rc=0
+    0.004 PACE main loop priority 11 -> 13, libdspipc channel threads 13 (rtprio)
+    0.004 cicaalive start pid=417842
+    0.004 video lead 150 ms dsp_dbg=10 mode=pts
+    0.004 DSP debug level 80 for 2 s in every 60 s while the clock block drives the clock (dbgburst), else 10
+    0.004 VONLY no audio track: the DSP gets the picture only (its clock starts on video alone; no silent track, no fallback); the audio ring is not opened, CarPlay's sound is the DRA300's
+    0.005 CLKBLK mailbox page phys 0x5851c000 mapped read-only uncached at 38301000 (euid 0)
+    0.005 CLKBLK stream session 1ee197dd offered (mailbox phys 0x5851c000)
+    0.006 CLKBLK poll thread every 1 ms at priority 14 (main loop 13), after a snapshot asleep until 4 ms before the next is due: the clock comes from the DSP clock block while it is valid, ref lines are compared
+    0.006 RING attached size=2097152 cfg_len=35 frames_in=218 drop=34 1280x480 audio_ring=not used (CarPlay: no audio track)
+    0.006 === DSP session audio=none ===
+    0.007 dspipc_create rc=0 h=80a6078
+    0.013 dspipc_alloc rc=0 ptr=38302000 id=8001
+    0.013 open dbg 0x15 rc=0
+    0.014 open cmd 0x14 rc=0
+    0.015 open stream 0x20 rc=0 try=0
+    0.015 CMD SetDbgLvl id=0x82 len=4 rc=0
+    0.016 CMD GetBinInfo id=0x80 len=0 rc=0
+    0.016 CMD MuteRampUp id=0xa2 len=4 rc=0
+    0.017 CMD MuteRampDown id=0xa3 len=4 rc=0
+    0.017 CMD MuteTrigger id=0xa4 len=4 rc=0
+    0.017 CMD Start id=0xe1 len=0 rc=0
+    0.019 START wait started=1
+    0.019 CMD SetPlaySpeed id=0xed len=4 rc=0
+    0.020 CMD Resume id=0xe8 len=0 rc=0
+    0.020 HEADER avcC=35 1280x480
+    0.022 PKT mra=1 entries=8 data=127
+    0.022 STAT frames=0 bytes=0 skipped=0 ring_in=218 ring_drop=34 dsp_err=0 | audio none (CarPlay: no audio track; sound is the DRA300's)
+    0.022 CLKBLK 0 snapshots (seq 0..0, 0 missed), period avg 0 max 0 ms, off spread 0 ms, drift +0 ppm; block - ref line avg 0 min 0 max 0 ms (0 lines); rebases 0 (DSP count 0), frozen 0 ms, lock_wait max 0 us, torn 0 busy 0, ref check bad 0; ES ring 0..0 %, tvo ready max 0, pictures shown 0; video slews 0; poll avg 3 max 4 ms (5, 0 long sleeps, 0 phase lost); clock from clk.blk.no_magic
+    0.023 PACE video: 0 waits for the DSP ring (max 0 ms, limit 600 KB, 0 given up), in flight max 0 KB; packets 1: call 1/1, DSP 1/1, wake 0/0 ms (avg/max), full packet ~10 ms; priority-10 probe longest gap 0 ms, DSP messages 15; log write max 0 ms, buffer max 2 KB, 0 lines lost
+    0.023 PACE catch-up: 0 key frames asked, 0 jumps, 0 pictures dropped, oldest waiting picture 0 ms, sent and not yet decoded or shown max 0 pictures (limit 4); done when decoded 0, when shown first 0; decoded count not read yet, 0 warnings this DSP session
+    0.023 PACE cpu 16 ms: cicaalive 7 ms (43.7 %) | thread ms: main 6, clk 0, logger 0, writer 0, probe 0, ipc 0 (3 threads) | main loop 1 turns, 0 sleeps
+    0.057 DSP AVP_EVENT_STOPPED
+    0.057 DSP msg id=0x82 type=10 size=20
+    0.057 DSP msg id=0x90 type=70254592 size=20
+    0.057 DSP(91/544236883 size=76)  6 2010 10:28:27 Host: OABLP071 User: DBettampady * 
+    0.057 DSP(92/1262699842 size=28) ER 2010 f= 
+    0.057 DSP(e7/256 size=92) 012:049.863:(001%)(0/000%/000%) tskStreamCommand Mute Ramp up = 40000 S)
+    0.057 DSP(e7/256 size=88) 013:049.863:(001%)(0/000%/000%) tskStreamCommand Mute Ramp down = a x g
+    0.058 DSP msg id=0xe1 type=0 size=16
+    0.058 DSP(e7/256 size=88) 014:049.863:(001%)(0/000%/000%) tskStreamCommand Mute Trigger = 0 jr 
+    0.058 DSP AVP_EVENT_STARTED
+    0.058 DSP(e7/256 size=104) 015:049.864:(001%)(0/000%/000%) tskStreamCommand Received an AVPLAYER start command N 
+    0.058 DSP(e7/256 size=84) 016:049.864:(001%)(0/000%/000%) waitForAudioData No Audio Data P G
+    0.058 DSP(e7/256 size=100) 017:049.864:(001%)(0/000%/000%) audioMainLoop Audio output underflow type=128 mm '=
+    0.058 DSP msg id=0xed type=0 size=16
+    0.058 DSP msg id=0xe8 type=0 size=16
+    0.058 DSP(e7/256 size=96) 018:049.868:(001%)(0/000%/000%) processProperty: Video FourCC = 1096172337 3 
+    0.143 PKT mra=2 entries=4 data=23269
+    0.143 FIRST IDR sent len=23269
+    0.143 VONLY first picture sent: no audio track (CarPlay's sound is the DRA300's), avSync Repeat/Skip off (SetDbgLvl byte 1 = 1)
+    0.225 PKT mra=3 entries=3 data=585
+    0.270 DSP TIME_START base=0 (0 ms); clock block: no base
+    0.270 CLOCK from TIME_START(0): started 45 ms ago -> live PTS
+    0.270 DSP(e7/256 size=116) 019:049.989:(003%)(0/000%/000%) avSyncAssociateVPts:  Video first PTS=0 ix=816d70a0-816dcb85 " 
+    0.270 DSP(e7/256 size=120) 020:049.989:(003%)(0/002%/000%) avc: free: out 0 dec 0 nal 182 err 171 drop 0, arena peak 12058752 Z s
+    0.270 DSP(e7/256 size=88) 021:049.989:(003%)(0/002%/000%) CreateDecoder DSP version = 4.05 r 1 sd
+    0.270 DSP(e7/256 size=132) 022:049.989:(003%)(0/002%/000%) avc: alloc params 248 max 720x576 fps 30 chroma 1: 5 memTabs 12604944 B + L2 27 iz 
+    0.270 CLOCK moved -79 ms (from StartRefClk 0)
+    0.270 DSP(e7/256 size=100) 023:049.990:(009%)(0/002%/000%) StartRefClk:  avSync:Clk Start Video only at 0  
+    0.270 DSP(e7/256 size=92) 024:049.992:(019%)(0/002%/000%) avc: L2HOT2 loaded at 0x13c00 (7456 B) l c
+    0.271 DSP(e7/256 size=92) 025:049.992:(019%)(0/002%/000%) avc: L2CONST loaded at 0x15b00 (3448 B) 4F 
+    0.271 DSP(e7/256 size=132) 026:049.992:(019%)(0/002%/000%) avc: init h 0x815fb9f0 arena 0x80a3b980 12320768 B (create used 12058752) in 0x Q 
+    0.289 VONLY DSP clock started (147 ms after the first IDR, 4 pictures sent): pictures get PTS on it
+    0.300 CLKBLK first: seq 2 tick 50060 base_pts 4350 base_tick 50053 ref 4665 mode 0x1 speed 100 apts 0 aes 0 % disp -1 ready 0 rebases 0 session 1ee197dd lock_wait 3 us
+    0.300 CLKBLK clock start: base_pts 4350 (96 ms) at tick 50053, 7 ms ago (based after this DSP session's start)
+    0.300 CLKBLK drives the clock (+51 ms against the clock before)
+    0.318 CLKBLK the DSP counts a rebase: 0 -> 1
+    0.318 CLKBLK rebase: base_pts 4350 -> 5075, base_tick 50053 -> 50070: clock -1 ms
+    0.323 DSP(e7/256 size=132) 027:050.043:(019%)(0/002%/000%) CreateDecoder: Decoder Library Version: c64avc v0.1.0 High (bmw-cic dsp-h264 sh fX 8
+    0.323 DSP msg id=0xe7 type=8 size=24
+    0.339 CLKBLK the DSP counts a rebase: 1 -> 2
+    0.339 CLKBLK rebase: base_pts 5075 -> 5800, base_tick 50070 -> 50087: clock +0 ms
+    0.362 CLKBLK the DSP counts a rebase: 2 -> 3
+    0.362 CLKBLK rebase: base_pts 5800 -> 7250, base_tick 50087 -> 50120: clock +0 ms
+    0.375 VONLY decoding: first sign 233 ms after the first IDR (clock block), 6 pictures sent; DSP clock running
+    0.375 DSP(e7/256 size=112) 028:050.053:(019%)(0/003%/000%) avc: colour BT.601 full (VUI yes format 5 range 1 matrix 6) $/; 
+    0.375 DSP(e7/256 size=132) 029:050.053:(019%)(0/003%/000%) avc: SPS profile 100 level 31 refs 4 80x30 MBs reorder 0 (not given) -> decode 
+    0.375 DSP(e7/256 size=104) 030:050.054:(020%)(0/003%/000%) rgb: session 1ee197dd mailbox 0x5851c000 (SEI 11) 
+    0.375 DSP(e7/256 size=132) 031:050.060:(020%)(0/003%/000%) clk: block on (control magic 48435043 version 1 session 1ee197dd enable 1 perio t 
+    0.375 DSP(e7/256 size=128) 032:050.089:(040%)(0/003%/000%) avc: first picture 1280x480 type 3, 35309 us, err 0x0, arena peak 12058752 ue 
+    0.375 DSP(e7/256 size=120) 033:050.090:(040%)(0/003%/000%) avc: internal 0xfe00: 1 of 1 hinted allocations, 15872 of 15872 B o4 "
+    0.375 DSP(e7/256 size=132) 034:050.091:(040%)(0/003%/000%) avc: output 1280x480 scaled to frame pitch 720/360 rows 480, sizes 345600/86400 
+    0.375 DSP(e7/256 size=84) 035:050.091:(040%)(0/003%/000%) rgb: PCI master lock installed f ;_P
+    0.376 DSP(e7/256 size=132) 036:050.091:(040%)(0/003%/000%) rgb: cfg 3 1280x480 stride 2560 fmt 0x1010 buf 0xd30387c0 0xd2f0c780 0xd2de0740 
+    0.376 DSP(e7/256 size=124) 037:050.092:(040%)(0/003%/000%) rgb: picture 1280x480, BT.601 full, sent 5 (0: old host, no lag cap) 
+    0.376 DSP(e7/256 size=116) 038:050.092:(040%)(0/003%/000%) rgb: cfg 3 fmt 0x1010 YCbCr 4:2:2 order 0 swapc 0 range limited c 
+    0.376 DSP(e7/256 size=132) 039:050.092:(040%)(0/003%/000%) rgb: ycc out limited, stream mc 6 full 1, rematrix 709->601 no, compress yes v | 
+    0.376 DSP(e7/256 size=132) 040:050.103:(040%)(0/003%/000%) rgb: first picture 1280x480 -> buf 0 0xd30387c0, 40 KB segments, staging 0x81b0 e
+    0.376 DSP(e7/256 size=132) 041:050.103:(040%)(0/003%/000%) avc: out 1 dec 1 nal 186 err 171 drop 0 | dec 35309 max 35309 copy 13176 us l2 A 
+    0.376 DSP(e7/256 size=76) 042:050.103:(040%)(0/003%/000%) avc: IDR 1 avg 35309 us } * 
+    0.376 DSP(e7/256 size=124) 043:050.103:(040%)(0/003%/000%) avc: pool yield 2 copy 0 hold max 12795 us | all 2 max 12795 us rows 30 2 g 
+    0.376 DSP(e7/256 size=96) 044:050.103:(040%)(0/003%/000%) avc: dk 0 0 0 | 0 0 0 | 1 353 35 | 0 0 0 s | 
+    0.383 CLKBLK the DSP counts a rebase: 3 -> 4
+    0.391 PACE pictures count as done once the DSP decoded them: RGB block session 1ee197dd, decoded 1 (the base); not readable for 196 ms before (no_block)
+    0.401 CLKBLK the DSP counts a rebase: 4 -> 5
+    0.482 TU shown pts 12275 (272 ms) clock 281 ms -> +9 ms
+    1.015 TU shown pts 34339 (763 ms) clock 796 ms -> +33 ms
+    1.120 DSP(e7/256 size=84) 045:050.864:(063%)(4/000%/000%) waitForAudioData No Audio Data ~~
+    1.120 DSP(e7/256 size=100) 046:050.864:(063%)(4/000%/000%) audioMainLoop Audio output underflow type=128 3 
+    1.274 CMD SetDbgLvl(clk seen) id=0x82 len=4 rc=0
+    1.276 DSP msg id=0x82 type=10 size=20
+    1.536 TU shown pts 55594 (1235 ms) clock 1299 ms -> +64 ms
+    1.938 CMD SetDbgLvl(burst) id=0x82 len=4 rc=0
+    1.938 DSP debug level 10 -> 80: a level-80 burst, 2 s in every 60 s (dbgburst)
+    1.984 DSP msg id=0x82 type=80 size=20
+    2.023 PAD 38209 -> 1048576 (before 117568)
+    2.088 DSP(e7/256 size=116) 047:051.734:(100%)(0/020%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 7cC 
+    2.088 DSP(e7/256 size=96) 048:051.734:(100%)(0/020%/000%) vdecRun: Decoded 37 frames, PTS = 75344 s, 
+    2.088 DSP(e7/256 size=88) 049:051.734:(100%)(1/020%/000%) vdecRun: Decoded frame has id = 4 75 &ws
+    2.088 DSP(e7/256 size=92) 050:051.734:(100%)(1/022%/000%) nBytes in Buf 237116, NAL sizesize 4 &wsa 
+    2.089 DSP(e7/256 size=112) 051:051.734:(100%)(1/022%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=92683 Q ^d
+    2.089 DSP(e7/256 size=132) 052:051.734:(100%)(1/022%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 76844, frm_start=81793d03 frame=40 9
+    2.089 DSP(e7/256 size=96) 053:051.734:(100%)(1/022%/000%) vddDecode Entering the video decode process nw I
+    2.089 CLOCK first ref line (ref=78340): the clock block drives the clock, block - line +84 ms
+    2.089 DSP(e7/256 size=124) 054:051.755:(100%)(0/022%/000%) avSyncShowFrame: Show Vid Late  4.1 flds(2996),ref=78340,v=75344,frm=39 
+    2.089 DSP(e7/256 size=104) 055:051.755:(100%)(0/022%/000%) tskStreamStatus:  EVT_TIME_UPDATE(75344) 00,001.674 
+    2.089 DSP(e7/256 size=116) 056:051.808:(100%)(0/022%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 8jF 
+    2.090 DSP(e7/256 size=96) 057:051.808:(100%)(0/022%/000%) vdecRun: Decoded 38 frames, PTS = 76844 s, 
+    2.090 DSP(e7/256 size=88) 058:051.808:(100%)(1/022%/000%) vdecRun: Decoded frame has id = 5 76 -zv
+    2.090 DSP(e7/256 size=92) 059:051.808:(100%)(1/028%/000%) nBytes in Buf 182638, NAL sizesize 4 -zv] 
+    2.090 DSP(e7/256 size=112) 060:051.808:(100%)(1/028%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=11212 I ]c
+    2.090 DSP(e7/256 size=132) 061:051.808:(100%)(1/028%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 77754, frm_start=817aa712 frame=41  
+    2.090 DSP(e7/256 size=96) 062:051.808:(100%)(1/028%/000%) vddDecode Entering the video decode process o~ O
+    2.090 DSP(e7/256 size=116) 063:051.828:(100%)(0/028%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 8tC 
+    2.090 TU shown pts 76844 (1707 ms) clock 1834 ms -> +127 ms
+    2.516 DSP(e7/256 size=96) 064:051.830:(100%)(0/028%/000%) vdecRun: Decoded 39 frames, PTS = 77754 r 
+    2.517 DSP(e7/256 size=88) 065:051.830:(100%)(1/028%/000%) vdecRun: Decoded frame has id = 6 77 Bo}
+    2.518 DSP(e7/256 size=92) 066:051.830:(100%)(1/027%/000%) nBytes in Buf 171422, NAL sizesize 4 Bo}\ 
+    2.521 DSP(e7/256 size=112) 067:051.830:(100%)(1/027%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=133209 GJ b
+    2.524 DSP(e7/256 size=132) 068:051.830:(100%)(1/027%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 80839, frm_start=817ad2e2 frame=42 R4 
+    2.524 DSP(e7/256 size=96) 069:051.830:(100%)(1/027%/000%) vddDecode Entering the video decode process o N
+    2.524 DSP(e7/256 size=124) 070:051.838:(099%)(1/027%/000%) avSyncShowFrame: Show Vid Late  7.0 flds(5076),ref=81920,v=76844,frm=40 
+    2.524 DSP(e7/256 size=104) 071:051.838:(099%)(1/027%/000%) tskStreamStatus:  EVT_TIME_UPDATE(76844) 00,001.707 
+    2.524 DSP(e7/256 size=84) 072:051.864:(099%)(1/027%/000%) waitForAudioData No Audio Data T F [
+    2.524 DSP(e7/256 size=100) 073:051.864:(099%)(1/027%/000%) audioMainLoop Audio output underflow type=128 1. q 
+    2.525 DSP(e7/256 size=124) 074:051.872:(099%)(0/027%/000%) avSyncShowFrame: Show Vid Late  7.8 flds(5661),ref=83415,v=77754,frm=41 
+    2.525 DSP(e7/256 size=104) 075:051.872:(099%)(0/027%/000%) tskStreamStatus:  EVT_TIME_UPDATE(77754) 00,001.727 
+    2.525 DSP(e7/256 size=116) 076:051.916:(099%)(0/027%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 9 M 
+    2.525 DSP(e7/256 size=96) 077:051.916:(099%)(0/027%/000%) vdecRun: Decoded 40 frames, PTS = 80839 s,  " #
+    2.525 DSP(e7/256 size=88) 078:051.916:(099%)(1/027%/000%) vdecRun: Decoded frame has id = 7 80 M ~
+    2.525 DSP(e7/256 size=88) 079:051.916:(099%)(1/023%/000%) nBytes in Buf 38209, NAL sizesize 4 L 
+    2.525 DSP(e7/256 size=112) 080:051.916:(099%)(1/023%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=38205 O"ef
+    2.525 DSP(e7/256 size=96) 081:051.916:(099%)(1/023%/000%) vddDecode Entering the video decode process p S
+    2.525 DSP(e7/256 size=116) 082:051.917:(099%)(1/023%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 9 J 
+    2.525 DSP(e7/256 size=92) 083:051.918:(099%)(1/020%/000%) nBytes in Buf 212843, NAL sizesize 4 oce^ 
+    2.525 DSP(e7/256 size=112) 084:051.918:(099%)(1/020%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=117564 NS g
+    2.526 DSP(e7/256 size=132) 085:051.918:(099%)(1/020%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 86179, frm_start=816d7080 frame=43 )E 
+    2.526 DSP(e7/256 size=96) 086:051.918:(099%)(1/020%/000%) vddDecode Entering the video decode process p P
+    2.526 DSP(e7/256 size=124) 087:051.922:(099%)(0/020%/000%) avSyncShowFrame: Show Vid Late  6.5 flds(4751),ref=85590,v=80839,frm=42 { 
+    2.526 DSP(e7/256 size=104) 088:051.922:(099%)(0/020%/000%) tskStreamStatus:  EVT_TIME_UPDATE(80839) 00,001.796 $ 
+    2.526 DSP(e7/256 size=116) 089:051.993:(099%)(0/020%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 9 M 
+    2.526 DSP(e7/256 size=96) 090:051.994:(099%)(0/020%/000%) vdecRun: Decoded 41 frames, PTS = 86179 s, = "
+    2.526 DSP(e7/256 size=88) 091:051.994:(099%)(1/020%/000%) vdecRun: Decoded frame has id = 8 86 dy}
+    2.526 DSP(e7/256 size=92) 092:051.994:(099%)(1/013%/000%) nBytes in Buf 139841, NAL sizesize 4 dy}e" 
+    2.526 DSP(e7/256 size=112) 093:051.994:(099%)(1/013%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=43617 R3ig
+    2.527 DSP(e7/256 size=132) 094:051.994:(099%)(1/013%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 86874, frm_start=816f3bc0 frame=44 TT A
+    2.527 DSP(e7/256 size=96) 095:051.994:(099%)(1/013%/000%) vddDecode Entering the video decode process p S
+    2.527 DSP(e7/256 size=124) 096:052.022:(100%)(0/013%/000%) avSyncShowFrame: Show Vid Late  5.1 flds(3761),ref=89940,v=86179,frm=43 { 
+    2.528 DSP(e7/256 size=104) 097:052.022:(100%)(0/013%/000%) tskStreamStatus:  EVT_TIME_UPDATE(86179) 00,001.915 + 
+    2.528 DSP(e7/256 size=116) 098:052.037:(100%)(0/013%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 0 F 
+    2.528 DSP(e7/256 size=96) 099:052.038:(100%)(0/013%/000%) vdecRun: Decoded 42 frames, PTS = 86874 s, A 
+    2.528 DSP(e7/256 size=88) 100:052.038:(100%)(1/013%/000%) vdecRun: Decoded frame has id = 9 86 _rw
+    2.528 DSP(e7/256 size=92) 101:052.038:(100%)(1/017%/000%) nBytes in Buf 180902, NAL sizesize 4 _rwT 
+    2.528 DSP(e7/256 size=112) 102:052.038:(100%)(1/017%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=51650 D,cf
+    2.528 DSP(e7/256 size=132) 103:052.038:(100%)(1/017%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 88904, frm_start=816fe625 frame=45 T 
+    2.528 DSP(e7/256 size=96) 104:052.038:(100%)(1/017%/000%) vddDecode Entering the video decode process h N
+    2.528 DSP(e7/256 size=124) 105:052.055:(100%)(0/017%/000%) avSyncShowFrame: Show Vid Late  6.2 flds(4516),ref=91390,v=86874,frm=44 z 
+    2.529 DSP(e7/256 size=104) 106:052.055:(100%)(0/017%/000%) tskStreamStatus:  EVT_TIME_UPDATE(86874) 00,001.930 0 
+    2.581 DSP(e7/256 size=116) 107:052.084:(100%)(0/017%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 1 B 
+    2.581 DSP(e7/256 size=96) 108:052.084:(100%)(0/017%/000%) vdecRun: Decoded 43 frames, PTS = 88904 s, @ "
+    2.581 DSP(e7/256 size=88) 109:052.084:(100%)(1/017%/000%) vdecRun: Decoded frame has id = 2 88 nw}
+    2.581 DSP(e7/256 size=92) 110:052.085:(100%)(1/015%/000%) nBytes in Buf 165969, NAL sizesize 4 nw}Y8 
+    2.581 DSP(e7/256 size=112) 111:052.085:(100%)(1/015%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=44562 E?^e
+    2.581 DSP(e7/256 size=132) 112:052.085:(100%)(1/015%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 90414, frm_start=8170afeb frame=46 I\ ;
+    2.582 DSP(e7/256 size=96) 113:052.085:(100%)(1/015%/000%) vddDecode Entering the video decode process h L
+    2.582 DSP(e7/256 size=124) 114:052.105:(100%)(0/015%/000%) avSyncShowFrame: Show Vid Late  6.3 flds(4616),ref=93520,v=88904,frm=45  
+    2.582 DSP(e7/256 size=104) 115:052.105:(100%)(0/015%/000%) tskStreamStatus:  EVT_TIME_UPDATE(88904) 00,001.975 3 
+    2.582 DSP(e7/256 size=116) 116:052.126:(100%)(0/015%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 2 C 
+    2.582 DSP(e7/256 size=96) 117:052.126:(100%)(0/015%/000%) vdecRun: Decoded 44 frames, PTS = 90414 s, E 
+    2.582 DSP(e7/256 size=88) 118:052.126:(100%)(1/015%/000%) vdecRun: Decoded frame has id = 1 90 rys
+    2.582 DSP(e7/256 size=92) 119:052.126:(100%)(1/014%/000%) nBytes in Buf 148562, NAL sizesize 4 rys]; 
+    2.583 DSP(e7/256 size=112) 120:052.126:(100%)(1/014%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=44733 GC`a
+    2.583 DSP(e7/256 size=132) 121:052.126:(100%)(1/014%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 92284, frm_start=81715e01 frame=47 0 6
+    2.583 DSP(e7/256 size=96) 122:052.126:(100%)(1/014%/000%) vddDecode Entering the video decode process i K
+    2.583 DSP(e7/256 size=124) 123:052.139:(100%)(0/014%/000%) avSyncShowFrame: Show Vid Late  6.3 flds(4601),ref=95015,v=90414,frm=46 t# 
+    2.584 DSP(e7/256 size=104) 124:052.139:(100%)(0/014%/000%) tskStreamStatus:  EVT_TIME_UPDATE(90414) 00,002.009 : 
+    2.584 DSP(e7/256 size=116) 125:052.170:(100%)(0/014%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 2 < 
+    2.584 DSP(e7/256 size=96) 126:052.171:(100%)(0/014%/000%) vdecRun: Decoded 45 frames, PTS = 92284 s, [ 
+    2.584 DSP(e7/256 size=88) 127:052.171:(100%)(1/014%/000%) vdecRun: Decoded frame has id = 3 92 st
+    2.584 DSP(e7/256 size=92) 000:052.171:(100%)(1/013%/000%) nBytes in Buf 136543, NAL sizesize 4 stZW 
+    2.584 DSP(e7/256 size=112) 001:052.171:(100%)(1/013%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=39941 CT^a
+    2.584 DSP(e7/256 size=132) 002:052.171:(100%)(1/013%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 93679, frm_start=81720cc2 frame=48 MC 7
+    2.584 DSP(e7/256 size=96) 003:052.171:(100%)(1/013%/000%) vddDecode Entering the video decode process h J
+    2.585 DSP(e7/256 size=124) 004:052.189:(100%)(0/013%/000%) avSyncShowFrame: Show Vid Late  6.7 flds(4906),ref=97190,v=92284,frm=47 |. 
+    2.585 DSP(e7/256 size=104) 005:052.189:(100%)(0/013%/000%) tskStreamStatus:  EVT_TIME_UPDATE(92284) 00,002.050 R 
+    2.585 DSP(e7/256 size=116) 006:052.209:(100%)(0/013%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 2 F 
+    2.585 DSP(e7/256 size=96) 007:052.210:(100%)(0/013%/000%) vdecRun: Decoded 46 frames, PTS = 93679 s, [ 
+    2.585 DSP(e7/256 size=88) 008:052.210:(100%)(1/013%/000%) vdecRun: Decoded frame has id = 4 93 st
+    2.585 DSP(e7/256 size=92) 009:052.210:(100%)(1/011%/000%) nBytes in Buf 123813, NAL sizesize 4 stX^ 
+    2.585 DSP(e7/256 size=112) 010:052.210:(100%)(1/011%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=36717 JUZ\
+    2.585 DSP(e7/256 size=132) 011:052.210:(100%)(1/011%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 95490, frm_start=8172a8cb frame=49 Pn 
+    2.585 DSP(e7/256 size=96) 012:052.210:(100%)(1/011%/000%) vddDecode Entering the video decode process i H
+    2.586 DSP(e7/256 size=124) 013:052.222:(100%)(0/011%/000%) avSyncShowFrame: Show Vid Late  6.8 flds(4961),ref=98640,v=93679,frm=48 z; 
+    2.586 DSP(e7/256 size=104) 014:052.222:(100%)(0/011%/000%) tskStreamStatus:  EVT_TIME_UPDATE(93679) 00,002.081 X 
+    2.586 DSP(e7/256 size=116) 015:052.245:(100%)(0/011%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 2 A 
+    2.586 DSP(e7/256 size=96) 016:052.246:(100%)(0/011%/000%) vdecRun: Decoded 47 frames, PTS = 95490 s, j 
+    2.586 DSP(e7/256 size=88) 017:052.246:(100%)(1/011%/000%) vdecRun: Decoded frame has id = 5 95 xt
+    2.586 DSP(e7/256 size=88) 018:052.246:(100%)(1/008%/000%) nBytes in Buf 87092, NAL sizesize 4 3? 
+    2.586 DSP(e7/256 size=112) 019:052.246:(100%)(1/008%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=27155 Gbbg
+    2.638 DSP(e7/256 size=132) 020:052.246:(100%)(1/008%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 97124, frm_start=8173383c frame=50 
+    2.638 DSP(e7/256 size=96) 021:052.246:(100%)(1/008%/000%) vddDecode Entering the video decode process i O
+    2.638 DSP(e7/256 size=128) 022:052.255:(100%)(0/008%/000%) avSyncShowFrame: Show Vid Late  6.2 flds(4555),ref=100045,v=95490,frm=49 7
+    2.638 DSP(e7/256 size=104) 023:052.256:(100%)(0/008%/000%) tskStreamStatus:  EVT_TIME_UPDATE(95490) 00,002.122 b 
+    2.638 DSP(e7/256 size=116) 024:052.277:(100%)(0/008%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 2 A 
+    2.638 DSP(e7/256 size=96) 025:052.280:(100%)(0/008%/000%) vdecRun: Decoded 48 frames, PTS = 97124 s, r "
+    2.639 DSP(e7/256 size=88) 026:052.280:(100%)(1/008%/000%) vdecRun: Decoded frame has id = 6 97 p}
+    2.639 DSP(e7/256 size=88) 027:052.280:(100%)(1/008%/000%) nBytes in Buf 87972, NAL sizesize 4 @8 
+    2.639 DSP(e7/256 size=112) 028:052.280:(100%)(1/008%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=32714 Glac
+    2.639 DSP(e7/256 size=132) 029:052.280:(100%)(1/008%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 99294, frm_start=8173a253 frame=51 "` 
+    2.639 DSP(e7/256 size=96) 030:052.280:(100%)(1/008%/000%) vddDecode Entering the video decode process i O
+    2.639 DSP(e7/256 size=128) 031:052.305:(100%)(0/008%/000%) avSyncShowFrame: Show Vid Late  7.0 flds(5096),ref=102220,v=97124,frm=50 )
+    2.639 DSP(e7/256 size=104) 032:052.306:(100%)(0/008%/000%) tskStreamStatus:  EVT_TIME_UPDATE(97124) 00,002.158 c 
+    2.639 DSP(e7/256 size=116) 033:052.316:(100%)(0/008%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 3 ? 
+    2.639 DSP(e7/256 size=132) 034:052.318:(100%)(0/008%/000%) rgb: out 45 drop 2 err 0 | conv 3809 pci 33447 us 35029 KB/s lock 138 e0 f0 fmt ( [ 
+    2.639 DSP(e7/256 size=132) 035:052.319:(100%)(0/008%/000%) rgb: dec 50 skip 2 same 0 bl 6 dirty 94% sent 97% | wait 545 ack 553 us ovl 99% D 
+    2.640 DSP(e7/256 size=128) 036:052.319:(100%)(0/008%/000%) rgb: ipc max 1285 us tmo 0 lost 1 | abort 0 tmo 0 busy 0 yield 183 hr 384 PC 
+    2.640 DSP(e7/256 size=124) 037:052.319:(100%)(0/008%/000%) rgb: conv q 50 c 0 alt 49 | qwait 955 us chk 2 bad 0 tmo 0 | late 29 
+    2.640 DSP(e7/256 size=96) 038:052.319:(100%)(0/008%/000%) rgb: waited: started 9 replaced 4 | busy 0 kI )
+    2.640 DSP(e7/256 size=100) 039:052.319:(100%)(0/008%/000%) rgb: rows 49 | all 49 drop 0 rd 943 wr 11583 )MH ~
+    2.640 DSP(e7/256 size=96) 040:052.319:(100%)(0/008%/000%) vdecRun: Decoded 49 frames, PTS = 99294 583 E 7
+    2.640 DSP(e7/256 size=88) 041:052.319:(100%)(1/008%/000%) vdecRun: Decoded frame has id = 7 99 t 
+    2.640 DSP(e7/256 size=88) 042:052.319:(100%)(1/007%/000%) nBytes in Buf 83382, NAL sizesize 4 K< 
+    2.641 DSP(e7/256 size=112) 043:052.319:(100%)(1/007%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=27211 D{`b
+    2.641 DSP(e7/256 size=132) 044:052.319:(100%)(1/007%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 100564, frm_start=81742221 frame=5 
+    2.641 DSP(e7/256 size=96) 045:052.319:(100%)(1/007%/000%) vddDecode Entering the video decode process j N
+    2.641 DSP(e7/256 size=128) 046:052.339:(100%)(0/007%/000%) avSyncShowFrame: Show Vid Late  6.0 flds(4421),ref=103715,v=99294,frm=51 )
+    2.641 DSP(e7/256 size=104) 047:052.339:(100%)(0/007%/000%) tskStreamStatus:  EVT_TIME_UPDATE(99294) 00,002.206 x 
+    2.641 DSP(e7/256 size=116) 048:052.350:(100%)(0/007%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 3 > 
+    2.641 DSP(e7/256 size=96) 049:052.352:(100%)(0/007%/000%) vdecRun: Decoded 50 frames, PTS = 100564 j 
+    2.641 DSP(e7/256 size=88) 050:052.352:(100%)(1/007%/000%) vdecRun: Decoded frame has id = 8 10 du
+    2.642 DSP(e7/256 size=88) 051:052.352:(100%)(1/007%/000%) nBytes in Buf 83767, NAL sizesize 4 W9 
+    2.642 DSP(e7/256 size=112) 052:052.352:(100%)(1/007%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=28035 H Vd
+    2.642 DSP(e7/256 size=132) 053:052.352:(100%)(1/007%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 102289, frm_start=81748c70 frame=5 
+    2.642 DSP(e7/256 size=96) 054:052.352:(100%)(1/007%/000%) vddDecode Entering the video decode process j N
+    2.642 DSP(e7/256 size=116) 055:052.383:(099%)(1/007%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 3 G 
+    2.642 TU shown pts 100564 (2234 ms) clock 2367 ms -> +133 ms
+    2.694 DSP(e7/256 size=96) 056:052.386:(099%)(1/007%/000%) vdecRun: Decoded 51 frames, PTS = 102289 "w 
+    2.694 DSP(e7/256 size=88) 057:052.386:(099%)(2/007%/000%) vdecRun: Decoded frame has id = 9 10 x 
+    2.695 DSP(e7/256 size=88) 058:052.386:(099%)(2/007%/000%) nBytes in Buf 83861, NAL sizesize 4 aG 
+    2.695 DSP(e7/256 size=112) 059:052.386:(099%)(2/007%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=28124 G km
+    2.695 DSP(e7/256 size=132) 060:052.386:(099%)(2/007%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 103964, frm_start=8174f9f7 frame=5 
+    2.695 DSP(e7/256 size=96) 061:052.386:(099%)(2/007%/000%) vddDecode Entering the video decode process j X
+    2.695 DSP(e7/256 size=128) 062:052.389:(098%)(1/007%/000%) avSyncShowFrame: Show Vid Late  7.3 flds(5326),ref=105890,v=100564,frm=52 / -
+    2.695 DSP(e7/256 size=108) 063:052.389:(098%)(1/007%/000%) tskStreamStatus:  EVT_TIME_UPDATE(100564) 00,002.234 h )
+    2.695 DSP(e7/256 size=116) 064:052.419:(098%)(1/007%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 4 M 
+    2.695 DSP(e7/256 size=96) 065:052.421:(098%)(1/007%/000%) vdecRun: Decoded 52 frames, PTS = 103964  .p 
+    2.695 DSP(e7/256 size=88) 066:052.421:(098%)(2/007%/000%) vdecRun: Decoded frame has id = 2 10 r~
+    2.695 DSP(e7/256 size=88) 067:052.421:(098%)(2/008%/000%) nBytes in Buf 88630, NAL sizesize 4 c@ 
+    2.695 DSP(e7/256 size=112) 068:052.421:(098%)(2/008%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=27596 J it
+    2.696 DSP(e7/256 size=132) 069:052.421:(098%)(2/008%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 105779, frm_start=817567d7 frame=5 
+    2.696 DSP(e7/256 size=96) 070:052.421:(098%)(2/008%/000%) vddDecode Entering the video decode process k X
+    2.696 DSP(e7/256 size=128) 071:052.422:(098%)(1/008%/000%) avSyncShowFrame: Show Vid Late  6.9 flds(5051),ref=107340,v=102289,frm=53 ; )
+    2.696 DSP(e7/256 size=108) 072:052.422:(098%)(1/008%/000%) tskStreamStatus:  EVT_TIME_UPDATE(102289) 00,002.273 j .
+    2.696 DSP(e7/256 size=116) 073:052.453:(098%)(1/008%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 4 F 
+    2.696 DSP(e7/256 size=128) 074:052.456:(097%)(0/008%/000%) avSyncShowFrame: Show Vid Late  6.6 flds(4826),ref=108790,v=103964,frm=54 = 0
+    2.696 DSP(e7/256 size=108) 075:052.456:(097%)(0/008%/000%) tskStreamStatus:  EVT_TIME_UPDATE(103964) 00,002.310 y $
+    2.748 DSP(e7/256 size=96) 076:052.456:(097%)(0/008%/000%) vdecRun: Decoded 53 frames, PTS = 105779 "< 0
+    2.748 DSP(e7/256 size=88) 077:052.456:(097%)(1/008%/000%) vdecRun: Decoded frame has id = 1 10 x}
+    2.748 DSP(e7/256 size=88) 078:052.456:(097%)(1/008%/000%) nBytes in Buf 89701, NAL sizesize 4 pG 
+    2.748 DSP(e7/256 size=112) 079:052.456:(097%)(1/008%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=28129 M kk
+    2.748 DSP(e7/256 size=132) 080:052.457:(097%)(1/008%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 107499, frm_start=8175d3a7 frame=5 
+    2.748 DSP(e7/256 size=96) 081:052.457:(097%)(1/008%/000%) vddDecode Entering the video decode process k& V
+    2.748 DSP(e7/256 size=116) 082:052.487:(097%)(1/008%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 4 I 
+    2.800 DSP(e7/256 size=96) 083:052.489:(096%)(1/008%/000%) vdecRun: Decoded 54 frames, PTS = 107499 $E{ 
+    2.801 DSP(e7/256 size=88) 084:052.489:(096%)(2/008%/000%) vdecRun: Decoded frame has id = 3 10 x}
+    2.801 DSP(e7/256 size=88) 085:052.489:(096%)(2/008%/000%) nBytes in Buf 88518, NAL sizesize 4 }N 
+    2.801 DSP(e7/256 size=112) 086:052.489:(096%)(2/008%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=32893 H rr
+    2.801 DSP(e7/256 size=132) 087:052.490:(096%)(2/008%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 109269, frm_start=8176418c frame=5 E 
+    2.801 DSP(e7/256 size=96) 088:052.490:(096%)(2/008%/000%) vddDecode Entering the video decode process k2 V
+    2.802 DSP(e7/256 size=128) 089:052.506:(096%)(1/008%/000%) avSyncShowFrame: Show Vid Late  7.1 flds(5186),ref=110965,v=105779,frm=55 G 1
+    2.802 DSP(e7/256 size=108) 090:052.506:(096%)(1/008%/000%) tskStreamStatus:  EVT_TIME_UPDATE(105779) 00,002.350 )
+    2.802 DSP(e7/256 size=116) 091:052.525:(096%)(1/008%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 5"F 
+    2.802 DSP(e7/256 size=96) 092:052.528:(096%)(1/008%/000%) vdecRun: Decoded 55 frames, PTS = 109269 'Hw 
+    2.802 DSP(e7/256 size=88) 093:052.528:(096%)(2/008%/000%) vdecRun: Decoded frame has id = 4 10 v}
+    2.802 DSP(e7/256 size=88) 094:052.528:(096%)(2/007%/000%) nBytes in Buf 82430, NAL sizesize 4 D 
+    2.802 DSP(e7/256 size=112) 095:052.528:(096%)(2/007%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=28667 L nn
+    2.802 DSP(e7/256 size=132) 096:052.528:(096%)(2/007%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 111254, frm_start=8176c20d frame=5 I 
+    2.802 DSP(e7/256 size=96) 097:052.528:(096%)(2/007%/000%) vddDecode Entering the video decode process l6 U
+    2.802 DSP(e7/256 size=128) 098:052.539:(095%)(1/007%/000%) avSyncShowFrame: Show Vid Late  6.7 flds(4916),ref=112415,v=107499,frm=56 V  
+    2.803 DSP(e7/256 size=108) 099:052.539:(095%)(1/007%/000%) tskStreamStatus:  EVT_TIME_UPDATE(107499) 00,002.388 /
+    2.803 DSP(e7/256 size=116) 100:052.561:(096%)(1/007%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 6'A 
+    2.855 DSP(e7/256 size=96) 101:052.563:(096%)(1/007%/000%) vdecRun: Decoded 56 frames, PTS = 111254  Mq 
+    2.855 DSP(e7/256 size=88) 102:052.563:(096%)(2/007%/000%) vdecRun: Decoded frame has id = 5 11 p}
+    2.855 DSP(e7/256 size=88) 103:052.563:(096%)(2/008%/000%) nBytes in Buf 86153, NAL sizesize 4 A 
+    2.855 DSP(e7/256 size=112) 104:052.563:(096%)(2/008%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=26946 L km
+    2.855 DSP(e7/256 size=132) 105:052.563:(096%)(2/008%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 112704, frm_start=8177320c frame=5 C 
+    2.855 DSP(e7/256 size=96) 106:052.563:(096%)(2/008%/000%) vddDecode Entering the video decode process m; V
+    2.855 DSP(e7/256 size=128) 107:052.589:(096%)(1/008%/000%) avSyncShowFrame: Show Vid Late  7.3 flds(5321),ref=114590,v=109269,frm=57 _ 
+    2.856 DSP(e7/256 size=108) 108:052.589:(096%)(1/008%/000%) tskStreamStatus:  EVT_TIME_UPDATE(109269) 00,002.428 1
+    2.856 DSP(e7/256 size=116) 109:052.594:(096%)(1/008%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 64M 
+    2.909 DSP(e7/256 size=96) 110:052.596:(096%)(1/008%/000%) vdecRun: Decoded 57 frames, PTS = 112704 !`o 
+    2.909 DSP(e7/256 size=88) 111:052.596:(096%)(2/008%/000%) vdecRun: Decoded frame has id = 6 11 r~
+    2.909 DSP(e7/256 size=88) 112:052.596:(096%)(2/008%/000%) nBytes in Buf 86806, NAL sizesize 4 F 
+    2.909 DSP(e7/256 size=112) 113:052.596:(096%)(2/008%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=26805 K li
+    2.909 DSP(e7/256 size=132) 114:052.596:(096%)(2/008%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 114564, frm_start=81779b52 frame=6 
+    2.909 DSP(e7/256 size=96) 115:052.596:(096%)(2/008%/000%) vddDecode Entering the video decode process mI V
+    2.909 DSP(e7/256 size=128) 116:052.622:(097%)(1/008%/000%) avSyncShowFrame: Show Vid Late  6.5 flds(4741),ref=115995,v=111254,frm=58 ` ,
+    2.910 DSP(e7/256 size=108) 117:052.623:(097%)(1/008%/000%) tskStreamStatus:  EVT_TIME_UPDATE(111254) 00,002.472 (
+    2.910 DSP(e7/256 size=116) 118:052.627:(097%)(1/008%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 78O 
+    2.910 DSP(e7/256 size=96) 119:052.629:(097%)(1/008%/000%) vdecRun: Decoded 58 frames, PTS = 114564 $a 
+    2.910 DSP(e7/256 size=88) 120:052.630:(097%)(2/008%/000%) vdecRun: Decoded frame has id = 7 11 k 
+    2.910 DSP(e7/256 size=88) 121:052.630:(097%)(2/008%/000%) nBytes in Buf 90597, NAL sizesize 4 A 
+    2.910 DSP(e7/256 size=112) 122:052.630:(097%)(2/008%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=32390 H `s
+    2.910 DSP(e7/256 size=132) 123:052.630:(097%)(2/008%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 116374, frm_start=8178040b frame=6 ? 
+    2.910 DSP(e7/256 size=96) 124:052.630:(097%)(2/008%/000%) vddDecode Entering the video decode process nN W
+    2.910 DSP(e7/256 size=128) 125:052.656:(096%)(1/008%/000%) avSyncShowFrame: Show Vid Late  6.6 flds(4786),ref=117490,v=112704,frm=59 p 4
+    2.910 DSP(e7/256 size=108) 126:052.656:(096%)(1/008%/000%) tskStreamStatus:  EVT_TIME_UPDATE(112704) 00,002.504 )
+    2.911 DSP(e7/256 size=116) 127:052.666:(096%)(1/008%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 7GM 
+    2.963 DSP(e7/256 size=96) 000:052.668:(096%)(1/008%/000%) vdecRun: Decoded 59 frames, PTS = 116374 %kz 
+    2.963 DSP(e7/256 size=88) 001:052.668:(096%)(2/008%/000%) vdecRun: Decoded frame has id = 8 11 u~
+    2.963 DSP(e7/256 size=88) 002:052.668:(096%)(2/008%/000%) nBytes in Buf 86463, NAL sizesize 4 E 
+    2.963 DSP(e7/256 size=112) 003:052.668:(096%)(2/008%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=27599 O kr
+    2.963 DSP(e7/256 size=132) 004:052.668:(096%)(2/008%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 118044, frm_start=81788295 frame=6 
+    2.963 DSP(e7/256 size=96) 005:052.668:(096%)(2/008%/000%) vddDecode Entering the video decode process mX V
+    2.964 DSP(e7/256 size=116) 006:052.699:(095%)(2/008%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 6OO 
+    3.016 DSP(e7/256 size=96) 007:052.702:(095%)(2/008%/000%) vdecRun: Decoded 60 frames, PTS = 118044 (ko 
+    3.016 DSP(e7/256 size=88) 008:052.702:(095%)(3/008%/000%) vdecRun: Decoded frame has id = 9 11 v~
+    3.016 DSP(e7/256 size=88) 009:052.702:(095%)(3/008%/000%) nBytes in Buf 86377, NAL sizesize 4 J 
+    3.017 DSP(e7/256 size=112) 010:052.702:(095%)(3/008%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=30596 N br
+    3.017 DSP(e7/256 size=132) 011:052.702:(095%)(3/008%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 119724, frm_start=8178ee68 frame=6 
+    3.017 DSP(e7/256 size=96) 012:052.702:(095%)(3/008%/000%) vddDecode Entering the video decode process n[ V
+    3.017 DSP(e7/256 size=128) 013:052.706:(095%)(2/008%/000%) avSyncShowFrame: Show Vid Late  7.0 flds(5101),ref=119665,v=114564,frm=60 ~ (
+    3.017 DSP(e7/256 size=108) 014:052.706:(095%)(2/008%/000%) tskStreamStatus:  EVT_TIME_UPDATE(114564) 00,002.545 *
+    3.017 DSP(e7/256 size=116) 015:052.736:(095%)(2/008%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 7TK 
+    3.017 DSP(e7/256 size=96) 016:052.738:(095%)(2/008%/000%) vdecRun: Decoded 61 frames, PTS = 119724 ) s 
+    3.017 DSP(e7/256 size=88) 017:052.738:(095%)(3/008%/000%) vdecRun: Decoded frame has id = 2 11 {~
+    3.017 DSP(e7/256 size=88) 018:052.738:(095%)(3/008%/000%) nBytes in Buf 88709, NAL sizesize 4 Q 
+    3.017 DSP(e7/256 size=112) 019:052.738:(095%)(3/008%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=28256 M nn
+    3.018 DSP(e7/256 size=132) 020:052.738:(095%)(3/008%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 121579, frm_start=817965f0 frame=6 O 
+    3.018 DSP(e7/256 size=96) 021:052.738:(095%)(3/008%/000%) vddDecode Entering the video decode process ni V
+    3.018 DSP(e7/256 size=128) 022:052.739:(095%)(2/008%/000%) avSyncShowFrame: Show Vid Late  6.4 flds(4696),ref=121070,v=116374,frm=61 0
+    3.018 DSP(e7/256 size=108) 023:052.739:(095%)(2/008%/000%) tskStreamStatus:  EVT_TIME_UPDATE(116374) 00,002.586 +
+    3.018 DSP(e7/256 size=116) 024:052.770:(095%)(2/008%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 7cD 
+    3.072 DSP(e7/256 size=96) 025:052.772:(095%)(2/008%/000%) vdecRun: Decoded 62 frames, PTS = 121579 ! r 
+    3.072 DSP(e7/256 size=88) 026:052.772:(095%)(3/008%/000%) vdecRun: Decoded frame has id = 1 12 't 
+    3.072 DSP(e7/256 size=88) 027:052.772:(095%)(3/008%/000%) nBytes in Buf 88285, NAL sizesize 4 F 
+    3.072 DSP(e7/256 size=112) 028:052.772:(095%)(3/008%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=27513 J jj
+    3.072 DSP(e7/256 size=132) 029:052.772:(095%)(3/008%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 123255, frm_start=8179d454 frame=6 * 
+    3.072 DSP(e7/256 size=96) 030:052.772:(095%)(3/008%/000%) vddDecode Entering the video decode process nx V
+    3.072 DSP(e7/256 size=128) 031:052.789:(095%)(2/008%/000%) avSyncShowFrame: Show Vid Late  7.2 flds(5246),ref=123290,v=118044,frm=62 *
+    3.072 DSP(e7/256 size=108) 032:052.790:(095%)(2/008%/000%) tskStreamStatus:  EVT_TIME_UPDATE(118044) 00,002.623 (
+    3.073 DSP(e7/256 size=116) 033:052.803:(095%)(2/008%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 8gF 
+    3.125 DSP(e7/256 size=96) 034:052.807:(095%)(2/008%/000%) vdecRun: Decoded 63 frames, PTS = 123255 $ u 
+    3.125 DSP(e7/256 size=88) 035:052.807:(095%)(3/008%/000%) vdecRun: Decoded frame has id = 3 12 +x 
+    3.125 DSP(e7/256 size=88) 036:052.807:(095%)(3/008%/000%) nBytes in Buf 89332, NAL sizesize 4 G 
+    3.125 DSP(e7/256 size=112) 037:052.807:(095%)(3/008%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=32928 Q rk
+    3.125 DSP(e7/256 size=132) 038:052.807:(095%)(3/008%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 125604, frm_start=817a3fd1 frame=6 YE 
+    3.125 DSP(e7/256 size=96) 039:052.807:(095%)(3/008%/000%) vddDecode Entering the video decode process o{ V
+    3.125 DSP(e7/256 size=128) 040:052.823:(095%)(2/008%/000%) avSyncShowFrame: Show Vid Late  6.9 flds(5016),ref=124740,v=119724,frm=63 )
+    3.125 DSP(e7/256 size=108) 041:052.823:(095%)(2/008%/000%) tskStreamStatus:  EVT_TIME_UPDATE(119724) 00,002.660 %
+    3.126 DSP(e7/256 size=116) 042:052.842:(096%)(2/008%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 8vD 
+    3.126 DSP(e7/256 size=96) 043:052.846:(096%)(2/008%/000%) vdecRun: Decoded 64 frames, PTS = 125604 & o 
+    3.126 DSP(e7/256 size=88) 044:052.847:(096%)(3/008%/000%) vdecRun: Decoded frame has id = 4 12 :w 
+    3.126 DSP(e7/256 size=88) 045:052.847:(096%)(3/007%/000%) nBytes in Buf 82999, NAL sizesize 4 M 
+    3.126 DSP(e7/256 size=112) 046:052.847:(096%)(3/007%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=27832 J ql
+    3.126 DSP(e7/256 size=132) 047:052.847:(096%)(3/007%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 126744, frm_start=817ac075 frame=6 >H 
+    3.126 DSP(e7/256 size=96) 048:052.847:(096%)(3/007%/000%) vddDecode Entering the video decode process o V
+    3.126 DSP(e7/256 size=128) 049:052.856:(094%)(2/007%/000%) avSyncShowFrame: Show Vid Late  6.3 flds(4611),ref=126190,v=121579,frm=64 *
+    3.126 DSP(e7/256 size=108) 050:052.856:(094%)(2/007%/000%) tskStreamStatus:  EVT_TIME_UPDATE(121579) 00,002.701 *
+    3.126 DSP(e7/256 size=84) 051:052.864:(094%)(2/007%/000%) waitForAudioData No Audio Data T > W
+    3.127 DSP(e7/256 size=100) 052:052.864:(094%)(2/007%/000%) audioMainLoop Audio output underflow type=128 02 i 
+    3.127 DSP(e7/256 size=116) 053:052.878:(095%)(2/007%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 8 K 
+    3.170 PAD 32131 -> 2097152 (before 34248)
+    3.179 TU shown pts 123255 (2739 ms) clock 2885 ms -> +146 ms
+    3.179 DSP(e7/256 size=96) 054:052.880:(095%)(2/007%/000%) vdecRun: Decoded 65 frames, PTS = 126744 ' o 
+    3.179 DSP(e7/256 size=88) 055:052.880:(095%)(3/007%/000%) vdecRun: Decoded frame has id = 5 12 Kq~
+    3.179 DSP(e7/256 size=88) 056:052.880:(095%)(3/007%/000%) nBytes in Buf 83450, NAL sizesize 4 > 
+    3.179 DSP(e7/256 size=112) 057:052.881:(095%)(3/007%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=28560 H in
+    3.180 DSP(e7/256 size=132) 058:052.881:(095%)(3/007%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 128779, frm_start=817b2d31 frame=6 OE 
+    3.180 DSP(e7/256 size=96) 059:052.881:(095%)(3/007%/000%) vddDecode Entering the video decode process o U
+    3.180 DSP(e7/256 size=128) 060:052.906:(095%)(2/007%/000%) avSyncShowFrame: Show Vid Late  7.0 flds(5110),ref=128365,v=123255,frm=65 %
+    3.180 DSP(e7/256 size=108) 061:052.906:(095%)(2/007%/000%) tskStreamStatus:  EVT_TIME_UPDATE(123255) 00,002.739 /
+    3.180 DSP(e7/256 size=116) 062:052.912:(095%)(2/007%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 9 D 
+    3.235 DSP(e7/256 size=96) 063:052.914:(095%)(2/007%/000%) vdecRun: Decoded 66 frames, PTS = 128779 * v 
+    3.235 DSP(e7/256 size=88) 064:052.914:(095%)(3/007%/000%) vdecRun: Decoded frame has id = 6 12 Ot~
+    3.235 DSP(e7/256 size=88) 065:052.915:(095%)(3/008%/000%) nBytes in Buf 87608, NAL sizesize 4 J 
+    3.235 DSP(e7/256 size=112) 066:052.915:(095%)(3/008%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=26595 N!lr
+    3.235 DSP(e7/256 size=132) 067:052.915:(095%)(3/008%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 130224, frm_start=817b9cc5 frame=6 ~H 
+    3.235 DSP(e7/256 size=96) 068:052.915:(095%)(3/008%/000%) vddDecode Entering the video decode process p V
+    3.236 DSP(e7/256 size=128) 069:052.939:(095%)(2/008%/000%) avSyncShowFrame: Show Vid Late  5.7 flds(4166),ref=129770,v=125604,frm=66 0
+    3.236 DSP(e7/256 size=108) 070:052.940:(095%)(2/008%/000%) tskStreamStatus:  EVT_TIME_UPDATE(125604) 00,002.791 '
+    3.236 DSP(e7/256 size=116) 071:052.947:(095%)(2/008%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 9 H 
+    3.236 DSP(e7/256 size=96) 072:052.950:(095%)(2/008%/000%) vdecRun: Decoded 67 frames, PTS = 130224 " m 
+    3.236 DSP(e7/256 size=88) 073:052.950:(095%)(3/008%/000%) vdecRun: Decoded frame has id = 7 13 ]o 
+    3.236 DSP(e7/256 size=88) 074:052.950:(095%)(3/012%/000%) nBytes in Buf 93140, NAL sizesize 4 > 
+    3.236 DSP(e7/256 size=112) 075:052.950:(095%)(3/012%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=28283 L1dk
+    3.236 DSP(e7/256 size=132) 076:052.950:(095%)(3/012%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 131904, frm_start=817c04ac frame=7 s 
+    3.236 DSP(e7/256 size=96) 077:052.950:(095%)(3/012%/000%) vddDecode Entering the video decode process p P
+    3.237 DSP(e7/256 size=116) 078:052.983:(095%)(3/012%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 9 K 
+    3.289 DSP(e7/256 size=96) 079:052.985:(095%)(3/012%/000%) vdecRun: Decoded 68 frames, PTS = 131904 # x 
+    3.289 DSP(e7/256 size=88) 080:052.985:(095%)(4/012%/000%) vdecRun: Decoded frame has id = 8 13 iq{
+    3.289 DSP(e7/256 size=88) 081:052.985:(095%)(4/012%/000%) nBytes in Buf 64853, NAL sizesize 4 @ 
+    3.289 DSP(e7/256 size=112) 082:052.986:(095%)(4/012%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=32718 R7ke
+    3.289 DSP(e7/256 size=132) 083:052.986:(095%)(4/012%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 133714, frm_start=817c732b frame=7 et 
+    3.289 DSP(e7/256 size=96) 084:052.986:(095%)(4/012%/000%) vddDecode Entering the video decode process p Q
+    3.290 DSP(e7/256 size=128) 085:052.989:(094%)(3/012%/000%) avSyncShowFrame: Show Vid Late  7.1 flds(5201),ref=131945,v=126744,frm=67 "
+    3.290 DSP(e7/256 size=108) 086:052.990:(094%)(3/012%/000%) tskStreamStatus:  EVT_TIME_UPDATE(126744) 00,002.816 &
+    3.290 DSP(e7/256 size=116) 087:053.022:(094%)(3/012%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 0 J 
+    3.290 DSP(e7/256 size=128) 088:053.023:(096%)(2/012%/000%) avSyncShowFrame: Show Vid Late  6.4 flds(4661),ref=133440,v=128779,frm=68 )
+    3.290 DSP(e7/256 size=108) 089:053.023:(096%)(2/012%/000%) tskStreamStatus:  EVT_TIME_UPDATE(128779) 00,002.861 '
+    3.342 DSP(e7/256 size=96) 090:053.024:(096%)(2/012%/000%) vdecRun: Decoded 69 frames, PTS = 133714 q 
+    3.342 DSP(e7/256 size=88) 091:053.025:(096%)(3/012%/000%) vdecRun: Decoded frame has id = 9 13 qs{
+    3.342 DSP(e7/256 size=88) 092:053.025:(096%)(3/012%/000%) nBytes in Buf 32131, NAL sizesize 4 = 
+    3.342 DSP(e7/256 size=112) 093:053.025:(096%)(3/012%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=32127 H?ff
+    3.342 DSP(e7/256 size=96) 094:053.025:(096%)(3/012%/000%) vddDecode Entering the video decode process g Q
+    3.342 DSP(e7/256 size=116) 095:053.026:(096%)(3/012%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 0 L 
+    3.342 DSP(e7/256 size=92) 096:053.026:(096%)(3/009%/000%) nBytes in Buf 100075, NAL sizesize 4 oceS6 
+    3.342 DSP(e7/256 size=112) 097:053.026:(096%)(3/009%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=34244 EEko
+    3.343 DSP(e7/256 size=132) 098:053.026:(096%)(3/009%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 136024, frm_start=816d7080 frame=7 wH 
+    3.344 DSP(e7/256 size=96) 099:053.026:(096%)(3/009%/000%) vddDecode Entering the video decode process g X
+    3.344 DSP(e7/256 size=128) 100:053.056:(096%)(2/009%/000%) avSyncShowFrame: Show Vid Late  6.4 flds(4666),ref=134890,v=130224,frm=69 0
+    3.344 DSP(e7/256 size=108) 101:053.056:(096%)(2/009%/000%) tskStreamStatus:  EVT_TIME_UPDATE(130224) 00,002.893 ,
+    3.344 DSP(e7/256 size=116) 102:053.062:(096%)(2/009%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 1 D 
+    3.344 DSP(e7/256 size=96) 103:053.064:(096%)(2/009%/000%) vdecRun: Decoded 70 frames, PTS = 136024  k 
+    3.344 DSP(e7/256 size=88) 104:053.064:(096%)(3/009%/000%) vdecRun: Decoded frame has id = 2 13 yt 
+    3.344 DSP(e7/256 size=88) 105:053.064:(096%)(3/006%/000%) nBytes in Buf 72935, NAL sizesize 4 F 
+    3.344 DSP(e7/256 size=112) 106:053.064:(096%)(3/006%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=32851 CGnm
+    3.345 DSP(e7/256 size=132) 107:053.064:(096%)(3/006%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 137295, frm_start=816df648 frame=7 ~N 
+    3.345 DSP(e7/256 size=96) 108:053.065:(096%)(3/006%/000%) vddDecode Entering the video decode process h U
+    3.345 DSP(e7/256 size=116) 109:053.100:(096%)(3/006%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 2 I 
+    3.397 DSP(e7/256 size=96) 110:053.102:(096%)(3/006%/000%) vdecRun: Decoded 71 frames, PTS = 137295 " n 
+    3.397 DSP(e7/256 size=88) 111:053.102:(096%)(4/006%/000%) vdecRun: Decoded frame has id = 1 13 |o 
+    3.398 DSP(e7/256 size=88) 112:053.102:(096%)(4/006%/000%) nBytes in Buf 71482, NAL sizesize 4 > 
+    3.398 DSP(e7/256 size=112) 113:053.102:(096%)(4/006%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=32968 KJjo
+    3.398 DSP(e7/256 size=132) 114:053.103:(096%)(4/006%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 139009, frm_start=816e769f frame=7 }} 
+    3.398 DSP(e7/256 size=96) 115:053.103:(096%)(4/006%/000%) vddDecode Entering the video decode process i V
+    3.398 DSP(e7/256 size=128) 116:053.106:(095%)(3/006%/000%) avSyncShowFrame: Show Vid Late  7.0 flds(5116),ref=137020,v=131904,frm=70 )
+    3.398 DSP(e7/256 size=108) 117:053.106:(095%)(3/006%/000%) tskStreamStatus:  EVT_TIME_UPDATE(131904) 00,002.931 . '
+    3.398 DSP(e7/256 size=116) 118:053.138:(096%)(3/006%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 2 P 
+    3.398 DSP(e7/256 size=128) 120:053.140:(096%)(2/006%/000%) avSyncShowFrame: Show Vid Late  6.6 flds(4801),ref=138515,v=133714,frm=71 %
+    3.399 DSP(e7/256 size=108) 121:053.140:(096%)(2/006%/000%) tskStreamStatus:  EVT_TIME_UPDATE(133714) 00,002.971 5 '
+    3.399 DSP(e7/256 size=96) 119:053.140:(096%)(3/006%/000%) vdecRun: Decoded 72 frames, PTS = 139009 $ 3
+    3.399 DSP(e7/256 size=88) 122:053.140:(096%)(3/006%/000%) vdecRun: Decoded frame has id = 3 13 n 
+    3.399 DSP(e7/256 size=88) 123:053.140:(096%)(3/004%/000%) nBytes in Buf 47093, NAL sizesize 4 1; 
+    3.399 DSP(e7/256 size=112) 124:053.140:(096%)(3/004%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=7104 Caj
+    3.399 DSP(e7/256 size=132) 125:053.140:(096%)(3/004%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 140419, frm_start=816ef76b frame=7 x 
+    3.399 DSP(e7/256 size=96) 126:053.140:(096%)(3/004%/000%) vddDecode Entering the video decode process i S
+    3.399 DSP(e7/256 size=116) 127:053.157:(097%)(3/004%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 2 N 
+    3.451 DSP(e7/256 size=96) 000:053.160:(097%)(3/004%/000%) vdecRun: Decoded 73 frames, PTS = 140419 f 
+    3.451 DSP(e7/256 size=88) 001:053.160:(097%)(4/004%/000%) vdecRun: Decoded frame has id = 4 14 m 
+    3.451 DSP(e7/256 size=88) 002:053.160:(097%)(4/004%/000%) nBytes in Buf 45908, NAL sizesize 4 0? 
+    3.451 DSP(e7/256 size=112) 003:053.160:(097%)(4/004%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=31398 Jbbq
+    3.451 DSP(e7/256 size=132) 004:053.160:(097%)(4/004%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 142499, frm_start=816f132f frame=7 | 
+    3.451 DSP(e7/256 size=96) 005:053.160:(097%)(4/004%/000%) vddDecode Entering the video decode process h U
+    3.451 DSP(e7/256 size=128) 006:053.190:(096%)(3/004%/000%) avSyncShowFrame: Show Vid Late  6.4 flds(4666),ref=140690,v=136024,frm=72 +
+    3.451 DSP(e7/256 size=108) 007:053.190:(096%)(3/004%/000%) tskStreamStatus:  EVT_TIME_UPDATE(136024) 00,003.022 8 (
+    3.451 DSP(e7/256 size=116) 008:053.192:(096%)(3/004%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 1 J 
+    3.504 DSP(e7/256 size=96) 009:053.195:(096%)(3/004%/000%) vdecRun: Decoded 74 frames, PTS = 142499 ~ 
+    3.504 DSP(e7/256 size=88) 010:053.195:(096%)(4/004%/000%) vdecRun: Decoded frame has id = 5 14 q 
+    3.504 DSP(e7/256 size=88) 011:053.195:(096%)(4/001%/000%) nBytes in Buf 14506, NAL sizesize 4 => 
+    3.504 DSP(e7/256 size=112) 012:053.195:(096%)(4/001%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=8579 \km
+    3.504 DSP(e7/256 size=132) 013:053.195:(096%)(4/001%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 144090, frm_start=816f8dd9 frame=7 J 
+    3.506 DSP(e7/256 size=96) 014:053.195:(096%)(4/001%/000%) vddDecode Entering the video decode process h Q
+    3.506 DSP(e7/256 size=116) 015:053.214:(095%)(4/001%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 2 I 
+    3.506 DSP(e7/256 size=96) 016:053.217:(095%)(4/001%/000%) vdecRun: Decoded 75 frames, PTS = 144090 ~ 
+    3.506 DSP(e7/256 size=88) 017:053.217:(095%)(5/001%/000%) vdecRun: Decoded frame has id = 6 14 z|
+    3.506 DSP(e7/256 size=88) 018:053.217:(095%)(5/002%/000%) nBytes in Buf 23764, NAL sizesize 4 CF 
+    3.506 DSP(e7/256 size=112) 019:053.217:(095%)(5/002%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=5919 `nn
+    3.506 DSP(e7/256 size=132) 020:053.217:(095%)(5/002%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 145629, frm_start=816faf60 frame=7 I 
+    3.506 DSP(e7/256 size=96) 021:053.217:(095%)(5/002%/000%) vddDecode Entering the video decode process i R
+    3.507 DSP(e7/256 size=128) 022:053.223:(094%)(4/002%/000%) avSyncShowFrame: Show Vid Late  6.6 flds(4845),ref=142140,v=137295,frm=73 #
+    3.507 DSP(e7/256 size=108) 023:053.223:(094%)(4/002%/000%) tskStreamStatus:  EVT_TIME_UPDATE(137295) 00,003.051 F %
+    3.507 DSP(e7/256 size=116) 024:053.234:(094%)(4/002%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 2 H 
+    3.507 DSP(e7/256 size=96) 025:053.237:(094%)(4/002%/000%) vdecRun: Decoded 76 frames, PTS = 145629  w 
+    3.507 DSP(e7/256 size=88) 026:053.238:(094%)(5/002%/000%) vdecRun: Decoded frame has id = 7 14 z|
+    3.507 DSP(e7/256 size=88) 027:053.238:(094%)(5/003%/000%) nBytes in Buf 36304, NAL sizesize 4 JG 
+    3.507 DSP(e7/256 size=112) 028:053.238:(094%)(5/003%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=17837 H th
+    3.507 DSP(e7/256 size=132) 029:053.238:(094%)(5/003%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 147624, frm_start=816fc683 frame=7 Q 
+    3.507 DSP(e7/256 size=96) 030:053.238:(094%)(5/003%/000%) vddDecode Entering the video decode process i R
+    3.508 DSP(e7/256 size=128) 031:053.256:(094%)(4/003%/000%) avSyncShowFrame: Show Vid Late  6.2 flds(4536),ref=143545,v=139009,frm=74 % !
+    3.508 DSP(e7/256 size=108) 032:053.257:(094%)(4/003%/000%) tskStreamStatus:  EVT_TIME_UPDATE(139009) 00,003.089 R 2
+    3.508 DSP(e7/256 size=116) 033:053.260:(094%)(4/003%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 2 C 
+    3.560 DSP(e7/256 size=96) 034:053.263:(094%)(4/003%/000%) vdecRun: Decoded 77 frames, PTS = 147624 "$s 
+    3.560 DSP(e7/256 size=88) 035:053.263:(094%)(5/003%/000%) vdecRun: Decoded frame has id = 8 14 t}
+    3.560 DSP(e7/256 size=88) 036:053.263:(094%)(5/001%/000%) nBytes in Buf 18463, NAL sizesize 4 ]> 
+    3.560 DSP(e7/256 size=112) 037:053.263:(094%)(5/001%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=18459 J jh
+    3.560 DSP(e7/256 size=132) 038:053.263:(094%)(5/001%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 149299, frm_start=81700c34 frame=8 
+    3.560 DSP(e7/256 size=96) 039:053.263:(094%)(5/001%/000%) vddDecode Entering the video decode process i P
+    3.560 DSP(e7/256 size=116) 040:053.287:(094%)(5/001%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 2 H 
+    3.560 DSP(e7/256 size=96) 041:053.289:(094%)(5/001%/000%) vdecRun: Decoded 78 frames, PTS = 149299 $*~ 
+    3.560 DSP(e7/256 size=88) 042:053.289:(094%)(6/001%/000%) vdecRun: Decoded frame has id = 9 14 w|
+    3.561 DSP(e7/256 size=88) 043:053.289:(094%)(6/000%/000%) nBytes in Buf 5439, NAL sizesize 4 4@^7U
+    3.561 DSP(e7/256 size=112) 044:053.289:(094%)(6/000%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=5435 mh
+    3.561 DSP(e7/256 size=132) 045:053.289:(094%)(6/000%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 150975, frm_start=81705453 frame=8 
+    3.561 DSP(e7/256 size=96) 046:053.289:(094%)(6/000%/000%) vddDecode Entering the video decode process i P
+    3.561 DSP(e7/256 size=116) 047:053.305:(093%)(6/000%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 3 M 
+    3.561 DSP(e7/256 size=128) 048:053.306:(094%)(5/000%/000%) avSyncShowFrame: Show Vid Late  7.3 flds(5301),ref=145720,v=140419,frm=75 7 
+    3.561 DSP(e7/256 size=108) 049:053.307:(094%)(5/000%/000%) tskStreamStatus:  EVT_TIME_UPDATE(140419) 00,003.120 e (
+    3.561 DSP(e7/256 size=96) 050:053.315:(094%)(5/000%/000%) vdecRun: Decoded 79 frames, PTS = 150975 5x 
+    3.561 DSP(e7/256 size=88) 051:053.315:(094%)(6/000%/000%) vdecRun: Decoded frame has id = 2 15 r|
+    3.561 DSP(e7/256 size=88) 052:053.320:(094%)(6/002%/000%) nBytes in Buf 24599, NAL sizesize 4 o> 
+    3.562 DSP(e7/256 size=112) 053:053.320:(094%)(6/002%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=24595 H dn
+    3.562 DSP(e7/256 size=132) 054:053.320:(094%)(6/002%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 152789, frm_start=81706992 frame=8 
+    3.614 DSP(e7/256 size=96) 055:053.323:(086%)(6/002%/000%) vddDecode Entering the video decode process j T
+    3.614 DSP(e7/256 size=128) 056:053.340:(086%)(5/002%/000%) avSyncShowFrame: Show Vid Late  6.5 flds(4716),ref=147215,v=142499,frm=76 F "
+    3.614 DSP(e7/256 size=108) 057:053.340:(086%)(5/002%/000%) tskStreamStatus:  EVT_TIME_UPDATE(142499) 00,003.166 s 2
+    3.614 DSP(e7/256 size=116) 058:053.352:(086%)(5/002%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 3 J 
+    3.666 DSP(e7/256 size=96) 059:053.361:(084%)(5/002%/000%) vdecRun: Decoded 80 frames, PTS = 152789 Dt 
+    3.666 DSP(e7/256 size=88) 060:053.361:(084%)(6/002%/000%) vdecRun: Decoded frame has id = 1 15 l~
+    3.666 DSP(e7/256 size=88) 061:053.361:(084%)(6/002%/000%) nBytes in Buf 28236, NAL sizesize 4 y: 
+    3.667 DSP(e7/256 size=112) 062:053.361:(084%)(6/002%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=28232 E `h
+    3.667 DSP(e7/256 size=132) 063:053.361:(084%)(6/002%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 154689, frm_start=8170c9a9 frame=8 
+    3.667 DSP(e7/256 size=96) 064:053.361:(084%)(6/002%/000%) vddDecode Entering the video decode process j+ R
+    3.667 DSP(e7/256 size=128) 065:053.390:(084%)(5/002%/000%) avSyncShowFrame: Show Vid Late  7.3 flds(5300),ref=149390,v=144090,frm=77 P #
+    3.667 DSP(e7/256 size=108) 066:053.390:(084%)(5/002%/000%) tskStreamStatus:  EVT_TIME_UPDATE(144090) 00,003.202 #
+    3.667 DSP(e7/256 size=116) 067:053.392:(084%)(5/002%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 3$I 
+    3.667 DSP(e7/256 size=96) 068:053.398:(084%)(5/002%/000%) vdecRun: Decoded 81 frames, PTS = 154689  P{ 
+    3.667 DSP(e7/256 size=88) 069:053.398:(084%)(6/002%/000%) vdecRun: Decoded frame has id = 3 15 |~
+    3.667 DSP(e7/256 size=88) 070:053.408:(078%)(6/003%/000%) nBytes in Buf 32760, NAL sizesize 4 : 
+    3.721 TU shown pts 147624 (3280 ms) clock 3409 ms -> +129 ms
+    3.773 DSP(e7/256 size=88) 071:053.410:(078%)(6/003%/000%) nBytes in Buf 37275, NAL sizesize 4 8 
+    3.773 DSP(e7/256 size=112) 072:053.410:(078%)(6/003%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=37271 F ^q
+    3.773 DSP(e7/256 size=132) 073:053.410:(078%)(6/003%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 156639, frm_start=817137f5 frame=8 
+    3.773 DSP(e7/256 size=96) 074:053.410:(078%)(6/003%/000%) vddDecode Entering the video decode process k3 W
+    3.773 DSP(e7/256 size=128) 075:053.423:(077%)(5/003%/000%) avSyncShowFrame: Show Vid Late  7.1 flds(5211),ref=150840,v=145629,frm=78 V )
+    3.773 DSP(e7/256 size=108) 076:053.424:(077%)(5/003%/000%) tskStreamStatus:  EVT_TIME_UPDATE(145629) 00,003.236 4
+    3.773 DSP(e7/256 size=116) 077:053.448:(078%)(5/003%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 4,N 
+    3.774 DSP(e7/256 size=96) 078:053.448:(078%)(5/003%/000%) vdecRun: Decoded 82 frames, PTS = 156639 , #X W
+    3.774 DSP(e7/256 size=88) 079:053.448:(078%)(6/003%/000%) vdecRun: Decoded frame has id = 4 15 { 
+    3.774 DSP(e7/256 size=88) 080:053.448:(078%)(6/004%/000%) nBytes in Buf 44510, NAL sizesize 4 ; 
+    3.774 DSP(e7/256 size=112) 081:053.448:(078%)(6/004%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=44506 L hk
+    3.774 DSP(e7/256 size=132) 082:053.448:(078%)(6/004%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 158314, frm_start=8171c990 frame=8 
+    3.774 DSP(e7/256 size=96) 083:053.448:(078%)(6/004%/000%) vddDecode Entering the video decode process k@ X
+    3.774 DSP(e7/256 size=128) 084:053.457:(079%)(5/004%/000%) avSyncShowFrame: Show Vid Late  6.4 flds(4666),ref=152290,v=147624,frm=79 _ 6
+    3.774 DSP(e7/256 size=108) 085:053.457:(079%)(5/004%/000%) tskStreamStatus:  EVT_TIME_UPDATE(147624) 00,003.280 ,
+    3.774 DSP(e7/256 size=116) 086:053.487:(079%)(5/004%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 4:L 
+    3.774 DSP(e7/256 size=96) 087:053.489:(079%)(5/004%/000%) vdecRun: Decoded 83 frames, PTS = 158314 %cu 
+    3.775 DSP(e7/256 size=88) 088:053.489:(079%)(6/004%/000%) vdecRun: Decoded frame has id = 5 15 { 
+    3.775 DSP(e7/256 size=88) 089:053.489:(079%)(6/003%/000%) nBytes in Buf 32760, NAL sizesize 4 D 
+    3.775 DSP(e7/256 size=88) 090:053.489:(079%)(6/003%/000%) nBytes in Buf 32760, NAL sizesize 4 ; 
+    3.775 DSP(e7/256 size=88) 091:053.489:(079%)(6/003%/000%) nBytes in Buf 32760, NAL sizesize 4 < 
+    3.937 CMD SetDbgLvl(clock block) id=0x82 len=4 rc=0
+    3.937 DSP debug level 80 -> 10: the clock block drives the clock
+    3.938 DSP msg id=0x82 type=10 size=20
+    4.075 PAD 17064 -> 3145728 (before 28132)
+    4.260 TU shown pts 171044 (3800 ms) clock 3930 ms -> +130 ms
+    4.312 DSP(e7/256 size=88) 092:053.496:(087%)(6/005%/000%) nBytes in Buf 56676, NAL sizesize 4 C 
+    4.312 DSP(e7/256 size=112) 093:053.496:(087%)(6/005%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=56672 I jr
+    4.312 DSP(e7/256 size=132) 094:053.496:(087%)(6/005%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 160264, frm_start=8172776e frame=8 K 
+    4.312 DSP(e7/256 size=96) 095:053.496:(087%)(6/005%/000%) vddDecode Entering the video decode process ka X
+    4.312 DSP(e7/256 size=128) 096:053.507:(084%)(5/005%/000%) avSyncShowFrame: Show Vid Late  7.1 flds(5166),ref=154465,v=149299,frm=80 ~ ,
+    4.312 DSP(e7/256 size=108) 097:053.507:(084%)(5/005%/000%) tskStreamStatus:  EVT_TIME_UPDATE(149299) 00,003.317 4
+    4.312 DSP(e7/256 size=128) 098:053.540:(088%)(4/005%/000%) avSyncShowFrame: Show Vid Late  6.8 flds(4940),ref=155915,v=150975,frm=81 /
+    4.313 DSP(e7/256 size=108) 099:053.540:(088%)(4/005%/000%) tskStreamStatus:  EVT_TIME_UPDATE(150975) 00,003.355 2
+    4.313 DSP(e7/256 size=116) 100:053.542:(088%)(4/005%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 6KB 
+    4.313 DSP(e7/256 size=96) 101:053.542:(088%)(4/005%/000%) vdecRun: Decoded 84 frames, PTS = 160264 , s S
+    4.313 DSP(e7/256 size=88) 102:053.543:(088%)(5/005%/000%) vdecRun: Decoded frame has id = 6 16 q 
+    4.313 DSP(e7/256 size=88) 103:053.543:(088%)(5/006%/000%) nBytes in Buf 64253, NAL sizesize 4 ? 
+    4.313 DSP(e7/256 size=112) 104:053.543:(088%)(5/006%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=64249 S dp
+    4.313 DSP(e7/256 size=132) 105:053.543:(088%)(5/006%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 162119, frm_start=817354d2 frame=8 < 
+    4.313 DSP(e7/256 size=96) 106:053.543:(088%)(5/006%/000%) vddDecode Entering the video decode process m^ Y
+    4.313 DSP(e7/256 size=128) 107:053.590:(097%)(4/006%/000%) avSyncShowFrame: Show Vid Late  7.3 flds(5301),ref=158090,v=152789,frm=82 1
+    4.314 DSP(e7/256 size=108) 108:053.590:(097%)(4/006%/000%) tskStreamStatus:  EVT_TIME_UPDATE(152789) 00,003.395 6
+    4.314 DSP(e7/256 size=116) 109:053.592:(097%)(4/006%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 6YL 
+    4.314 DSP(e7/256 size=96) 110:053.593:(097%)(4/006%/000%) vdecRun: Decoded 85 frames, PTS = 162119 , ! X
+    4.314 DSP(e7/256 size=88) 111:053.593:(097%)(5/006%/000%) vdecRun: Decoded frame has id = 7 16 q 
+    4.314 DSP(e7/256 size=88) 112:053.593:(097%)(5/007%/000%) nBytes in Buf 78595, NAL sizesize 4 B 
+    4.314 DSP(e7/256 size=112) 113:053.593:(097%)(5/007%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=78591 L gu
+    4.314 DSP(e7/256 size=132) 114:053.593:(097%)(5/007%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 163884, frm_start=81744fcf frame=8 RL 
+    4.314 DSP(e7/256 size=96) 115:053.593:(097%)(5/007%/000%) vddDecode Entering the video decode process mm Y
+    4.314 DSP(e7/256 size=128) 116:053.623:(097%)(4/007%/000%) avSyncShowFrame: Show Vid Late  6.6 flds(4806),ref=159495,v=154689,frm=83 1
+    4.314 DSP(e7/256 size=108) 117:053.624:(097%)(4/007%/000%) tskStreamStatus:  EVT_TIME_UPDATE(154689) 00,003.437 9
+    4.315 DSP(e7/256 size=116) 118:053.650:(097%)(4/007%/000%) vddDecode Exiting the video decode process, ExtendedError = 0 7_I 
+    4.315 DSP(e7/256 size=96) 119:053.650:(097%)(4/007%/000%) vdecRun: Decoded 86 frames, PTS = 163884 , # U
+    4.315 DSP(e7/256 size=88) 120:053.650:(097%)(5/007%/000%) vdecRun: Decoded frame has id = 8 16 #m 
+    4.316 DSP(e7/256 size=88) 121:053.650:(097%)(5/009%/000%) nBytes in Buf 97290, NAL sizesize 4 ; 
+    4.316 DSP(e7/256 size=112) 122:053.650:(097%)(5/009%/000%) vddAssembleDecodeUnit_H264 Received a NAL of length=97286 T `v
+    4.316 DSP(e7/256 size=132) 123:053.650:(097%)(5/009%/000%) avSyncSetVideoFramePTS:  Non I frame has PTS 166064, frm_start=817582d2 frame=8 V 
+    4.316 DSP(e7/256 size=96) 124:053.651:(097%)(5/009%/000%) vddDecode Entering the video decode process ns [
+    4.316 DSP(e7/256 size=128) 125:053.657:(097%)(4/009%/000%) avSyncShowFrame: Show Vid Late  6.0 flds(4351),ref=160990,v=156639,frm=84 8
+    4.316 DSP(e7/256 size=108) 126:053.657:(097%)(4/009%/000%) tskStreamStatus:  EVT_TIME_UPDATE(156639) 00,003.480 4
+    4.316 DSP(e7/256 size=84) 127:053.699:(100%)(4/009%/000%) tskStreamCommand:  Command=0x82 h \ 
+    4.317 DSP(e7/256 size=84) 000:053.864:(100%)(2/023%/000%) waitForAudioData No Audio Data %x 
+    4.317 DSP(e7/256 size=100) 001:053.864:(100%)(2/023%/000%) audioMainLoop Audio output underflow type=128 03 P 
+    4.473 DSP(e7/256 size=132) 002:054.202:(094%)(3/000%/000%) rgb: out 91 drop 2 err 0 | conv 3638 pci 34741 us 34417 KB/s lock 310 e0 f0 fmt #y_ 
+    4.473 DSP(e7/256 size=132) 003:054.203:(094%)(3/000%/000%) rgb: dec 100 skip 5 same 0 bl 5 dirty 98% sent 99% | wait 273 ack 0 us ovl 100% I %W
+    4.473 DSP(e7/256 size=128) 004:054.203:(094%)(3/000%/000%) rgb: ipc max 1441 us tmo 0 lost 1 | abort 0 tmo 0 busy 0 yield 453 hr 592 F 
+    4.473 DSP(e7/256 size=124) 005:054.203:(094%)(3/000%/000%) rgb: conv q 50 c 0 alt 50 | qwait 989 us chk 2 bad 0 tmo 0 | late 66 
+    4.473 DSP(e7/256 size=96) 006:054.203:(094%)(3/000%/000%) rgb: waited: started 42 replaced 7 | busy 0 V/ 
+    4.473 DSP(e7/256 size=100) 007:054.203:(094%)(3/000%/000%) rgb: rows 50 | all 99 drop 0 rd 1250 wr 23465 # `b
+    4.785 TU shown pts 194609 (4324 ms) clock 4437 ms -> +113 ms
+    5.021 STAT frames=114 bytes=3302845 skipped=0 ring_in=333 ring_drop=35 dsp_err=0 | audio none (CarPlay: no audio track; sound is the DRA300's)
+    5.021 VONLY decode watch (no audio track): 114 pictures sent; signs of decoding: rgb block 104 (decoded 113), clock block 157 (disp 206569, tvo ready 3, mode 0x4), TIME_UPDATE 84, avc lines 1; decoding yes; DSP clock running; DSP lines 510, of them 'Audio output underflow' 5
+    5.021 LAT video: 113 pictures, ring wait avg 19 max 101 ms, send avg 4 max 31 ms; on screen (first Vid line of 45): ring->screen avg 257 min 233 max 275 ms; picture on screen aged avg 227 max 275 ms (107 samples); vofs 150 ms
+    5.021 LAT DSP: ES ring 0..0 %, cpu max 100 %, audio output underflows 5, 510 DSP lines; longest loop stall 31 ms
+    5.021 LAT arrival: 113 gaps between ring arrivals, median 40 ms, p90 57 ms, max 123 ms, over 60 ms 8 (7 %)
+    5.021 CLKBLK 233 snapshots (seq 2..466, 0 missed), period avg 20 max 25 ms, off spread 4 ms, drift +0 ppm; block - ref line avg 84 min 79 max 97 ms (46 lines); rebases 232 (DSP count 232), frozen 0 ms, lock_wait max 2647 us, torn 0 busy 3, ref check bad 0; ES ring 0..0 %, tvo ready max 6, pictures shown 98; video slews 17; poll avg 8 max 20 ms (566, 233 long sleeps, 0 phase lost); clock from the block
+    5.022 PACE video: 38 waits for the DSP ring (max 68 ms, limit 600 KB, 0 given up), in flight max 385 KB; packets 167: call 0/3, DSP 2/30, wake 0/4 ms (avg/max), full packet ~1 ms; priority-10 probe longest gap 83 ms, DSP messages 617; log write max 43 ms, buffer max 5 KB, 0 lines lost
+    5.022 PACE catch-up: 0 key frames asked, 0 jumps, 0 pictures dropped, oldest waiting picture 101 ms, sent and not yet decoded or shown max 4 pictures (limit 4); done when decoded 108, when shown first 4; decoded count readable (RGB block session 1ee197dd, decoded 112), 0 warnings this DSP session
+    5.022 PACE cpu 5000 ms: cicaalive 112 ms (2.2 %) | thread ms: main 32, clk 0, logger 52, writer 4, probe 5, ipc 19 (3 threads) | main loop 1224 turns, 1108 sleeps
+    5.031 CLKBLK rebase: base_pts 208800 -> 210250, base_tick 54758 -> 54791: clock +0 ms
+    5.051 CLKBLK rebase: base_pts 210250 -> 210975, base_tick 54791 -> 54808: clock +0 ms
+    5.071 CLKBLK rebase: base_pts 210975 -> 211700, base_tick 54808 -> 54825: clock +0 ms
+    5.111 DSP(e7/256 size=84) 008:054.864:(042%)(2/001%/000%) waitForAudioData No Audio Data @ |
+    5.111 DSP(e7/256 size=100) 009:054.864:(042%)(2/001%/000%) audioMainLoop Audio output underflow type=128 k 
+    5.319 TU shown pts 218899 (4864 ms) clock 4952 ms -> +88 ms
+    5.850 TU shown pts 245269 (5450 ms) clock 5465 ms -> +15 ms
+    6.259 PAD 4414 -> 4194304 (before 104412)
+    6.352 TU shown pts 264889 (5886 ms) clock 5950 ms -> +64 ms
+    6.664 DSP(e7/256 size=84) 010:055.864:(100%)(3/008%/000%) waitForAudioData No Audio Data ew 
+    6.664 DSP(e7/256 size=100) 011:055.864:(100%)(3/008%/000%) audioMainLoop Audio output underflow type=128 
+    6.820 DSP(e7/256 size=132) 012:056.553:(097%)(1/003%/000%) rgb: out 140 drop 2 err 0 | conv 4002 pci 28829 us 35686 KB/s lock 436 e0 f0 fm e t
+    6.820 DSP(e7/256 size=132) 013:056.553:(097%)(1/003%/000%) rgb: dec 150 skip 6 same 0 bl 6 dirty 82% sent 85% | wait 619 ack 0 us ovl 98% V V
+    6.820 DSP(e7/256 size=128) 014:056.553:(097%)(1/003%/000%) rgb: ipc max 1214 us tmo 0 lost 1 | abort 0 tmo 0 busy 0 yield 627 hr 819 P 
+    6.820 DSP(e7/256 size=124) 015:056.553:(097%)(1/003%/000%) rgb: conv q 50 c 0 alt 50 | qwait 935 us chk 2 bad 0 tmo 0 | late 84 R 
+    6.820 DSP(e7/256 size=96) 016:056.553:(097%)(1/003%/000%) rgb: waited: started 50 replaced 8 | busy 0 Yu 
+    6.821 DSP(e7/256 size=100) 017:056.553:(097%)(1/003%/000%) rgb: rows 50 | all 149 drop 0 rd 4034 wr 33513 ! 
+    6.873 TU shown pts 282964 (6288 ms) clock 6453 ms -> +165 ms
+    7.133 DSP(e7/256 size=84) 018:056.864:(069%)(6/000%/000%) waitForAudioData No Audio Data w 
+    7.133 DSP(e7/256 size=100) 019:056.864:(069%)(6/000%/000%) audioMainLoop Audio output underflow type=128 
+    7.133 CLKTRK 45 ref samples: ref start - ours avg -84 min -97 max -79 ms; moved +0 ms (total +0); vid early 0 (max 0 ms) late 45 (max 125 ms) frm 40..84
+    7.400 TU shown pts 307479 (6832 ms) clock 6961 ms -> +129 ms
+    7.921 TU shown pts 333354 (7407 ms) clock 7465 ms -> +58 ms
+    8.135 DSP(e7/256 size=84) 020:057.864:(042%)(4/000%/000%) waitForAudioData No Audio Data }}
+    8.135 DSP(e7/256 size=100) 021:057.864:(042%)(4/000%/000%) audioMainLoop Audio output underflow type=128 
+    8.447 TU shown pts 355924 (7909 ms) clock 7972 ms -> +63 ms
+    8.497 PAD 86113 -> 5242880 (before 82503)
+    8.846 PKT mra=300 entries=3 data=22774
+    8.924 DSP(e7/256 size=132) 022:058.617:(100%)(0/012%/000%) rgb: out 189 drop 2 err 0 | conv 4331 pci 26250 us 35551 KB/s lock 535 e0 f0 fm _< q
+    8.924 DSP(e7/256 size=132) 023:058.617:(100%)(0/012%/000%) rgb: dec 200 skip 8 same 0 bl 4 dirty 74% sent 77% | wait 366 ack 0 us ovl 99% W. S
+    8.924 DSP(e7/256 size=128) 024:058.617:(100%)(0/012%/000%) rgb: ipc max 1115 us tmo 0 lost 1 | abort 0 tmo 0 busy 0 yield 784 hr 1032 R 
+    8.924 DSP(e7/256 size=124) 025:058.617:(100%)(0/012%/000%) rgb: conv q 50 c 0 alt 50 | qwait 968 us chk 2 bad 0 tmo 0 | late 104 
+    8.924 DSP(e7/256 size=100) 026:058.617:(100%)(0/012%/000%) rgb: waited: started 58 replaced 10 | busy 0 2 b C
+    8.925 DSP(e7/256 size=100) 027:058.617:(100%)(0/012%/000%) rgb: rows 50 | all 199 drop 0 rd 8226 wr 42455 b-; 
+    8.977 TU shown pts 377274 (8383 ms) clock 8484 ms -> +101 ms
+    9.133 DSP(e7/256 size=84) 028:058.864:(094%)(4/000%/000%) waitForAudioData No Audio Data 
+    9.133 DSP(e7/256 size=100) 029:058.864:(094%)(4/000%/000%) audioMainLoop Audio output underflow type=128 
+    9.497 TU shown pts 401054 (8912 ms) clock 8987 ms -> +75 ms
+   10.023 STAT frames=231 bytes=5808136 skipped=0 ring_in=450 ring_drop=35 dsp_err=0 | audio none (CarPlay: no audio track; sound is the DRA300's)
+   10.023 VONLY decode watch (no audio track): 117 pictures sent; signs of decoding: rgb block 114 (decoded 230), clock block 150 (disp -1, tvo ready 4, mode 0x4), TIME_UPDATE 91, avc lines 0; decoding yes; DSP clock running; DSP lines 22, of them 'Audio output underflow' 0
+   10.023 LAT video: 117 pictures, ring wait avg 14 max 116 ms, send avg 3 max 20 ms; on screen (first Vid line of 0): ring->screen avg 0 min 0 max 0 ms; picture on screen aged avg 199 max 299 ms (116 samples); vofs 150 ms
+   10.023 LAT DSP: ES ring 0..0 %, cpu max 100 %, audio output underflows 5, 22 DSP lines; longest loop stall 20 ms
+   10.023 LAT arrival: 117 gaps between ring arrivals, median 40 ms, p90 75 ms, max 88 ms, over 60 ms 13 (11 %)
+   10.023 CLKBLK 248 snapshots (seq 468..962, 0 missed), period avg 20 max 23 ms, off spread 3 ms, drift +0 ppm; block - ref line avg 0 min 0 max 0 ms (0 lines); rebases 248 (DSP count 480), frozen 0 ms, lock_wait max 1308 us, torn 0 busy 3, ref check bad 0; ES ring 0..0 %, tvo ready max 6, pictures shown 105; video slews 0; poll avg 10 max 21 ms (497, 248 long sleeps, 0 phase lost); clock from the block
+   10.024 PACE video: 25 waits for the DSP ring (max 52 ms, limit 600 KB, 0 given up), in flight max 359 KB; packets 160: call 0/5, DSP 1/8, wake 0/4 ms (avg/max), full packet ~2 ms; priority-10 probe longest gap 34 ms, DSP messages 139; log write max 11 ms, buffer max 2 KB, 0 lines lost
+   10.024 PACE catch-up: 0 key frames asked, 0 jumps, 0 pictures dropped, oldest waiting picture 116 ms, sent and not yet decoded or shown max 4 pictures (limit 4); done when decoded 116, when shown first 1; decoded count readable (RGB block session 1ee197dd, decoded 229), 0 warnings this DSP session
+   10.024 PACE cpu 5001 ms: cicaalive 49 ms (0.9 %) | thread ms: main 30, clk 0, logger 3, writer 1, probe 2, ipc 12 (3 threads) | main loop 1249 turns, 1131 sleeps
+   10.034 TU shown pts 425659 (9459 ms) clock 9505 ms -> +46 ms
+   10.041 CLKBLK rebase: base_pts 427025 -> 427750, base_tick 59780 -> 59796: clock +0 ms
+   10.062 CLKBLK rebase: base_pts 427750 -> 428475, base_tick 59796 -> 59813: clock +0 ms
+   10.082 CLKBLK rebase: base_pts 428475 -> 429200, base_tick 59813 -> 59830: clock +0 ms
+   10.138 DSP(e7/256 size=84) 030:059.864:(042%)(5/000%/000%) waitForAudioData No Audio Data ~
+   10.138 DSP(e7/256 size=100) 031:059.864:(042%)(5/000%/000%) audioMainLoop Audio output underflow type=128 
+   10.554 TU shown pts 446499 (9922 ms) clock 10007 ms -> +85 ms
+   10.928 DSP(e7/256 size=132) 032:060.649:(045%)(2/000%/000%) rgb: out 238 drop 2 err 0 | conv 4265 pci 25620 us 35839 KB/s lock 622 e0 f0 fm fv 
+   10.928 DSP(e7/256 size=132) 033:060.649:(045%)(2/000%/000%) rgb: dec 250 skip 9 same 0 bl 4 dirty 74% sent 76% | wait 75 ack 0 us ovl 100% Z 
+   10.928 DSP(e7/256 size=128) 034:060.649:(045%)(2/000%/000%) rgb: ipc max 1129 us tmo 0 lost 1 | abort 0 tmo 0 busy 0 yield 926 hr 1242 Q 
+   10.928 DSP(e7/256 size=124) 035:060.650:(045%)(2/000%/000%) rgb: conv q 50 c 0 alt 50 | qwait 995 us chk 2 bad 0 tmo 0 | late 127 
+   10.928 DSP(e7/256 size=100) 036:060.650:(045%)(2/000%/000%) rgb: waited: started 64 replaced 11 | busy 0 2 b 1 H
+   10.928 DSP(e7/256 size=100) 037:060.650:(045%)(2/000%/000%) rgb: rows 50 | all 249 drop 0 rd 12536 wr 51459 vs 
+   11.087 TU shown pts 470610 (10458 ms) clock 10524 ms -> +66 ms
+   11.121 PAD 11027 -> 6291456 (before 61252)
+   11.347 DSP(e7/256 size=84) 038:060.864:(069%)(4/004%/000%) waitForAudioData No Audio Data 
+   11.347 DSP(e7/256 size=100) 039:060.864:(069%)(4/004%/000%) audioMainLoop Audio output underflow type=128 
+   11.612 TU shown pts 493854 (10974 ms) clock 11029 ms -> +55 ms
+   12.132 TU shown pts 515829 (11462 ms) clock 11533 ms -> +71 ms
+   12.132 DSP(e7/256 size=84) 040:061.864:(045%)(4/000%/000%) waitForAudioData No Audio Data x 
+   12.132 DSP(e7/256 size=100) 041:061.864:(045%)(4/000%/000%) audioMainLoop Audio output underflow type=128 3 
+   12.659 TU shown pts 540254 (12005 ms) clock 12040 ms -> +35 ms
+   12.889 PAD 18406 -> 7340032 (before 85264)
+   13.182 TU shown pts 561915 (12487 ms) clock 12547 ms -> +60 ms
+   13.614 DSP(e7/256 size=84) 042:062.864:(100%)(1/017%/000%) waitForAudioData No Audio Data )x 
+   13.614 DSP(e7/256 size=100) 043:062.864:(100%)(1/017%/000%) audioMainLoop Audio output underflow type=128 T 
+   13.614 DSP(e7/256 size=132) 044:063.049:(100%)(0/030%/000%) rgb: out 287 drop 2 err 0 | conv 4102 pci 28849 us 35427 KB/s lock 737 e0 f0 fm ` t
+   13.614 DSP(e7/256 size=132) 045:063.049:(100%)(0/030%/000%) rgb: dec 300 skip 10 same 0 bl 5 dirty 82% sent 85% | wait 270 ack 0 us ovl 100 Ss
+   13.614 DSP(e7/256 size=128) 046:063.049:(100%)(0/030%/000%) rgb: ipc max 1133 us tmo 0 lost 1 | abort 0 tmo 0 busy 0 yield 1114 hr 1462 :X 
+   13.614 DSP(e7/256 size=124) 047:063.049:(100%)(0/030%/000%) rgb: conv q 50 c 0 alt 50 | qwait 955 us chk 2 bad 0 tmo 0 | late 139 
+   13.614 DSP(e7/256 size=100) 048:063.049:(100%)(0/030%/000%) rgb: waited: started 69 replaced 12 | busy 0 2 b y A
+   13.614 DSP(e7/256 size=100) 049:063.049:(100%)(0/030%/000%) rgb: rows 50 | all 299 drop 0 rd 15205 wr 61559 s 
+   13.614 DSP(e7/256 size=132) 050:063.049:(100%)(0/030%/000%) avc: out 300 dec 300 nal 494 err 171 drop 0 | dec 24278 max 79878 copy 1062 us 
+   13.614 DSP(e7/256 size=76) 051:063.049:(100%)(0/030%/000%) avc: IDR 1 avg 35583 us |X9 
+   13.615 DSP(e7/256 size=132) 052:063.049:(100%)(0/030%/000%) avc: pool yield 598 copy 0 hold max 15455 us | all 600 max 15455 us rows 9000 
+   13.615 DSP(e7/256 size=108) 053:063.049:(100%)(0/030%/000%) avc: dk 12 114 14 | 110 119 20 | 98 210 35 | 79 474 79 
+   13.719 TU shown pts 580164 (12892 ms) clock 13065 ms -> +173 ms
+   14.109 PAD 12871 -> 8388608 (before 12770)
+   14.135 DSP(e7/256 size=84) 054:063.864:(045%)(4/000%/000%) waitForAudioData No Audio Data B~ 
+   14.135 DSP(e7/256 size=100) 055:063.864:(045%)(4/000%/000%) audioMainLoop Audio output underflow type=128 m 
+   14.248 TU shown pts 606409 (13475 ms) clock 13575 ms -> +100 ms
+   14.780 TU shown pts 632464 (14054 ms) clock 14090 ms -> +36 ms
+   15.030 STAT frames=341 bytes=8803263 skipped=0 ring_in=560 ring_drop=35 dsp_err=0 | audio none (CarPlay: no audio track; sound is the DRA300's)
+   15.030 VONLY decode watch (no audio track): 110 pictures sent; signs of decoding: rgb block 105 (decoded 339), clock block 150 (disp 641389, tvo ready 2, mode 0x4), TIME_UPDATE 87, avc lines 1; decoding yes; DSP clock running; DSP lines 4, of them 'Audio output underflow' 0
+   15.030 LAT video: 110 pictures, ring wait avg 11 max 111 ms, send avg 3 max 16 ms; on screen (first Vid line of 0): ring->screen avg 0 min 0 max 0 ms; picture on screen aged avg 193 max 294 ms (110 samples); vofs 150 ms
+   15.031 LAT DSP: ES ring 0..0 %, cpu max 100 %, audio output underflows 5, 26 DSP lines; longest loop stall 16 ms
+   15.031 LAT arrival: 110 gaps between ring arrivals, median 41 ms, p90 77 ms, max 82 ms, over 60 ms 20 (18 %)
+   15.031 CLKBLK 247 snapshots (seq 964..1456, 0 missed), period avg 20 max 23 ms, off spread 3 ms, drift -201 ppm; block - ref line avg 0 min 0 max 0 ms (0 lines); rebases 247 (DSP count 727), frozen 0 ms, lock_wait max 2056 us, torn 0 busy 3, ref check bad 0; ES ring 0..0 %, tvo ready max 5, pictures shown 99; video slews 0; poll avg 9 max 20 ms (503, 247 long sleeps, 0 phase lost); clock from the block
+   15.031 PACE video: 18 waits for the DSP ring (max 56 ms, limit 600 KB, 0 given up), in flight max 340 KB; packets 163: call 0/4, DSP 1/7, wake 0/4 ms (avg/max), full packet ~1 ms; priority-10 probe longest gap 43 ms, DSP messages 136; log write max 25 ms, buffer max 2 KB, 0 lines lost
+   15.031 PACE catch-up: 0 key frames asked, 0 jumps, 0 pictures dropped, oldest waiting picture 111 ms, sent and not yet decoded or shown max 4 pictures (limit 4); done when decoded 108, when shown first 2; decoded count readable (RGB block session 1ee197dd, decoded 339), 0 warnings this DSP session
+   15.032 PACE cpu 5006 ms: cicaalive 57 ms (1.1 %) | thread ms: main 30, clk 0, logger 4, writer 6, probe 7, ipc 10 (3 threads) | main loop 1247 turns, 1136 sleeps
+   15.033 CLKBLK rebase: base_pts 643800 -> 644525, base_tick 64768 -> 64785: clock +0 ms
+   15.053 CLKBLK rebase: base_pts 644525 -> 645250, base_tick 64785 -> 64801: clock +0 ms
+   15.073 CLKBLK rebase: base_pts 645250 -> 646700, base_tick 64801 -> 64835: clock +1 ms
+   15.307 TU shown pts 654354 (14541 ms) clock 14598 ms -> +57 ms
+   15.356 PAD 29820 -> 9437184 (before 33432)
+   15.359 DSP(e7/256 size=84) 056:064.864:(100%)(1/012%/000%) waitForAudioData No Audio Data ^}z
+   15.359 DSP(e7/256 size=100) 057:064.864:(100%)(1/012%/000%) audioMainLoop Audio output underflow type=128 
+   15.567 DSP(e7/256 size=132) 058:065.294:(098%)(1/006%/000%) rgb: out 333 drop 2 err 0 | conv 4077 pci 30450 us 35656 KB/s lock 861 e0 f0 fm f ~
+   15.567 DSP(e7/256 size=132) 059:065.294:(098%)(1/006%/000%) rgb: dec 350 skip 13 same 0 bl 6 dirty 86% sent 90% | wait 367 ack 0 us ovl 99% T 
+   15.567 DSP(e7/256 size=128) 060:065.294:(098%)(1/006%/000%) rgb: ipc max 1116 us tmo 0 lost 1 | abort 0 tmo 0 busy 0 yield 1284 hr 1669 B 
+   15.567 DSP(e7/256 size=124) 061:065.294:(098%)(1/006%/000%) rgb: conv q 50 c 0 alt 50 | qwait 1006 us chk 2 bad 0 tmo 0 | late 162 % N
+   15.567 DSP(e7/256 size=100) 062:065.294:(098%)(1/006%/000%) rgb: waited: started 81 replaced 15 | busy 0  2 
+   15.567 DSP(e7/256 size=100) 063:065.294:(098%)(1/006%/000%) rgb: rows 50 | all 349 drop 0 rd 17579 wr 72007 r 
+   15.828 TU shown pts 676099 (15024 ms) clock 15102 ms -> +78 ms
+   16.149 DSP(e7/256 size=84) 064:065.864:(054%)(5/000%/000%) waitForAudioData No Audio Data y 
+   16.149 DSP(e7/256 size=100) 065:065.864:(054%)(5/000%/000%) audioMainLoop Audio output underflow type=128 
+   16.365 TU shown pts 700299 (15562 ms) clock 15620 ms -> +58 ms
+   16.886 TU shown pts 722814 (16062 ms) clock 16123 ms -> +61 ms
+   17.102 DSP(e7/256 size=84) 066:066.864:(049%)(4/000%/000%) waitForAudioData No Audio Data 
+   17.102 DSP(e7/256 size=100) 067:066.864:(049%)(4/000%/000%) audioMainLoop Audio output underflow type=128 
+   17.414 TU shown pts 747194 (16604 ms) clock 16634 ms -> +30 ms
+   17.570 DSP(e7/256 size=132) 068:067.286:(031%)(2/000%/000%) rgb: out 382 drop 2 err 0 | conv 3212 pci 33821 us 35485 KB/s lock 1025 e0 f0 f V
+   17.570 DSP(e7/256 size=132) 069:067.287:(031%)(2/000%/000%) rgb: dec 400 skip 15 same 0 bl 3 dirty 97% sent 99% | wait 1410 ack 0 us ovl 96 
+   17.570 DSP(e7/256 size=128) 070:067.287:(031%)(2/000%/000%) rgb: ipc max 1090 us tmo 0 lost 1 | abort 0 tmo 0 busy 0 yield 1524 hr 1900 B 
+   17.570 DSP(e7/256 size=124) 071:067.287:(031%)(2/000%/000%) rgb: conv q 50 c 0 alt 50 | qwait 954 us chk 2 bad 0 tmo 0 | late 200 
+   17.570 DSP(e7/256 size=100) 072:067.287:(031%)(2/000%/000%) rgb: waited: started 87 replaced 17 | busy 0 2 b D
+   17.570 DSP(e7/256 size=100) 073:067.287:(031%)(2/000%/000%) rgb: rows 50 | all 399 drop 0 rd 17938 wr 83930 |5 
+   17.943 TU shown pts 769719 (17104 ms) clock 17145 ms -> +41 ms
+   18.151 DSP(e7/256 size=84) 074:067.864:(040%)(4/000%/000%) waitForAudioData No Audio Data {
+   18.151 DSP(e7/256 size=100) 075:067.864:(040%)(4/000%/000%) audioMainLoop Audio output underflow type=128 
+   18.463 TU shown pts 792329 (17607 ms) clock 17647 ms -> +40 ms
+   19.004 TU shown pts 815074 (18112 ms) clock 18170 ms -> +58 ms
+   19.118 DSP(e7/256 size=84) 076:068.864:(039%)(4/000%/000%) waitForAudioData No Audio Data 
+   19.118 DSP(e7/256 size=100) 077:068.864:(039%)(4/000%/000%) audioMainLoop Audio output underflow type=128 
+   19.349 PKT mra=600 entries=3 data=3199
+   19.534 TU shown pts 839179 (18648 ms) clock 18680 ms -> +32 ms
+   19.839 PAD 4204 -> 10485760 (before 56719)
+   20.033 STAT frames=455 bytes=10593240 skipped=0 ring_in=674 ring_drop=35 dsp_err=0 | audio none (CarPlay: no audio track; sound is the DRA300's)
+   20.033 VONLY decode watch (no audio track): 114 pictures sent; signs of decoding: rgb block 111 (decoded 452), clock block 158 (disp -1, tvo ready 3, mode 0x4), TIME_UPDATE 91, avc lines 0; decoding yes; DSP clock running; DSP lines 22, of them 'Audio output underflow' 0
+   20.033 LAT video: 114 pictures, ring wait avg 2 max 28 ms, send avg 2 max 11 ms; on screen (first Vid line of 0): ring->screen avg 0 min 0 max 0 ms; picture on screen aged avg 175 max 216 ms (114 samples); vofs 150 ms
+   20.033 LAT DSP: ES ring 0..0 %, cpu max 100 %, audio output underflows 5, 22 DSP lines; longest loop stall 12 ms
+   20.033 LAT arrival: 114 gaps between ring arrivals, median 40 ms, p90 75 ms, max 82 ms, over 60 ms 13 (11 %)
+   20.033 CLKBLK 248 snapshots (seq 1458..1952, 0 missed), period avg 20 max 25 ms, off spread 4 ms, drift +0 ppm; block - ref line avg 0 min 0 max 0 ms (0 lines); rebases 248 (DSP count 975), frozen 0 ms, lock_wait max 1187 us, torn 0 busy 3, ref check bad 0; ES ring 0..0 %, tvo ready max 5, pictures shown 102; video slews 0; poll avg 9 max 20 ms (525, 248 long sleeps, 0 phase lost); clock from the block
+   20.034 PACE video: 1 waits for the DSP ring (max 20 ms, limit 600 KB, 0 given up), in flight max 247 KB; packets 134: call 0/3, DSP 2/8, wake 0/4 ms (avg/max), full packet ~2 ms; priority-10 probe longest gap 38 ms, DSP messages 136; log write max 28 ms, buffer max 2 KB, 0 lines lost
+   20.034 PACE catch-up: 0 key frames asked, 0 jumps, 0 pictures dropped, oldest waiting picture 28 ms, sent and not yet decoded or shown max 4 pictures (limit 4); done when decoded 112, when shown first 1; decoded count readable (RGB block session 1ee197dd, decoded 452), 0 warnings this DSP session
+   20.034 PACE cpu 5002 ms: cicaalive 27 ms (0.5 %) | thread ms: main 17, clk 0, logger 1, writer 2, probe 2, ipc 5 (3 threads) | main loop 1255 turns, 1140 sleeps
+   20.046 CLKBLK rebase: base_pts 861300 -> 862750, base_tick 69773 -> 69806: clock +0 ms
+   20.062 TU shown pts 860519 (19122 ms) clock 19191 ms -> +69 ms
+   20.067 CLKBLK rebase: base_pts 862750 -> 863475, base_tick 69806 -> 69823: clock +0 ms
+   20.088 CLKBLK rebase: base_pts 863475 -> 864200, base_tick 69823 -> 69840: clock +0 ms
+   20.426 DSP(e7/256 size=132) 078:069.609:(082%)(2/004%/000%) rgb: out 432 drop 2 err 0 | conv 3765 pci 28703 us 35936 KB/s lock 1111 e0 f0 f A f
+   20.426 DSP(e7/256 size=132) 079:069.609:(082%)(2/004%/000%) rgb: dec 450 skip 15 same 0 bl 1 dirty 80% sent 86% | wait 128 ack 0 us ovl 100 g{
+   20.426 DSP(e7/256 size=128) 080:069.609:(082%)(2/004%/000%) rgb: ipc max 1112 us tmo 0 lost 1 | abort 0 tmo 0 busy 0 yield 1665 hr 2114 A 
+   20.426 DSP(e7/256 size=124) 081:069.609:(082%)(2/004%/000%) rgb: conv q 50 c 0 alt 50 | qwait 918 us chk 2 bad 0 tmo 0 | late 225 
+   20.426 DSP(e7/256 size=100) 082:069.609:(082%)(2/004%/000%) rgb: waited: started 87 replaced 17 | busy 0 2 b 5 I
+   20.426 DSP(e7/256 size=100) 083:069.609:(082%)(2/004%/000%) rgb: rows 50 | all 449 drop 0 rd 21005 wr 93881 wx 
+   20.426 DSP(e7/256 size=84) 084:069.864:(100%)(1/008%/000%) waitForAudioData No Audio Data d c
+   20.427 DSP(e7/256 size=100) 085:069.864:(100%)(1/008%/000%) audioMainLoop Audio output underflow type=128 1 
+   20.583 TU shown pts 882774 (19617 ms) clock 19693 ms -> +76 ms
+   21.135 TU shown pts 908869 (20197 ms) clock 20227 ms -> +30 ms
+   21.135 DSP(e7/256 size=84) 086:070.864:(038%)(2/001%/000%) waitForAudioData No Audio Data | 
+   21.135 DSP(e7/256 size=100) 087:070.864:(038%)(2/001%/000%) audioMainLoop Audio output underflow type=128 / 
+   21.678 TU shown pts 931569 (20701 ms) clock 20751 ms -> +50 ms
+   21.786 PAD 5448 -> 11534336 (before 4319)
+   22.094 DSP(e7/256 size=132) 088:071.810:(045%)(3/000%/000%) rgb: out 480 drop 2 err 0 | conv 4201 pci 28026 us 35768 KB/s lock 1218 e0 f0 f u `
+   22.094 DSP(e7/256 size=132) 089:071.810:(045%)(3/000%/000%) rgb: dec 500 skip 17 same 0 bl 4 dirty 79% sent 82% | wait 527 ack 0 us ovl 99% B 
+   22.094 DSP(e7/256 size=128) 090:071.810:(045%)(3/000%/000%) rgb: ipc max 1162 us tmo 0 lost 1 | abort 0 tmo 0 busy 0 yield 1824 hr 2335 GC 
+   22.094 DSP(e7/256 size=124) 091:071.810:(045%)(3/000%/000%) rgb: conv q 50 c 0 alt 50 | qwait 1009 us chk 2 bad 0 tmo 0 | late 244 ) H
+   22.094 DSP(e7/256 size=100) 092:071.810:(045%)(3/000%/000%) rgb: waited: started 93 replaced 19 | busy 0  2 W 
+   22.094 DSP(e7/256 size=104) 093:071.810:(045%)(3/000%/000%) rgb: rows 50 | all 499 drop 0 rd 24429 wr 103641 {lW{
+   22.146 DSP(e7/256 size=84) 094:071.864:(042%)(4/000%/000%) waitForAudioData No Audio Data "|}
+   22.146 DSP(e7/256 size=100) 095:071.864:(042%)(4/000%/000%) audioMainLoop Audio output underflow type=128 M 
+   22.198 TU shown pts 953869 (21197 ms) clock 21253 ms -> +56 ms
+   22.729 TU shown pts 976159 (21692 ms) clock 21766 ms -> +74 ms
+   22.759 PAD 15771 -> 12582912 (before 37676)
+   23.153 DSP(e7/256 size=84) 096:072.864:(097%)(1/003%/000%) waitForAudioData No Audio Data ; 
+   23.153 DSP(e7/256 size=100) 097:072.864:(097%)(1/003%/000%) audioMainLoop Audio output underflow type=128 f 
+   23.257 TU shown pts 997294 (22162 ms) clock 22276 ms -> +114 ms
+   23.786 TU shown pts 1020069 (22668 ms) clock 22787 ms -> +119 ms
+   24.158 DSP(e7/256 size=84) 098:073.864:(047%)(2/003%/000%) waitForAudioData No Audio Data T 
+   24.158 DSP(e7/256 size=100) 099:073.864:(047%)(2/003%/000%) audioMainLoop Audio output underflow type=128 
+   24.314 TU shown pts 1046439 (23254 ms) clock 23297 ms -> +43 ms
+   24.476 PAD 31369 -> 13631488 (before 42200)
+   24.523 DSP(e7/256 size=132) 100:074.064:(089%)(1/007%/000%) rgb: out 527 drop 2 err 0 | conv 4202 pci 30352 us 35399 KB/s lock 1336 e0 f0 f i
+   24.523 DSP(e7/256 size=132) 101:074.064:(089%)(1/007%/000%) rgb: dec 550 skip 20 same 0 bl 6 dirty 87% sent 90% | wait 283 ack 0 us ovl 100 W 
+   24.523 DSP(e7/256 size=128) 102:074.064:(089%)(1/007%/000%) rgb: ipc max 1132 us tmo 0 lost 1 | abort 0 tmo 0 busy 0 yield 2021 hr 2546 : 
+   24.523 DSP(e7/256 size=124) 103:074.065:(089%)(1/007%/000%) rgb: conv q 50 c 0 alt 50 | qwait 1041 us chk 2 bad 0 tmo 0 | late 263 ( Q
+   24.523 DSP(e7/256 size=100) 104:074.065:(089%)(1/007%/000%) rgb: waited: started 102 replaced 22 | busy 0 2 ~ 
+   24.523 DSP(e7/256 size=104) 105:074.065:(089%)(1/007%/000%) rgb: rows 50 | all 549 drop 0 rd 27041 wr 113909 q c 
+   24.836 TU shown pts 1067014 (23711 ms) clock 23802 ms -> +91 ms
+   25.037 STAT frames=570 bytes=13516684 skipped=0 ring_in=789 ring_drop=35 dsp_err=0 | audio none (CarPlay: no audio track; sound is the DRA300's)
+   25.037 VONLY decode watch (no audio track): 115 pictures sent; signs of decoding: rgb block 110 (decoded 568), clock block 162 (disp 1077664, tvo ready 4, mode 0x4), TIME_UPDATE 90, avc lines 0; decoding yes; DSP clock running; DSP lines 6, of them 'Audio output underflow' 0
+   25.037 LAT video: 115 pictures, ring wait avg 12 max 107 ms, send avg 3 max 17 ms; on screen (first Vid line of 0): ring->screen avg 0 min 0 max 0 ms; picture on screen aged avg 196 max 277 ms (115 samples); vofs 150 ms
+   25.037 LAT DSP: ES ring 0..0 %, cpu max 100 %, audio output underflows 5, 28 DSP lines; longest loop stall 17 ms
+   25.037 LAT arrival: 115 gaps between ring arrivals, median 40 ms, p90 76 ms, max 86 ms, over 60 ms 14 (12 %)
+   25.037 CLKBLK 247 snapshots (seq 1954..2446, 0 missed), period avg 20 max 23 ms, off spread 3 ms, drift -201 ppm; block - ref line avg 0 min 0 max 0 ms (0 lines); rebases 247 (DSP count 1222), frozen 0 ms, lock_wait max 2146 us, torn 0 busy 3, ref check bad 0; ES ring 0..0 %, tvo ready max 6, pictures shown 103; video slews 0; poll avg 10 max 22 ms (496, 247 long sleeps, 0 phase lost); clock from the block
+   25.038 PACE video: 26 waits for the DSP ring (max 60 ms, limit 600 KB, 0 given up), in flight max 354 KB; packets 165: call 0/4, DSP 2/9, wake 0/3 ms (avg/max), full packet ~1 ms; priority-10 probe longest gap 37 ms, DSP messages 142; log write max 51 ms, buffer max 2 KB, 0 lines lost
+   25.038 PACE catch-up: 0 key frames asked, 0 jumps, 0 pictures dropped, oldest waiting picture 107 ms, sent and not yet decoded or shown max 4 pictures (limit 4); done when decoded 114, when shown first 3; decoded count readable (RGB block session 1ee197dd, decoded 568), 0 warnings this DSP session
+   25.038 PACE cpu 5003 ms: cicaalive 56 ms (1.1 %) | thread ms: main 30, clk 0, logger 3, writer 3, probe 8, ipc 12 (3 threads) | main loop 1235 turns, 1118 sleeps
+   25.039 CLKBLK rebase: base_pts 1078800 -> 1079525, base_tick 74778 -> 74795: clock +0 ms
+   25.059 CLKBLK rebase: base_pts 1079525 -> 1080250, base_tick 74795 -> 74811: clock +0 ms
+   25.079 CLKBLK rebase: base_pts 1080250 -> 1080975, base_tick 74811 -> 74828: clock +0 ms
+   25.103 DSP(e7/256 size=84) 106:074.864:(043%)(4/000%/000%) waitForAudioData No Audio Data k ~
+   25.103 DSP(e7/256 size=100) 107:074.864:(043%)(4/000%/000%) audioMainLoop Audio output underflow type=128 
+   25.386 TU shown pts 1091389 (24253 ms) clock 24333 ms -> +80 ms
+   25.906 TU shown pts 1115724 (24793 ms) clock 24835 ms -> +42 ms
+   26.114 DSP(e7/256 size=84) 108:075.864:(041%)(4/000%/000%) waitForAudioData No Audio Data |
+   26.114 DSP(e7/256 size=100) 109:075.864:(041%)(4/000%/000%) audioMainLoop Audio output underflow type=128 
+   26.342 DSP(e7/256 size=132) 110:076.091:(044%)(4/000%/000%) rgb: out 576 drop 2 err 0 | conv 3850 pci 29031 us 35639 KB/s lock 1460 e0 f0 f m
+   26.342 DSP(e7/256 size=132) 111:076.091:(044%)(4/000%/000%) rgb: dec 600 skip 21 same 0 bl 4 dirty 84% sent 85% | wait 658 ack 0 us ovl 98% LA 
+   26.342 DSP(e7/256 size=128) 112:076.091:(044%)(4/000%/000%) rgb: ipc max 1138 us tmo 0 lost 1 | abort 0 tmo 0 busy 0 yield 2207 hr 2772 D 
+   26.342 DSP(e7/256 size=124) 113:076.091:(044%)(4/000%/000%) rgb: conv q 50 c 0 alt 50 | qwait 926 us chk 2 bad 0 tmo 0 | late 289 y 
+   26.342 DSP(e7/256 size=100) 114:076.091:(044%)(4/000%/000%) rgb: waited: started 111 replaced 23 | busy 0  b~ O
+   26.342 DSP(e7/256 size=104) 115:076.091:(044%)(4/000%/000%) rgb: rows 50 | all 599 drop 0 rd 29740 wr 123951 v d 
+   26.342 DSP(e7/256 size=132) 116:076.091:(044%)(4/000%/000%) avc: out 600 dec 600 nal 800 err 171 drop 0 | dec 20296 max 76645 copy 966 us l 3 
+   26.342 DSP(e7/256 size=132) 117:076.091:(044%)(4/000%/000%) avc: pool yield 517 copy 0 hold max 15400 us | all 1117 max 15455 us rows 18000 G 
+   26.342 DSP(e7/256 size=104) 118:076.092:(044%)(4/000%/000%) avc: dk 0 0 0 | 154 114 14 | 91 189 27 | 55 473 76 b
+   26.446 TU shown pts 1138194 (25293 ms) clock 25356 ms -> +63 ms
+   26.968 TU shown pts 1160674 (25792 ms) clock 25861 ms -> +69 ms
+   27.124 DSP(e7/256 size=84) 119:076.864:(041%)(4/000%/000%) waitForAudioData No Audio Data |
+   27.124 DSP(e7/256 size=100) 120:076.864:(041%)(4/000%/000%) audioMainLoop Audio output underflow type=128 
+   27.518 TU shown pts 1185049 (26334 ms) clock 26392 ms -> +58 ms
+   28.038 TU shown pts 1207665 (26837 ms) clock 26894 ms -> +57 ms
+   28.142 DSP(e7/256 size=84) 121:077.864:(046%)(4/000%/000%) waitForAudioData No Audio Data ~ 
+   28.142 DSP(e7/256 size=100) 122:077.864:(046%)(4/000%/000%) audioMainLoop Audio output underflow type=128 
+   28.461 DSP(e7/256 size=132) 123:078.184:(052%)(3/002%/000%) rgb: out 626 drop 2 err 0 | conv 3720 pci 27545 us 35816 KB/s lock 1535 e0 f0 f 5 d
+   28.461 DSP(e7/256 size=132) 124:078.184:(052%)(3/002%/000%) rgb: dec 650 skip 21 same 0 bl 1 dirty 81% sent 82% | wait 496 ack 0 us ovl 99% Oy
+   28.461 DSP(e7/256 size=128) 125:078.184:(052%)(3/002%/000%) rgb: ipc max 1096 us tmo 0 lost 1 | abort 0 tmo 0 busy 0 yield 2357 hr 2992 F 
+   28.461 DSP(e7/256 size=124) 126:078.184:(052%)(3/002%/000%) rgb: conv q 50 c 0 alt 50 | qwait 873 us chk 2 bad 0 tmo 0 | late 312 
+   28.461 DSP(e7/256 size=100) 127:078.184:(052%)(3/002%/000%) rgb: waited: started 113 replaced 23 | busy 0  b 8 P
+   28.461 DSP(e7/256 size=104) 000:078.184:(052%)(3/002%/000%) rgb: rows 50 | all 649 drop 0 rd 32722 wr 133789 o b 
+   28.565 TU shown pts 1230949 (27354 ms) clock 27403 ms -> +49 ms
+   28.693 PAD 39155 -> 14680064 (before 67918)
+   28.950 PKT mra=900 entries=3 data=28632
+   29.085 TU shown pts 1253379 (27852 ms) clock 27905 ms -> +53 ms
+   29.137 DSP(e7/256 size=84) 001:078.864:(099%)(1/005%/000%) waitForAudioData No Audio Data 
+   29.137 DSP(e7/256 size=100) 002:078.864:(099%)(1/005%/000%) audioMainLoop Audio output underflow type=128 
+   29.614 TU shown pts 1273999 (28311 ms) clock 28416 ms -> +105 ms
+   30.042 STAT frames=686 bytes=14976440 skipped=0 ring_in=905 ring_drop=35 dsp_err=0 | audio none (CarPlay: no audio track; sound is the DRA300's)
+   30.042 VONLY decode watch (no audio track): 116 pictures sent; signs of decoding: rgb block 115 (decoded 685), clock block 166 (disp 1294659, tvo ready 3, mode 0x4), TIME_UPDATE 93, avc lines 1; decoding yes; DSP clock running; DSP lines 25, of them 'Audio output underflow' 0
+   30.042 LAT video: 116 pictures, ring wait avg 3 max 41 ms, send avg 2 max 23 ms; on screen (first Vid line of 0): ring->screen avg 0 min 0 max 0 ms; picture on screen aged avg 178 max 223 ms (119 samples); vofs 150 ms
+   30.042 LAT DSP: ES ring 0..0 %, cpu max 99 %, audio output underflows 5, 25 DSP lines; longest loop stall 23 ms
+   30.042 LAT arrival: 116 gaps between ring arrivals, median 40 ms, p90 76 ms, max 92 ms, over 60 ms 13 (11 %)
+   30.043 CLKBLK 249 snapshots (seq 2448..2944, 0 missed), period avg 20 max 23 ms, off spread 3 ms, drift +0 ppm; block - ref line avg 0 min 0 max 0 ms (0 lines); rebases 249 (DSP count 1471), frozen 0 ms, lock_wait max 1138 us, torn 0 busy 6, ref check bad 0; ES ring 0..0 %, tvo ready max 5, pictures shown 112; video slews 0; poll avg 10 max 20 ms (498, 249 long sleeps, 0 phase lost); clock from the block
+   30.043 PACE video: 5 waits for the DSP ring (max 35 ms, limit 600 KB, 0 given up), in flight max 290 KB; packets 133: call 0/1, DSP 2/10, wake 0/3 ms (avg/max), full packet ~2 ms; priority-10 probe longest gap 38 ms, DSP messages 144; log write max 3 ms, buffer max 2 KB, 0 lines lost
+   30.044 PACE catch-up: 0 key frames asked, 0 jumps, 0 pictures dropped, oldest waiting picture 41 ms, sent and not yet decoded or shown max 4 pictures (limit 4); done when decoded 114, when shown first 1; decoded count readable (RGB block session 1ee197dd, decoded 684), 0 warnings this DSP session
+   30.044 PACE cpu 5004 ms: cicaalive 34 ms (0.6 %) | thread ms: main 22, clk 0, logger 1, writer 1, probe 1, ipc 8 (3 threads) | main loop 1257 turns, 1141 sleeps
+   30.058 CLKBLK rebase: base_pts 1297025 -> 1297750, base_tick 79800 -> 79817: clock +0 ms
+   30.078 CLKBLK rebase: base_pts 1297750 -> 1298475, base_tick 79817 -> 79833: clock +0 ms
+   30.098 CLKBLK rebase: base_pts 1298475 -> 1299200, base_tick 79833 -> 79850: clock +0 ms
+   30.143 DSP(e7/256 size=84) 003:079.864:(034%)(2/000%/000%) waitForAudioData No Audio Data }
+   30.143 DSP(e7/256 size=100) 004:079.864:(034%)(2/000%/000%) audioMainLoop Audio output underflow type=128 $ 
+   30.144 TU shown pts 1299829 (28885 ms) clock 28927 ms -> +42 ms
+   30.673 DSP(e7/256 size=132) 005:080.409:(045%)(4/000%/000%) rgb: out 674 drop 2 err 0 | conv 3927 pci 29641 us 35611 KB/s lock 1640 e0 f0 f f a
+   30.673 DSP(e7/256 size=132) 006:080.409:(045%)(4/000%/000%) rgb: dec 700 skip 23 same 0 bl 4 dirty 83% sent 87% | wait 279 ack 0 us ovl 100 S~
+   30.674 DSP(e7/256 size=128) 007:080.409:(045%)(4/000%/000%) rgb: ipc max 1112 us tmo 0 lost 1 | abort 0 tmo 0 busy 0 yield 2543 hr 3208 ?- 
+   30.674 DSP(e7/256 size=124) 008:080.409:(045%)(4/000%/000%) rgb: conv q 50 c 0 alt 50 | qwait 954 us chk 2 bad 0 tmo 0 | late 330 
+   30.674 DSP(e7/256 size=100) 009:080.409:(045%)(4/000%/000%) rgb: waited: started 119 replaced 25 | busy 0  b j Z
+   30.674 DSP(e7/256 size=104) 010:080.409:(045%)(4/000%/000%) rgb: rows 50 | all 699 drop 0 rd 35545 wr 144023 zO[ 
+   30.674 TU shown pts 1322349 (29385 ms) clock 29439 ms -> +54 ms
+   31.127 PAD 18350 -> 15728640 (before 87346)
+   31.213 TU shown pts 1343554 (29856 ms) clock 29959 ms -> +103 ms
+   31.747 TU shown pts 1364409 (30320 ms) clock 30476 ms -> +156 ms
+   31.800 DSP(e7/256 size=84) 011:080.864:(070%)(3/006%/000%) waitForAudioData No Audio Data '{ 
+   31.801 DSP(e7/256 size=100) 012:080.864:(070%)(3/006%/000%) audioMainLoop Audio output underflow type=128 R 
+   32.121 DSP(e7/256 size=84) 013:081.864:(059%)(6/000%/000%) waitForAudioData No Audio Data 2| 
+   32.121 DSP(e7/256 size=100) 014:081.864:(059%)(6/000%/000%) audioMainLoop Audio output underflow type=128 ] 
+   32.277 TU shown pts 1390770 (30906 ms) clock 30987 ms -> +81 ms
+   32.817 TU shown pts 1414559 (31434 ms) clock 31509 ms -> +75 ms
+   32.817 DSP(e7/256 size=132) 015:082.571:(045%)(4/000%/000%) rgb: out 721 drop 2 err 0 | conv 4213 pci 28856 us 35309 KB/s lock 1747 e0 f0 f d
+   32.817 DSP(e7/256 size=132) 016:082.571:(045%)(4/000%/000%) rgb: dec 750 skip 26 same 0 bl 6 dirty 82% sent 84% | wait 197 ack 0 us ovl 100 R 
+   32.817 DSP(e7/256 size=128) 017:082.571:(045%)(4/000%/000%) rgb: ipc max 1179 us tmo 0 lost 1 | abort 0 tmo 0 busy 0 yield 2719 hr 3419 Ko 
+   32.817 DSP(e7/256 size=124) 018:082.571:(045%)(4/000%/000%) rgb: conv q 50 c 0 alt 50 | qwait 1049 us chk 2 bad 0 tmo 0 | late 351 + J
+   32.817 DSP(e7/256 size=100) 019:082.571:(045%)(4/000%/000%) rgb: waited: started 127 replaced 28 | busy 0 2 
+   32.817 DSP(e7/256 size=104) 020:082.571:(045%)(4/000%/000%) rgb: rows 50 | all 749 drop 0 rd 38751 wr 153916 v W 
+   33.129 DSP(e7/256 size=84) 021:082.864:(047%)(4/000%/000%) waitForAudioData No Audio Data Sz 
+   33.129 DSP(e7/256 size=100) 022:082.864:(047%)(4/000%/000%) audioMainLoop Audio output underflow type=128 ~ 
+   33.339 TU shown pts 1438939 (31976 ms) clock 32013 ms -> +37 ms
+   34.130 DSP(e7/256 size=84) 023:083.864:(001%)(0/000%/000%) waitForAudioData No Audio Data Zyx
+   34.131 DSP(e7/256 size=100) 024:083.864:(001%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+   35.045 STAT frames=758 bytes=16395837 skipped=0 ring_in=977 ring_drop=35 dsp_err=0 | audio none (CarPlay: no audio track; sound is the DRA300's)
+   35.045 VONLY decode watch (no audio track): 72 pictures sent; signs of decoding: rgb block 70 (decoded 758), clock block 103 (disp -1, tvo ready 0, mode 0x4), TIME_UPDATE 61, avc lines 0; decoding yes; DSP clock running; DSP lines 22, of them 'Audio output underflow' 0
+   35.045 LAT video: 72 pictures, ring wait avg 14 max 105 ms, send avg 3 max 14 ms; on screen (first Vid line of 0): ring->screen avg 0 min 0 max 0 ms; picture on screen aged avg 204 max 307 ms (74 samples); vofs 150 ms
+   35.045 LAT DSP: ES ring 0..0 %, cpu max 70 %, audio output underflows 5, 22 DSP lines; longest loop stall 14 ms
+   35.045 LAT arrival: 72 gaps between ring arrivals, median 40 ms, p90 77 ms, max 81 ms, over 60 ms 12 (16 %)
+   35.045 CLKBLK 249 snapshots (seq 2946..3442, 0 missed), period avg 20 max 23 ms, off spread 4 ms, drift -201 ppm; block - ref line avg 0 min 0 max 0 ms (0 lines); rebases 249 (DSP count 1720), frozen 0 ms, lock_wait max 1220 us, torn 0 busy 3, ref check bad 0; ES ring 0..0 %, tvo ready max 6, pictures shown 67; video slews 0; poll avg 10 max 20 ms (498, 249 long sleeps, 0 phase lost); clock from the block
+   35.046 PACE video: 14 waits for the DSP ring (max 57 ms, limit 600 KB, 0 given up), in flight max 341 KB; packets 97: call 0/4, DSP 1/5, wake 0/4 ms (avg/max), full packet ~1 ms; priority-10 probe longest gap 319 ms, DSP messages 96; log write max 313 ms, buffer max 1 KB, 0 lines lost
+   35.046 PACE catch-up: 0 key frames asked, 0 jumps, 0 pictures dropped, oldest waiting picture 105 ms, sent and not yet decoded or shown max 4 pictures (limit 4); done when decoded 72, when shown first 1; decoded count readable (RGB block session 1ee197dd, decoded 757), 0 warnings this DSP session
+   35.046 PACE cpu 5002 ms: cicaalive 44 ms (0.8 %) | thread ms: main 23, clk 1, logger 7, writer 2, probe 4, ipc 7 (3 threads) | main loop 1244 turns, 1171 sleeps
+   35.061 CLKBLK rebase: base_pts 1513800 -> 1515250, base_tick 84788 -> 84822: clock +1 ms
+   35.081 CLKBLK rebase: base_pts 1515250 -> 1515975, base_tick 84822 -> 84838: clock +0 ms
+   35.101 CLKBLK rebase: base_pts 1515975 -> 1516700, base_tick 84838 -> 84855: clock +0 ms
+   35.130 DSP(e7/256 size=84) 025:084.864:(001%)(0/000%/000%) waitForAudioData No Audio Data \{x
+   35.130 DSP(e7/256 size=100) 026:084.864:(001%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+   36.114 DSP(e7/256 size=84) 027:085.864:(001%)(0/000%/000%) waitForAudioData No Audio Data ^~x
+   36.114 DSP(e7/256 size=100) 028:085.864:(001%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+   37.109 DSP(e7/256 size=84) 029:086.864:(001%)(0/000%/000%) waitForAudioData No Audio Data ` x
+   37.109 DSP(e7/256 size=100) 030:086.864:(001%)(0/000%/000%) audioMainLoop Audio output underflow type=128 
+   37.590 PAD 16995 -> 16777216 (before 32733)
+   37.771 TU shown pts 1631789 (36261 ms) clock 36293 ms -> +32 ms
+   38.207 DSP(e7/256 size=84) 031:087.864:(100%)(3/004%/000%) waitForAudioData No Audio Data mz~
+   38.207 DSP(e7/256 size=100) 032:087.864:(100%)(3/004%/000%) audioMainLoop Audio output underflow type=128 
+   38.321 TU shown pts 1653489 (36744 ms) clock 36825 ms -> +81 ms
+   38.852 TU shown pts 1677139 (37269 ms) clock 37338 ms -> +69 ms
+   39.168 PAD 40003 -> 17825792 (before 80378)
+   39.381 TU shown pts 1698984 (37755 ms) clock 37848 ms -> +93 ms
+   39.641 DSP(e7/256 size=84) 033:088.864:(093%)(2/017%/000%) waitForAudioData No Audio Data 
+   39.642 DSP(e7/256 size=100) 034:088.864:(093%)(2/017%/000%) audioMainLoop Audio output underflow type=128 
+   39.642 DSP(e7/256 size=132) 035:089.369:(100%)(0/012%/000%) rgb: out 771 drop 2 err 0 | conv 4037 pci 30425 us 35140 KB/s lock 1898 e0 f0 f N
+   39.642 DSP(e7/256 size=132) 036:089.369:(100%)(0/012%/000%) rgb: dec 800 skip 26 same 0 bl 7 dirty 88% sent 89% | wait 2071 ack 0 us ovl 94 
+   39.642 DSP(e7/256 size=128) 037:089.369:(100%)(0/012%/000%) rgb: ipc max 1126 us tmo 0 lost 1 | abort 0 tmo 0 busy 0 yield 2923 hr 3707 K 
+   39.642 DSP(e7/256 size=124) 038:089.369:(100%)(0/012%/000%) rgb: conv q 50 c 0 alt 50 | qwait 974 us chk 2 bad 0 tmo 0 | late 373 | 
+   39.643 DSP(e7/256 size=100) 039:089.369:(100%)(0/012%/000%) rgb: waited: started 132 replaced 28 | busy 0  b O
+   39.643 DSP(e7/256 size=104) 040:089.369:(100%)(0/012%/000%) rgb: rows 50 | all 799 drop 0 rd 41180 wr 164158 } _ 
+   39.903 TU shown pts 1718629 (38191 ms) clock 38352 ms -> +161 ms
+   40.054 STAT frames=818 bytes=18216532 skipped=0 ring_in=1037 ring_drop=35 dsp_err=0 | audio none (CarPlay: no audio track; sound is the DRA300's)
+   40.054 VONLY decode watch (no audio track): 60 pictures sent; signs of decoding: rgb block 55 (decoded 815), clock block 77 (disp 1725559, tvo ready 5, mode 0x4), TIME_UPDATE 42, avc lines 0; decoding yes; DSP clock running; DSP lines 16, of them 'Audio output underflow' 0
+   40.054 LAT video: 60 pictures, ring wait avg 22 max 135 ms, send avg 4 max 15 ms; on screen (first Vid line of 0): ring->screen avg 0 min 0 max 0 ms; picture on screen aged avg 210 max 309 ms (51 samples); vofs 150 ms
+   40.054 LAT DSP: ES ring 0..0 %, cpu max 100 %, audio output underflows 5, 16 DSP lines; longest loop stall 15 ms
+   40.055 LAT arrival: 60 gaps between ring arrivals, median 40 ms, p90 52 ms, max 4437 ms, over 60 ms 5 (8 %)
+   40.055 CLKBLK 249 snapshots (seq 3444..3940, 0 missed), period avg 20 max 24 ms, off spread 3 ms, drift +0 ppm; block - ref line avg 0 min 0 max 0 ms (0 lines); rebases 249 (DSP count 1969), frozen 0 ms, lock_wait max 1744 us, torn 0 busy 0, ref check bad 0; ES ring 0..0 %, tvo ready max 6, pictures shown 45; video slews 0; poll avg 10 max 20 ms (499, 249 long sleeps, 0 phase lost); clock from the block
+   40.055 PACE video: 17 waits for the DSP ring (max 62 ms, limit 600 KB, 0 given up), in flight max 393 KB; packets 96: call 0/4, DSP 2/8, wake 0/4 ms (avg/max), full packet ~2 ms; priority-10 probe longest gap 67 ms, DSP messages 68; log write max 20 ms, buffer max 1 KB, 0 lines lost
+   40.055 PACE catch-up: 0 key frames asked, 0 jumps, 0 pictures dropped, oldest waiting picture 135 ms, sent and not yet decoded or shown max 4 pictures (limit 4); done when decoded 58, when shown first 1; decoded count readable (RGB block session 1ee197dd, decoded 815), 0 warnings this DSP session
+   40.055 PACE cpu 5008 ms: cicaalive 36 ms (0.7 %) | thread ms: main 23, clk 0, logger 2, writer 2, probe 4, ipc 5 (3 threads) | main loop 1230 turns, 1169 sleeps
+   40.062 CLKBLK rebase: base_pts 1731300 -> 1732025, base_tick 89793 -> 89810: clock +0 ms
+   40.082 CLKBLK rebase: base_pts 1732025 -> 1733475, base_tick 89810 -> 89843: clock +0 ms
+   40.102 CLKBLK rebase: base_pts 1733475 -> 1734200, base_tick 89843 -> 89860: clock +0 ms
+   40.180 PAD 52226 -> 18874368 (before 89325)
+   40.453 TU shown pts 1742754 (38727 ms) clock 38884 ms -> +157 ms
+   40.766 DSP(e7/256 size=84) 041:089.864:(094%)(4/006%/000%) waitForAudioData No Audio Data 
+   40.766 DSP(e7/256 size=100) 042:089.864:(094%)(4/006%/000%) audioMainLoop Audio output underflow type=128 
+   40.974 TU shown pts 1763644 (39192 ms) clock 39386 ms -> +194 ms
+   41.130 DSP(e7/256 size=84) 043:090.864:(081%)(6/000%/000%) waitForAudioData No Audio Data }~
+   41.130 DSP(e7/256 size=100) 044:090.864:(081%)(6/000%/000%) audioMainLoop Audio output underflow type=128 
+   41.448 DSP(e7/256 size=132) 045:091.176:(042%)(5/001%/000%) rgb: out 816 drop 2 err 0 | conv 4554 pci 29315 us 34996 KB/s lock 2031 e0 f0 f 1 k
+   41.448 DSP(e7/256 size=132) 046:091.176:(042%)(5/001%/000%) rgb: dec 850 skip 31 same 0 bl 7 dirty 79% sent 84% | wait 163 ack 0 us ovl 100 {W|
+   41.448 DSP(e7/256 size=128) 047:091.176:(042%)(5/001%/000%) rgb: ipc max 1178 us tmo 0 lost 1 | abort 0 tmo 0 busy 0 yield 3140 hr 3905 E 
+   41.448 DSP(e7/256 size=124) 048:091.176:(042%)(5/001%/000%) rgb: conv q 50 c 0 alt 50 | qwait 1120 us chk 2 bad 0 tmo 0 | late 403  6 K
+   41.449 DSP(e7/256 size=100) 049:091.176:(042%)(5/001%/000%) rgb: waited: started 153 replaced 33 | busy 0 2 ~3 
+   41.449 DSP(e7/256 size=104) 050:091.176:(042%)(5/001%/000%) rgb: rows 50 | all 849 drop 0 rd 44587 wr 173647 u!Z 
+   41.501 TU shown pts 1788114 (39735 ms) clock 39896 ms -> +161 ms
+   42.024 TU shown pts 1814355 (40319 ms) clock 40400 ms -> +81 ms
+   42.134 DSP(e7/256 size=84) 051:091.864:(042%)(4/000%/000%) waitForAudioData No Audio Data x}
+   42.134 DSP(e7/256 size=100) 052:091.864:(042%)(4/000%/000%) audioMainLoop Audio output underflow type=128 
+   42.550 TU shown pts 1838639 (40858 ms) clock 40909 ms -> +51 ms
+   42.828 PKT mra=1200 entries=3 data=4378
+   43.078 TU shown pts 1861245 (41361 ms) clock 41418 ms -> +57 ms
+   43.139 DSP(e7/256 size=84) 053:092.864:(042%)(4/000%/000%) waitForAudioData No Audio Data {}
+   43.139 DSP(e7/256 size=100) 054:092.864:(042%)(4/000%/000%) audioMainLoop Audio output underflow type=128 & 
+   43.556 DSP(e7/256 size=132) 055:093.287:(047%)(4/000%/000%) rgb: out 866 drop 2 err 0 | conv 4241 pci 19686 us 36564 KB/s lock 2086 e0 f0 f x k
+   43.556 DSP(e7/256 size=132) 056:093.287:(047%)(4/000%/000%) rgb: dec 900 skip 31 same 0 bl 0 dirty 57% sent 59% | wait 0 ack 0 us ovl 100% (*
+   43.556 DSP(e7/256 size=128) 057:093.287:(047%)(4/000%/000%) rgb: ipc max 1041 us tmo 0 lost 1 | abort 0 tmo 0 busy 0 yield 3206 hr 4117 82 
+   43.556 DSP(e7/256 size=124) 058:093.287:(047%)(4/000%/000%) rgb: conv q 50 c 0 alt 50 | qwait 813 us chk 2 bad 0 tmo 0 | late 406 
+   43.556 DSP(e7/256 size=100) 059:093.287:(047%)(4/000%/000%) rgb: waited: started 153 replaced 33 | busy 0  b r T
+   43.556 DSP(e7/256 size=104) 060:093.287:(047%)(4/000%/000%) rgb: rows 50 | all 899 drop 0 rd 50527 wr 180680 ra] 
+   43.556 DSP(e7/256 size=132) 061:093.287:(047%)(4/000%/000%) avc: out 900 dec 900 nal 1107 err 171 drop 0 | dec 20168 max 62751 copy 862 us ` 
+   43.556 DSP(e7/256 size=76) 062:093.287:(047%)(4/000%/000%) avc: IDR 2 avg 40945 us y=5 
+   43.556 DSP(e7/256 size=132) 063:093.287:(047%)(4/000%/000%) avc: pool yield 512 copy 0 hold max 15654 us | all 1629 max 15654 us rows 27000 2I 
+   43.556 DSP(e7/256 size=108) 064:093.288:(047%)(4/000%/000%) avc: dk 3 118 14 | 189 117 14 | 50 206 38 | 58 475 62 S 
+   43.609 TU shown pts 1883904 (41864 ms) clock 41932 ms -> +68 ms
+   43.704 PAD 7537 -> 19922944 (before 4378)
+   44.135 DSP(e7/256 size=84) 065:093.864:(002%)(0/000%/000%) waitForAudioData No Audio Data {y
+   44.135 DSP(e7/256 size=100) 066:093.864:(002%)(0/000%/000%) audioMainLoop Audio output underflow type=128 G 
+   45.058 STAT frames=905 bytes=19446177 skipped=0 ring_in=1124 ring_drop=35 dsp_err=0 | audio none (CarPlay: no audio track; sound is the DRA300's)
+   45.058 VONLY decode watch (no audio track): 87 pictures sent; signs of decoding: rgb block 87 (decoded 905), clock block 113 (disp -1, tvo ready 0, mode 0x4), TIME_UPDATE 73, avc lines 1; decoding yes; DSP clock running; DSP lines 10, of them 'Audio output underflow' 0
+   45.058 LAT video: 87 pictures, ring wait avg 19 max 140 ms, send avg 2 max 18 ms; on screen (first Vid line of 0): ring->screen avg 0 min 0 max 0 ms; picture on screen aged avg 221 max 316 ms (96 samples); vofs 150 ms
+   45.058 LAT DSP: ES ring 0..0 %, cpu max 94 %, audio output underflows 5, 26 DSP lines; longest loop stall 18 ms
+   45.058 LAT arrival: 87 gaps between ring arrivals, median 40 ms, p90 50 ms, max 80 ms, over 60 ms 7 (8 %)
+   45.058 CLKBLK 249 snapshots (seq 3942..4438, 0 missed), period avg 20 max 23 ms, off spread 3 ms, drift +0 ppm; block - ref line avg 0 min 0 max 0 ms (0 lines); rebases 249 (DSP count 2218), frozen 0 ms, lock_wait max 2055 us, torn 0 busy 0, ref check bad 0; ES ring 0..0 %, tvo ready max 7, pictures shown 83; video slews 0; poll avg 10 max 20 ms (501, 249 long sleeps, 0 phase lost); clock from the block
+   45.059 PACE video: 14 waits for the DSP ring (max 59 ms, limit 600 KB, 0 given up), in flight max 336 KB; packets 106: call 0/4, DSP 1/8, wake 0/3 ms (avg/max), full packet ~1 ms; priority-10 probe longest gap 46 ms, DSP messages 121; log write max 37 ms, buffer max 1 KB, 0 lines lost
+   45.059 PACE catch-up: 0 key frames asked, 0 jumps, 0 pictures dropped, oldest waiting picture 140 ms, sent and not yet decoded or shown max 4 pictures (limit 4); done when decoded 88, when shown first 0; decoded count readable (RGB block session 1ee197dd, decoded 904), 0 warnings this DSP session
+   45.059 PACE cpu 5003 ms: cicaalive 30 ms (0.5 %) | thread ms: main 12, clk 0, logger 2, writer 3, probe 4, ipc 8 (3 threads) | main loop 1265 turns, 1177 sleeps
+   45.077 CLKBLK rebase: base_pts 1949525 -> 1950250, base_tick 94815 -> 94832: clock +0 ms
+   45.097 CLKBLK rebase: base_pts 1950250 -> 1950975, base_tick 94832 -> 94848: clock +0 ms
+   45.117 CLKBLK rebase: base_pts 1950975 -> 1951700, base_tick 94848 -> 94865: clock +0 ms
+   45.126 DSP(e7/256 size=84) 067:094.864:(001%)(0/000%/000%) waitForAudioData No Audio Data ~x
+   45.126 DSP(e7/256 size=100) 068:094.864:(001%)(0/000%/000%) audioMainLoop Audio output underflow type=128 I 
+   45.854 DSP(e7/256 size=132) 069:095.581:(002%)(0/000%/000%) clk: block off (control magic 48435043 version 1 session 1ee197dd enable 0 peri p  /
+   45.976 CLKBLK stops driving the clock (clk.blk.stalled, last snapshot 200 ms ago): the ref lines drive it once the debug level is back at 80
+   46.114 DSP(e7/256 size=84) 070:095.864:(001%)(0/000%/000%) waitForAudioData No Audio Data "xx
+   46.114 DSP(e7/256 size=100) 071:095.864:(001%)(0/000%/000%) audioMainLoop Audio output underflow type=128 M 
+   46.980 CMD SetDbgLvl(ref lines) id=0x82 len=4 rc=0
+   46.980 DSP debug level 10 -> 80: the clock block does not drive the clock, the ref lines do
+   47.000 DSP msg id=0x82 type=80 size=20
+   47.105 DSP(e7/256 size=84) 072:096.864:(001%)(0/000%/000%) waitForAudioData No Audio Data %{x
+   47.105 DSP(e7/256 size=100) 073:096.864:(001%)(0/000%/000%) audioMainLoop Audio output underflow type=128 P 
+   47.284 LIVE end stop=1 fatal=0 frames=905 bytes=19446177 skipped=0 rc=0
+   47.284 VONLY session end: no audio sent, 905 pictures, decoding seen, 0 warnings, mode 0x4 (0 frozen), DSP clock running
+   47.284 VBUF session end: ES ring count checked against the DSP's frm_start lines: 50 pictures were counted, 0 not
+   47.284 CMD Stop id=0xe2 len=0 rc=0
+   47.314 DSP msg id=0xe2 type=0 size=16
+   47.314 DSP(e7/256 size=84) 074:097.050:(001%)(0/000%/000%) tskStreamCommand:  Command=0xe2 a.T 
+   47.314 DSP(e7/256 size=100) 075:097.051:(001%)(0/000%/000%) tskStreamCommand: incoming messages discarded 
+   47.314 DSP(e7/256 size=84) 076:097.051:(001%)(0/000%/000%) waitForAudioData No Audio Data a )}X
+   47.314 DSP(e7/256 size=100) 077:097.051:(001%)(0/000%/000%) audioMainLoop Audio output underflow type=128 T 
+   47.366 DSP(e7/256 size=100) 078:097.081:(001%)(0/000%/000%) audioMainLoop Audio output underflow type=128 X 
+   47.522 DSP(e7/256 size=96) 079:097.237:(001%)(0/000%/000%) tskVideoDecode:  cmd_msg.cmd = REQ_STOP (3) %6v 
+   47.522 DSP(e7/256 size=96) 080:097.237:(001%)(0/000%/000%) tskVideoDecode:  State RUNNING -> STOPPING 
+   47.522 DSP(e7/256 size=96) 081:097.267:(001%)(0/000%/000%) tskVideoDecode:  State STOPPING -> STOPPED $
+   47.522 DSP(e7/256 size=88) 082:097.267:(001%)(0/000%/000%) tskStreamStatus:  EVT_DEC_STATUS(2) i 
+   47.522 DSP(e7/256 size=124) 083:097.271:(001%)(0/000%/000%) avSyncWaitforAudioVideoStop: audio, video decoders stopped (time=230) 
+   47.522 DSP(e7/256 size=104) 084:097.271:(001%)(0/000%/000%) tskStreamCommand:  Received a stop from the host d 
+   47.522 DSP(e7/256 size=88) 085:097.271:(001%)(0/000%/000%) tskStreamCommand: Got demux mutex  f 
+   47.598 DSP closed
+   47.598 PACE the host's RGB route is off (host session 0 or enable 0): the DSP outputs through vdd's pool, pictures count as done when shown
+   47.720 cicaalive exit rc=0
