@@ -222,7 +222,7 @@ static const struct cpl_tr kCplTr[] = {
     {CPL_MSG_SWITCH_CABLE, "Zuerst iPhone vom USB trennen|Débranchez d'abord l'iPhone de l'USB|Prima scollega l'iPhone dall'USB|Desconecte antes el iPhone del USB|Haal eerst de iPhone van de USB|Desligue primeiro o iPhone do USB|Najpierw odłącz iPhone'a od USB|Сначала отключите iPhone от USB"},
     {CPL_MSG_SWITCH_NO_DONGLE, "Kein WLAN-Adapter|Aucun adaptateur Wi-Fi|Nessun adattatore Wi-Fi|No hay adaptador Wi-Fi|Geen wifi-adapter|Sem adaptador Wi-Fi|Brak adaptera Wi-Fi|Нет адаптера Wi-Fi"},
     {CPL_MSG_PHONE_SWITCH, "Zu diesem Telefon wechseln|Passer à ce téléphone|Passa a questo telefono|Cambiar a este teléfono|Naar deze telefoon overschakelen|Mudar para este telefone|Przełącz na ten telefon|Переключить на этот телефон"},
-    {CPL_MSG_PHONE_CONNECTING, " (verbindet...)| (connexion...)| (collegamento...)| (conectando...)| (verbinden...)| (a ligar...)| (łączenie...)| (связь…)"},
+    {CPL_MSG_PHONE_CONNECTING, " (verbindet...)| (connexion...)| (collegamento...)| (conectando...)| (verbinden...)| (a ligar...)| (łączenie...)| (подключение…)"},
 };
 
 /* Group 3, only in libcicplay.so: the settings page (the Settings button). Laid out like group 1: a line per

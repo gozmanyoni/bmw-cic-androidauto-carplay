@@ -119,10 +119,23 @@ static void pr_set(void* app, unsigned component, unsigned property, int on) {
 /* About how wide a text is in a row, in the screen's pixels, rather too wide than too narrow (the font is proportional and
  * HmiMain's own: capitals 25 high). *next: behind the first character, never within a UTF-8 one. */
 static unsigned pr_char_width(const char* s, const char** next) {
+    const char* first = s;
     unsigned char c = (unsigned char)*s++;
     int many = (c & 0xc0) == 0xc0;
     while ((*s & 0xc0) == 0x80) ++s;
     *next = s;
+    /* At 27 px per letter the two Russian marks can crowd out the entire phone name.
+     * Cyrillic А..я, rounded up from the CIC font at 36 px. */
+    if (c >= 0xd0 && c <= 0xd1 && s - first == 2) {
+        unsigned cp = ((c & 31) << 6) | (first[1] & 63);
+        static const unsigned char widths[] = {
+            25, 25, 26, 21, 26, 23, 35, 21, 27, 27, 24, 26, 33, 27, 28, 27,
+            23, 23, 23, 22, 30, 24, 26, 25, 34, 34, 26, 33, 25, 23, 36, 25,
+            21, 22, 21, 17, 22, 21, 28, 18, 23, 23, 20, 22, 27, 23, 22, 23,
+            23, 20, 18, 19, 30, 18, 22, 21, 29, 29, 22, 29, 21, 20, 30, 21
+        };
+        if (cp >= 0x410 && cp <= 0x44f) return widths[cp - 0x410];
+    }
     if (many) return c >= 0xe0 ? 40 : 27;
     for (const char* p = " .,:;'!|()[]iIjlftr-"; *p; ++p) if (c == (unsigned char)*p) return 13;
     for (const char* p = "mwMW@%"; *p; ++p) if (c == (unsigned char)*p) return 34;
