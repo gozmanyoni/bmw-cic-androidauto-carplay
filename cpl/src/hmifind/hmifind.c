@@ -10,6 +10,8 @@
 #include <devctl.h>
 #include <dirent.h>
 #include <sys/procfs.h>
+/* Not in the toolchain's headers (13.5.0-2), though its libc.so.2 has it. */
+extern off64_t lseek64(int, off64_t, int);
 #endif
 #include <errno.h>
 #include <fcntl.h>
