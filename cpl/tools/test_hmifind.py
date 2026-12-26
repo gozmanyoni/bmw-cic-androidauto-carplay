@@ -117,7 +117,7 @@ def distances():
 def check_tables():
     prof, cam = tables()
     ref, dist = reference(), distances()
-    assert len(prof) == 22 and len(cam) == 22 and len(dist) == 13 and len(NAMES) == 34, (len(prof), len(cam), len(dist), len(NAMES))
+    assert len(prof) == 23 and len(cam) == 23 and len(dist) == 13 and len(NAMES) == 34, (len(prof), len(cam), len(dist), len(NAMES))
     fit = []
     for name, (x, std) in prof.items():
         v = {n: x.get(a, a) for n, a in ref.items()}

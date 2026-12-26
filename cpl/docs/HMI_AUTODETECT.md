@@ -1,6 +1,6 @@
 # HmiMain builds that are not listed: finding the addresses
 
-CPPlugin runs inside BMW's HmiMain and calls its functions at fixed addresses. `iba_profiles.h` has them for 22 builds. For
+CPPlugin runs inside BMW's HmiMain and calls its functions at fixed addresses. `iba_profiles.h` has them for 23 builds. For
 another build, `hmifind` looks for them. **Experimental, off by default, never tried in a car.**
 
 ## How it goes
@@ -57,20 +57,20 @@ HmiMain and DSP images from the issues of [wdijahah/bmw-cic-mmi](https://github.
 
 | HmiMain | Listed | HmiMain search | DSP image |
 |---|---|---|---|
-| **B1203-490-1203A** (Build 100, #62) | **no** | **all 34 found** | found, the same file as the 1123 builds' |
+| **B1203-490-1203A** (Build 100, #62) | not when measured, since 2026.12.26.9 | **all 34 found** | found, the same file as the 1123 builds' |
 | B1107-501-1123L, 1123O, 1123Q (#138, #106, #157) | yes | all 34 found, as their tables | found, as its table |
 | B1107-501-1123S | yes | all 34 found, as its table | found, as its table |
 | B1003-500-0947B, B0909-500-0920E (#33, #243) | yes, another layout | refused | 0920E: refused; 0947B: no image attached |
 | B0903-500-0846A, 0851A, B1008-515-0831B, B1108-520-0835C (#316, #89, #225, #217) | no | refused | refused |
 
 - The signatures come from 9283417A (1123L's table) and the rules were written while looking at 1123S. All the others are blind; nothing was changed for them.
-- **1203A has no table to compare with.** Checked in other ways: its 27 functions are instruction for instruction those of 1123Q; the data addresses
+- **1203A had no table to compare with** when it was measured. Checked in other ways: its 27 functions are instruction for instruction those of 1123Q; the data addresses
   are loaded by the same code or carry the class's symbol; `aa/tools/hmi_profile.py` gives the same for the 24 it can resolve and no other.
 - "As their tables": one of the 32 addresses in the tables can be another copy of the same code.
 - The four of 2008 and early 2009 cannot run CarPlay whatever is found: their HmiMain does not use `libAppFramework.A.so`, which loads plugins. They need
   a software update.
 - Altered copies (583 of each of the five that are found): 148 refused, 435 right, 0 wrong, each. Moved copies: 3 of 3 right; with a changed distance: 3 of 3 refused.
-- The other listed builds are not measured. From the tables alone, 20 of the 22 fit the 13 distances, all but 0947B and 0920E.
+- The other listed builds are not measured. From the tables alone, 21 of the 23 fit the 13 distances, all but 0947B and 0920E.
 - **In an emulator** that runs a CIC's own software, with this HmiMain taken off CarPlay's lists:
   - the search in the running HmiMain takes under a second and gives the same file as on a computer;
   - nothing found is used at the start. Connect finds the HMI thread's unit and its executor, a job runs through it, the session begins

@@ -2,6 +2,13 @@
 
 A version is the date of the build, plus a number when there is more than one build that day.
 
+## 2026.12.26.9
+
+- **New HmiMain:** B1203-490-1203A Build 100 (DSP image 2363004) is listed, with everything the other builds of its family have.
+  Its addresses were read from the file; no car with it has tried this build.
+
+Tested on a computer only, not in a car.
+
 ## 2026.12.26.8
 
 - **CIC versions that are not listed (experimental, off by default):** with `CPLSET/findhmi.on` on the stick, the installer looks for the
