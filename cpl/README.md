@@ -49,6 +49,21 @@ for anything you share pass your own picture with `--input my_icon.png`.
 The stick is `cpl/out/usb/` (copy its contents to the root of a FAT32 stick); `cpl/out/cic_cpl-<version>.zip` is the same
 without the MFi identity, and `cpl/out/cic_cpl-recovery.zip` is a stick that uninstalls CarPlay.
 
+To run just the GCC 13 head unit build directly, set `ICONS_DIR` and `DSP_BUILD` to the absolute host paths of
+the generated icons and the decoder output from `tools/build.sh dsp`. From the repository root, this leaves the
+stick in `cpl/out/usb/` after the container exits, without an MFi identity.
+
+```bash
+mkdir -p "$PWD/cpl/out"
+docker run --rm \
+  -v "$PWD:/cic-repo:ro" -w /cic-repo \
+  -v "$PWD/cpl/out:/cpl-output" \
+  -v "$ICONS_DIR:/icons:ro" -e ICONS_DIR=/icons \
+  -v "$DSP_BUILD:/dsp:ro" -e DSP_BUILD=/dsp \
+  ghcr.io/ubis/qnx6-sh4-toolchain@sha256:84d34bde358ae10334d38c4f8dbef62e87d48dbfb03b9d2bb9088d48e932ad7a \
+  python3 cpl/tools/build.py --out /cpl-output
+```
+
 GitHub builds every push to `main-cpl` too and publishes it as the pre-release
 [main-cpl-latest](../../../releases/tag/main-cpl-latest) (`.github/workflows/build.yml`). It has no MFi identity.
 
