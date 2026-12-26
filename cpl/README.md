@@ -82,8 +82,8 @@ The loader in QNX 6.3.2 needs page-aligned ELF segments, so `CPPlugin.so` is lin
 ## Installing
 
 > [!CAUTION]
-> No warranty, no guarantee, at your own risk. A crash of the plugin at the CIC's start could make the CIC restart over and over, and the recovery stick is
-> untested in that state. Read [Before you install](../README.md#before-you-install) and make the recovery stick first.
+> No warranty, no guarantee, at your own risk. A crash of the plugin at the CIC's start could make the CIC restart over and over, and the recovery stick
+> [does not help in every case](#recovery-from-a-restart-loop). Read [Before you install](../README.md#before-you-install) and make the recovery stick first.
 
 1. Copy **the contents** of `out/usb/` to the root of an empty FAT32 USB stick (`copie_scr.sh`, `VERSION`, `CPL/`,
    `CPLSET/`, `ICONS/` and, from `MFI_DIR`, `MFI/`).
@@ -323,6 +323,42 @@ until the CIC has restarted fully. Other crashes do not count. The log tells at 
 
 Copy the contents of `out/cic_cpl-recovery.zip` to a FAT32 stick and plug it in: it removes only CarPlay's
 directories (the plugin on the flash and `/mnt/hbdebug/cpl`) and reboots.
+
+### The loop guard
+
+CarPlay notes each start of the CIC in `/mnt/hbdebug/cpl/start.run` before it does anything else, and removes the note after 60 seconds, when Connect is pressed,
+or when HmiMain ends in order. A note that is still there at the next start means the start failed. CarPlay then stays off (`start.off`) after
+
+- **2** starts in a row in which HmiMain crashed (it left a new crash dump), or
+- **5** starts in a row cut short without one: a freeze, or the CIC switched off within the first minute, which look the same.
+
+The CIC then starts without CarPlay, and **Apple CarPlay is gone from the menu**. Plugging the install stick in again, best with a version that fixes the
+fault, brings it back. If you only want CarPlay gone, use the recovery stick.
+
+Tried in an emulated CIC with a plugin made to crash on purpose, not in a car: crashes 3 s and 20 s after the start, a freeze after 3 s and a crash while the plugin is created switched CarPlay off
+after 5 starts, a crash after 50 s with a crash dump after 2, and the menu then stayed. After a crash while the plugin is created the CIC did not restart by itself: it has
+to be restarted by hand each time (usually by holding the volume knob for about 30 seconds). Installing again brought CarPlay back, and a good start leaves no note.
+
+It does not help if the CIC crashes before it has called the plugin, if it crashes later than 60 seconds after that, if only the menu hangs while the rest goes on, or if
+the hard disk is not there at that moment. For those there is the recovery stick:
+
+### Recovery from a restart loop
+
+Tried on 26 December 2026 in an emulated CIC with a plugin without the loop guard, made to crash on purpose, BMW's own USB and stick programs, and the recovery stick. Not tried in a car.
+BMW's `proc_scriptlauncher` runs the stick's script. It does not need HmiMain, but the car starts it only about 28 s after HmiMain (36 s after
+the CIC starts, from a car's logs). The emulator started it at the same moment.
+
+| The plugin | What the CIC does | Recovery stick |
+|---|---|---|
+| crashes while it is loaded | stays on without a menu, no restart | ✅ removed CarPlay, menu back |
+| freezes HmiMain after 3 s | restarts about 80 s after HmiMain starts | ✅ removed CarPlay, menu back |
+| crashes HmiMain after 50 s | restarts at 51 s, over and over | ✅ removed CarPlay, menu back |
+| crashes HmiMain after 20 s | restarts at 21 s, over and over | ❌ restarts before the stick is read |
+| crashes HmiMain after 3 s | restarts at 4 s | ❌ the same |
+
+The plugin was gone about 9 s after the stick went in. A stick that was already in when the launcher started was ignored, as in a car's log. Twice, with the stick put in 5 s after the launcher started, the script did not run in that restart; pull the
+stick out and put it in again. When a car restarts after HmiMain has died is the emulator's model, not measured in a car, and whether the car
+starts the launcher at all without a working HmiMain is not known.
 
 ## Supported HmiMain builds
 

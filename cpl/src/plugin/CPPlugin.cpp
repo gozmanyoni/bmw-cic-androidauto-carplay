@@ -157,6 +157,7 @@ enum {
 #endif
 #include "ptt_stock.h"
 #include "cpl_auto_mark.h"
+#include "cpl_guard.h"
 
 /* ---------------- minimal shim helpers (NOR flash) ---------------- */
 static unsigned int sh_put_int(char* buf, unsigned int pos, int v) {
@@ -952,6 +953,7 @@ static bool onPageParcel(void* obj, const bmw::Parcel&) { sh_page_open(obj); ret
 
 /* ---------------- RHMI buttons & location ---------------- */
 static bool onConnect(void* obj, const bmw::Parcel&) {
+    guard_done();   /* somebody uses the menu: this start was good */
     sh_language_request(obj);
     if (load_hmi(obj)) sh_hmi->on_connect(obj);
     return true;
@@ -1282,15 +1284,28 @@ static void ao_thread_body() {
     }
 }
 
+static volatile int g_guard_alive = 0;
+static void* guard_thread(void*) {
+    for (int i = 0; i < CPL_GUARD_OK_S && !g_ao_quit; ++i) sleep(1);
+    guard_done();
+    g_guard_alive = 0;
+    return 0;
+}
+
 } /* anonymous namespace */
 
 extern "C" void* cpl_create(bmw::IDispatcher& dispatcher, const char* name,
                             const bmw::Bundle& dependencies, const bmw::Bundle& parameters) {
     if (!name || !*name) return 0;
-    bmw::PluginApp* app = new bmw::PluginApp(dispatcher, bmw::BasicString<char>(name), dependencies, parameters);
-    if (!app) return 0;
+    CplGuard guard;   /* before anything that could crash */
+    int go = guard_begin(&guard);
     sh_logs = sh_file_exists(CPL_LOGS_ON);
     if (sh_logs) mkdir(CPL_LOGDIR, 0755);   /* not there before the first Connect: the lines below would be lost */
+    if (guard.crashes) sh_clog_val("[cpl.guard.crashes] loop guard: starts in a row in which HmiMain crashed", (int)guard.crashes);
+    if (guard.cut) sh_clog_val("[cpl.guard.cut] loop guard: starts in a row cut short", (int)guard.cut);
+    if (!go) { sh_clog("[cpl.guard.off] loop guard: CarPlay stays off until it is installed again"); return 0; }
+    bmw::PluginApp* app = new bmw::PluginApp(dispatcher, bmw::BasicString<char>(name), dependencies, parameters);
+    if (!app) return 0;
     sh_add(app, ACTION_CONNECT, &onConnect);
     sh_add(app, ACTION_DISCONNECT, &onDisconnect);
     for (int i = 0; i < ACTION_SET_COUNT; ++i) {
@@ -1331,6 +1346,8 @@ extern "C" void* cpl_create(bmw::IDispatcher& dispatcher, const char* name,
     capture_hmi_pu();
     g_ao_quit = 0;
     sh_spawn(&lang_thread);
+    g_guard_alive = 1;
+    if (sh_spawn(&guard_thread) != 0) { g_guard_alive = 0; guard_done(); }   /* nobody would take the mark away */
     g_ao_alive = 1;
     if (sh_spawn(&ao_thread) != 0) g_ao_alive = 0;     /* runs nosvs_apply(), then sleeps CPL_AUTO_DELAY_S */
     return app;
@@ -1341,7 +1358,7 @@ extern "C" void cpl_destroy(void* app) {
     g_ao_quit = 1;
     /* ao_thread checks g_ao_quit every second; its code is in this .so, unloaded after destroy. Before the menu lock:
      * the thread takes it too (sh_menu_load). */
-    for (int i = 0; g_ao_alive && i < 50; ++i) { struct timespec t = {0, 100000000L}; nanosleep(&t, 0); }
+    for (int i = 0; (g_ao_alive || g_guard_alive) && i < 50; ++i) { struct timespec t = {0, 100000000L}; nanosleep(&t, 0); }
     if (sh_menu_mtx_ready) pthread_mutex_lock(sh_menu_mtx);
     sh_app = 0;
     if (sh_native_vt) *reinterpret_cast<unsigned long**>(app) = sh_native_vt;

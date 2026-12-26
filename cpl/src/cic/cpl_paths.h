@@ -11,7 +11,7 @@
  * day on, N 2 or higher; nothing compares it): logged at start (libcicplay, CPPlugin), sent to the phone as the accessory's firmware version, written to
  * the stick's VERSION by cpl/tools/build.py (the installer's first line). Set
  * it for every stick. */
-#define CPL_VERSION "2026.12.26.11"
+#define CPL_VERSION "2026.12.26.12"
 #define CPL_DIR                                                                \
   "/mnt/hbdebug/cpl" /* HDD: binaries + MFi identity (installer) */
 #define CPL_LOGS_ON CPL_DIR "/logs.on" /* exists = logging enabled */
@@ -86,6 +86,13 @@
 #define CPL_DARK_TXT CPL_DIR "/dark.txt" /* the choice made on the "Dark mode" page (dark_mode.h); none: never */
 #define CPL_AUTO_MARK CPL_DIR "/autostart.run"
 #define CPL_AUTO_RETRY CPL_DIR "/autostart.retry"
+/* The loop guard (plugin/cpl_guard.h): this start's mark with the counts of failed starts, and CarPlay off. */
+#define CPL_GUARD_RUN CPL_DIR "/start.run"
+#define CPL_GUARD_RUN_NEW CPL_DIR "/start.run.new"
+#define CPL_GUARD_OFF CPL_DIR "/start.off"
+#define CPL_GUARD_OK_S 60   /* HmiMain has run this long after cpl_create: the start was good */
+#define CPL_GUARD_CRASHES 2 /* HmiMain crashes in a row that switch CarPlay off */
+#define CPL_GUARD_CUTS 5    /* starts in a row cut short without a crash dump that do */
 /* An HmiMain that is not listed (plugin/cpl_hmi_auto.h): the switch (off unless the stick sets it), the addresses the
  * installer found, and the mark of their use. */
 #define CPL_HMI_AUTO_ON CPL_DIR "/findhmi.on"

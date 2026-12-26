@@ -2,6 +2,16 @@
 
 A version is the date of the build, plus a number when there is more than one build that day.
 
+## 2026.12.26.12
+
+- **Loop guard:** CarPlay switches itself off when the CIC keeps failing to start with it: after 2 starts in a row in which HmiMain crashed, or 5 in a row
+  that were cut short without a crash dump. A start counts as good after 60 seconds, or once Connect is pressed. CarPlay is then gone from the menu;
+  plug the install stick in again to bring it back. See [The loop guard](README.md#the-loop-guard).
+- **Recovery stick:** the instructions were wrong. A stick that is already in when the CIC starts is ignored: plug it in about 40 seconds after the start.
+- Everything else is as in 2026.12.26.11.
+
+Tested on a computer and in an emulated CIC only, not in a car.
+
 ## 2026.12.26.11
 
 - **One DSP decoder for every CIC**, instead of one for each of five DSP images. The installer fills in the addresses of the car's DSP image:
