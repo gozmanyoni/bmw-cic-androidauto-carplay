@@ -6,7 +6,7 @@ as TI's build (`../src`, `../shim`), which stay as they are.
 
 **TI's build, `../scripts/dsp_build.sh`, stays the default.** Nothing uses this directory unless you ask for it.
 
-**This build has not run in a car.** See [what was tested](#what-was-tested) and [what was not](#not-tested).
+**This build has run in one car, for a short time.** See [what was tested](#what-was-tested) and [what was not](#not-tested).
 
 ## Building
 
@@ -78,14 +78,17 @@ This compares two builds. It does not say how fast they are in the car.
 128 in GCC's and in the same C on the PC. TI's compiler seems to turn the clamp of a negative index in `one_ref` into
 an unsigned compare.
 
-**In a car**: only a related blob. The fork this comes from has the same build with a slightly different decoder and shim.
-Its blob ran for several drives on 26 December 2026 in one car with DSP image 2363004, with pictures as with TI's.
+**In a car**, on 26 December 2026, with DSP image 2363004: this tree's blob showed CarPlay for about 45 s at 1280x480, about
+23 pictures/s with the limit at 25. In the attempt before that there was no picture, as the decoder got no PPS; the cause is not
+known. The fork this comes from has the same build with a slightly different decoder and shim. Its blob ran for several drives in
+the same car, with pictures as with TI's.
 
 ## Not tested
 
-- This tree's blob in any car, and any GCC blob on the images 2356132, 2362340, 2362232 and 2026684.
+- This tree's blob on a longer drive, its speed against TI's in the car, and any GCC blob on the images 2356132, 2362340,
+  2362232 and 2026684.
 - The shim's own entry points, the video output (`rgbout.c`, `pcim.c`), the clock block and the calls into the car's image: the
-  simulator calls the decoder and the conversion directly.
+  simulator calls the decoder and the conversion directly. Only the car run covers these.
 - A real CarPlay recording.
 - The simulator itself was written for this. Its only check is that TI's blob decodes correctly on it.
 - How long GCC's own code can hold off interrupts. The loops of `kernels/` run with interrupts off for at most about 1,700
