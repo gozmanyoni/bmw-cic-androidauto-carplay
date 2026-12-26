@@ -2,10 +2,19 @@
 
 A version is the date of the build, plus a number when there is more than one build that day.
 
-## Next
+## 2026.12.26
 
 - **Picture:** when the CIC's graphics turn out not to be able to stretch Balanced or Smooth, the video memory reserved for it
   (6 to 8 MB) is given back at once, and the same test is not made again at every Connect.
+- With the changes of 2026.12.25.5. The logs of 2026.12.25.2, from 25 December, show this number, too: that build is another one.
+
+Tested on a computer only, not in a car.
+
+## 2026.12.25.5
+
+- **Calls:** with a silent microphone, the other side of a call no longer hears itself; the microphone itself stays silent.
+  Only the microphone's own channel is sent now, never the one that carries what the car plays (from wdijahah's
+  2026.12.19).
 
 Tested on a computer only, not in a car.
 
