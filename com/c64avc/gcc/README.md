@@ -186,6 +186,15 @@ coded size is about 3 % faster than before (the simulator said 10 %) and about 4
 rests on four windows of 300 pictures, so it is not a sure difference. Sharp: too few pictures to say; its conversion 3.9 ms, 4.1
 to 4.4 before. Pictures a second depend on what the phone sends.
 
+**Higher offered rates** (test branch `claude/fps-limits-usb3`: 25, 40 and 50 instead of 20, 30 and 30), the same blob and day, about 3.5
+minutes of pictures, no decode errors. Shown per second on average, with the time from arrival to the screen:
+
+| Mode | Offered | Shown/s, average (best 50 pictures) | Arrival to screen | From the iPhone |
+| --- | --- | --- | --- | --- |
+| Sharp 1280x480, 68 s | 25 | 21.4 (25) | 109 ms | 701 KB/s |
+| Balanced 800x320, 49 s | 40 | 34 (42) | 96 ms, at worst 440 | 515-635 KB/s |
+| Smooth 720x240, 82 s | 50 | 40 (45) | 68 ms, at worst 367 | 528 KB/s |
+
 ## Not tested
 
 - Long playback, and any other car or DSP image.
