@@ -71,8 +71,8 @@
 /* A write still out after this long, with nothing coming in either: is it the controller (cp_ehci_async_stuck)? Looked
  * at again every OUT_AGAIN_MS. In the cars' logs a write took 25 ms at most, while an idle phone may send nothing for
  * seconds: that alone says nothing. Up to OUT_SURE_MS only the whole picture of a hang counts. */
-#define OUT_LOOK_MS 300
-#define OUT_AGAIN_MS 250
+#define OUT_LOOK_MS 120
+#define OUT_AGAIN_MS 100
 #define OUT_STOOD_MS 1000                /* a round takes 0.4 s at most: over that this process stood still */
 #define OUT_SURE_MS 2000
 #define ABORT_WAIT_MS 1000
