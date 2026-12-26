@@ -27,9 +27,11 @@ them on a stick, build it with
 DSP_PREBUILT=1 DSP_BUILD="$OUT" ... python3 cpl/tools/build.py --out /path/to/out
 ```
 
-`DSP_PREBUILT=1` takes the blobs in `DSP_BUILD` as they are and needs no `TI_CGT`. It checks a blob's header and address, but
-**not whether it is older than the sources**: run `build.sh` again after a change. Without `DSP_PREBUILT=1`, `build.py` works
-as always: it does not accept these blobs and builds TI's in their place. So use a `DSP_BUILD` of its own for GCC's.
+`DSP_PREBUILT=1` takes the blobs in `DSP_BUILD` and needs no `TI_CGT`. The last step of `build.sh` writes `blob.gcc.sha256`, a hash
+of its inputs (`inputs.py`: the sources, `IMAGE`, `EXTRA_CFLAGS`, `C_LOOPS`) and of the blob. `build.py` stops when it is missing or
+does not match: after a change of the sources, for a `C_LOOPS=1` build, or for a blob of TI's build. Run `build.sh` again then.
+Without `DSP_PREBUILT=1`, `build.py` works as always: it does not accept these blobs and builds TI's in their place. So use a
+`DSP_BUILD` of its own for GCC's.
 
 ## How it works
 
@@ -37,6 +39,7 @@ as always: it does not accept these blobs and builds TI's in their place. So use
 |---|---|
 | `Dockerfile` | the tools, pinned: GCC 15.2.1, binutils 2.45, and GCC's source file for the divide helpers (the package's `libgcc.a` is for the C674x) |
 | `build.sh` | the build: copies of the sources are converted, compiled and linked |
+| `inputs.py` | the stamp `blob.gcc.sha256`, for `build.sh` and `cpl/tools/build.py` |
 | `ti2gcc.py`, `include/`, `libc_gcc.c` | TI's pragmas, intrinsics and `memcpy` for GCC |
 | `ti2gas.py`, `align.py` | the assembly of `../src/c64x` in GNU syntax; padding so that no branch target spans two fetch packets, as TI's assembler does |
 | `blob_gcc.ld.in`, `layout.txt` | the linker script, with the addresses of `../shim/blob/blob_c64avc.cmd`, and the order of the functions |

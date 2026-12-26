@@ -34,7 +34,7 @@ MFI_DIR=/path/to/mfi ICONS_DIR=/path/to/icons \
 The stick is `out/usb/` (copy its contents to the root of a FAT32 stick); `out/cic_cpl-<version>.zip` is the same
 without the MFi identity, and `out/cic_cpl-recovery.zip` is a stick that uninstalls CarPlay. `--no-blob` builds
 without the DSP decoder blobs (the TI tools are then not needed). With `DSP_PREBUILT=1` the blobs in `DSP_BUILD` are
-taken as they are: for ones built with GCC, without the TI tools ([com/c64avc/gcc](../com/c64avc/gcc/README.md)).
+ones built with GCC from the same sources, without the TI tools ([com/c64avc/gcc](../com/c64avc/gcc/README.md)).
 
 ## Supported HmiMain builds
 

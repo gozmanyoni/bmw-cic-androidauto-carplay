@@ -277,6 +277,8 @@ EDITS = {
         ('    uint32_t i, h0 = sum[0], h1 = sum[1], h2 = sum[2], h3 = sum[3];\n    #pragma',
          '\n/* the source sum of row pairs', '09d7373d', 'replace', SUM),
         ('    return t->ky == F2L_KY', '\ntypedef void (*rp_fn)', '8cf53571', 'replace', ISF2L),
+        # FASTFL does what rows_do() does for the car's case: look at it too when rows_do() changes
+        ('static void rows_do(', '\nvoid yuvpack_rows(', '1c07c860', 'after', ''),
         ('    rows_do(y, uv, y_strd, uv_strd, w, rows, dst, dst_strd, t, layout, sum, 1);', '\n}', '3c5bbc62', 'before', FASTFL),
     ],
     'hscale.c': [
@@ -324,7 +326,10 @@ def apply(name, text, check=True):
         if text.count(first) != 1:
             raise SystemExit(f'kernels/glue.py: {name}: "{first.strip().splitlines()[0][:60]}" is there {text.count(first)} times')
         i = text.index(first)
-        j = text.index(end, i + len(first))
+        j = text.find(end, i + len(first))
+        if j < 0:
+            raise SystemExit(f'kernels/glue.py: {name}: "{end.strip().splitlines()[0][:60]}", the end of the C at '
+                             f'"{first.strip().splitlines()[0][:60]}", is not there')
         region = text[i:j]
         got = hashlib.sha256(region.encode()).hexdigest()[:8]
         if got != want:

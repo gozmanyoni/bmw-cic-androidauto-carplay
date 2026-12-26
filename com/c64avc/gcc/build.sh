@@ -8,6 +8,8 @@
 # IMAGE: as in scripts/dsp_build.sh, which describes the values. BUILD: the output directory (/out). The blob comes out
 # under the names of TI's build, $BUILD/dsp[-<image>]-c64avc/{blob.bin, blob_be.bin, blob.map, blob_patch.json}, beside
 # blob.elf, blob.dis, ld.map and obj/. blob.map is not a TI map: it has the one line cpl/tools/build.py reads.
+# STOCK_IMAGE_<IMAGE> or STOCK_IMAGE: as in scripts/dsp_build.sh, that image's stock dvd_dm642.bin, for blob_patch.py's check.
+# The last step writes blob.gcc.sha256 (inputs.py), which cpl/tools/build.py compares with the sources.
 # C_LOOPS=1 compiles the C of the hand-written loops of kernels/ instead, for comparison (slow).
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -19,10 +21,13 @@ case "$IMAGE" in
 2363004|2362340|2362232|2026684) OUT=$BUILD/dsp-$IMAGE-c64avc; ORG=0x819f70e0; LEN=0x00108f20; IMGP=-DIMG_$IMAGE ;;
 *) echo "build.sh: unknown IMAGE $IMAGE" >&2; exit 1 ;;
 esac
+SV=STOCK_IMAGE_$IMAGE
+STOCK=${!SV:-${STOCK_IMAGE:-}}
+[ -z "$STOCK" ] || [ -f "$STOCK" ] || { echo "build.sh: no stock image $STOCK ($SV / STOCK_IMAGE)" >&2; exit 1; }
 O=$OUT/obj
 rm -rf "$O"; mkdir -p "$O"
 # a build that fails leaves no blob; blob.sha256 is build.py's stamp of a TI blob
-rm -f "$OUT"/{blob.bin,blob_be.bin,blob.map,blob.sha256,blob_patch.json}
+rm -f "$OUT"/{blob.bin,blob_be.bin,blob.map,blob.sha256,blob.gcc.sha256,blob_patch.json}
 # -mno-dsbt -fno-pic: the package defaults to uClinux shared-library code. -msdata=none: far data, never B14, as
 # --mem_model:data=far. -mlong-calls: code runs in L2 and in SDRAM, too far apart for a B.
 CF=(-march=c64x -mlittle-endian -mno-dsbt -fno-pic -msdata=none -mlong-calls -std=gnu99 -ffreestanding
@@ -101,6 +106,10 @@ if grep -qiE '\bb14\b|\bsploop' "$OUT/blob.dis"; then echo "ERROR: B14 or SPLOOP
 end=0x$("${P}nm" "$OUT/blob.elf" | awk '$3=="blob_end"{print $1}')
 echo "c64avc blob (GCC) $ORG..$end = $((end - ORG)) bytes"
 python3 -I "$ROOT/scripts/wordswap.py" "$OUT/blob.bin" "$OUT/blob_be.bin" "$((end - ORG))"
-printf 'ENTRY POINT SYMBOL: "_blob_header"  address: %s\n' "${ORG#0x}" > "$OUT/blob.map"
-python3 -I "$ROOT/scripts/blob_patch.py" --image "$IMAGE" "$OUT"
+hdr=$("${P}nm" "$OUT/blob.elf" | awk '$3=="blob_header"{print $1}')      # where ld put it, for build.py's check
+[ -n "$hdr" ] || { echo "ERROR: no blob_header in blob.elf" >&2; exit 1; }
+printf 'ENTRY POINT SYMBOL: "_blob_header"  address: %s\n' "$hdr" > "$OUT/blob.map"
+python3 -I "$ROOT/scripts/blob_patch.py" --image "$IMAGE" "$OUT" ${STOCK:+"$STOCK"}
 "${P}size" -A "$OUT/blob.elf"
+IMAGE=$IMAGE python3 -I "$ROOT/gcc/inputs.py" "$OUT" > "$OUT/blob.gcc.sha256.tmp"
+mv "$OUT/blob.gcc.sha256.tmp" "$OUT/blob.gcc.sha256"

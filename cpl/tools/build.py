@@ -19,7 +19,7 @@ Requirements:
   * ICONS_DIR: CarPlay OEM exit icon PNGs (+ optional label.txt), made by cpl/tools/make_oem_icon.py
   * Optional: MFI_DIR (certificate.p7b, identity.pk8; private, left out of the zip),
     DSP_BUILD (default build/dsp at the repo root), STOCK_IMAGE_<image> (optional stock dvd_dm642.bin),
-    DSP_PREBUILT=1 (take the blobs in DSP_BUILD as they are, without TI_CGT: com/c64avc/gcc)
+    DSP_PREBUILT=1 (take the blobs that com/c64avc/gcc/build.sh made in DSP_BUILD, without TI_CGT)
   * Python 3.9+
 
 Usage:  python3 cpl/tools/build.py [--out DIR] [--no-blob]    (DIR defaults to cpl/out)
@@ -36,6 +36,7 @@ Result: DIR/usb/                    copy its contents to the root of a FAT32 USB
 """
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -167,10 +168,23 @@ def blob_inputs(image):
     return hashlib.sha256('\n'.join(lines).encode()).hexdigest()
 
 
+def check_gcc_stamp(d, image):
+    """Stop unless d has the stamp of com/c64avc/gcc/build.sh for today's sources, this image and EXTRA_CFLAGS as set here."""
+    spec = importlib.util.spec_from_file_location('gcc_inputs', DSP / 'gcc/inputs.py')
+    gcc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gcc)
+    stamp = d / gcc.NAME
+    if not stamp.is_file():
+        raise SystemExit(f'DSP_PREBUILT=1, but {d} has no {gcc.NAME}: not a finished build of com/c64avc/gcc/build.sh')
+    if stamp.read_text() != gcc.text(d, image, os.environ.get('EXTRA_CFLAGS', '')):
+        raise SystemExit(f'DSP_PREBUILT=1, but {stamp} does not match: the blob is older than the sources, was built for '
+                         'another image, with C_LOOPS or other EXTRA_CFLAGS, or was changed. Run com/c64avc/gcc/build.sh again')
+
+
 def h264_blob(image='2356132'):
     """com/c64avc's blob for a DSP image in the file format dspload reads. Built again unless blob.sha256, written after
     the last build here, has the hash of today's inputs and of the blob and map that are there. With DSP_PREBUILT=1 the
-    blob in DSP_BUILD is used as it is, for one that com/c64avc/gcc/build.sh made: nothing is built or compared here."""
+    blob in DSP_BUILD has to be one that com/c64avc/gcc/build.sh made from today's sources; nothing is built here."""
     d = 'dsp-c64avc' if image == '2356132' else f'dsp-{image}-c64avc'
     blob, bmap, stamp = (DSP_BUILD / d / f for f in ('blob.bin', 'blob.map', 'blob.sha256'))
     prebuilt = os.environ.get('DSP_PREBUILT') == '1'
@@ -179,7 +193,8 @@ def h264_blob(image='2356132'):
     if prebuilt:
         if not blob.is_file() or not bmap.is_file():
             raise SystemExit(f'DSP_PREBUILT=1, but there is no {blob} with its blob.map')
-        print(f'== dsp-c64avc ({image}): {blob} as it is (DSP_PREBUILT)', flush=True)
+        check_gcc_stamp(blob.parent, image)
+        print(f'== dsp-c64avc ({image}): {blob} (DSP_PREBUILT)', flush=True)
     elif all(f.is_file() for f in (blob, bmap, stamp)) and stamp.read_text() == state():
         print(f'== dsp-c64avc ({image}): unchanged (inputs {inputs[:12]}), not rebuilt', flush=True)
     else:
