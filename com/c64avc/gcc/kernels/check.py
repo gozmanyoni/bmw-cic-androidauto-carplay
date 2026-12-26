@@ -5,7 +5,8 @@ usage: check.py FILE.s...       independent of sched.cpp: it reads only the fini
 
 Per execute packet: one instruction per unit; one register over each cross path; one load or store per data path T1 / T2; a
 non-aligned access is the only memory access; a register is read at most 4 times. Across packets, along the text and twice
-round each loop that branches back: two writes to one register in one cycle, and two results of one .M unit in one cycle.
+round each loop that branches back: two writes to one register in one cycle, two results of one .M unit in one cycle, and
+a branch through a register whose load is still under way.
 """
 import collections
 import re
@@ -117,6 +118,12 @@ def check(path):
     cyc, wr, mw = 0, {}, {}
     for i in seq:
         p = packets[i]
+        for n, m in p:
+            t = m['a'].strip()
+            if m['op'] == 'b' and REG.fullmatch(t):
+                late = [w[0] for (r, c), w in wr.items() if r == t and c > cyc]
+                if late:
+                    err(n, f'branches through {t} before the load in line {late[0]} has arrived')
         for n, m in p:
             for regs, lat in writes(m):
                 for r in regs:

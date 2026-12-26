@@ -68,6 +68,7 @@ C6X_FN int _abs(int a) { return __builtin_c6x_abs(a); }
 C6X_FN uint32_t _rotl(uint32_t a, uint32_t s) { s &= 31u; return (a << s) | (a >> ((32u - s) & 31u)); }
 C6X_FN int _ext(int x, uint32_t l, uint32_t r) { return (int)((uint32_t)x << l) >> r; }
 C6X_FN uint32_t _extu(uint32_t x, uint32_t l, uint32_t r) { return (x << l) >> r; }
+C6X_FN uint32_t _pack2(uint32_t a, uint32_t b) { return a << 16 | (b & 0xffffu); }
 C6X_FN int _mpy(int a, int b) { return (int)(int16_t)a * (int16_t)b; }
 C6X_FN int _mpysu(int a, uint32_t b) { return (int)(int16_t)a * (int)(uint16_t)b; }
 
@@ -75,7 +76,6 @@ C6X_FN int _mpysu(int a, uint32_t b) { return (int)(int16_t)a * (int)(uint16_t)b
 C6X_1(unpklu4, "s1", "", uint32_t, uint32_t)
 C6X_1(unpkhu4, "s1", "", uint32_t, uint32_t)
 C6X_1(swap4, "l1", "", uint32_t, uint32_t)
-C6X_2(pack2, "s1", "", uint32_t, uint32_t, uint32_t)
 C6X_2(packh2, "s1", "", uint32_t, uint32_t, uint32_t)
 C6X_2(packlh2, "s1", "", uint32_t, uint32_t, uint32_t)
 C6X_2(packhl2, "s1", "", uint32_t, uint32_t, uint32_t)
@@ -95,7 +95,9 @@ C6X_2(cmpeq4, "s1", "", int, int, int)
 C6X_2(cmpgtu4, "s1", "", uint32_t, uint32_t, uint32_t)
 C6X_2(shlmb, "l1", "", uint32_t, uint32_t, uint32_t)
 C6X_2(shrmb, "l1", "", uint32_t, uint32_t, uint32_t)
-C6X_2(lmbd, "l1", "", uint32_t, uint32_t, uint32_t)
+/* clz is LMBD in GCC's machine description */
+C6X_FN uint32_t _lmbd1(uint32_t x) { return x ? (uint32_t)__builtin_clz(x) : 32u; }
+#define _lmbd(bit, x) _lmbd1((bit) ? (uint32_t)(x) : ~(uint32_t)(x))
 /* .M: one or three delay slots */
 C6X_1(xpnd4, "m1", NOP1, uint32_t, uint32_t)
 C6X_1(bitr, "m1", NOP1, uint32_t, uint32_t)

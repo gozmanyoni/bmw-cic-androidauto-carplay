@@ -155,6 +155,36 @@ def small():
         E(f'stndw w, *d{"++(64)" if i == 0 else f"({8 * i})"}')
 
 
+def scan():
+    """8 bytes for find_start_code(): z becomes nonzero when two neighbouring bytes are both 0 (it reads one byte more)."""
+    E('kernel k_scan\nin zero\nptr p q\nvar z\nldndw *p++(8), a\nldndw *q++(8), b')
+    for h in 'lh':
+        E(f'or a.{h}, b.{h}, o{h}\ncmpeq4 o{h}, zero, e{h}')
+    E('or el, eh, e\nor z, e, z')
+
+
+def plane():
+    """One row of 16 bytes of plane prediction: eight packed pairs, shifted, saturated, and moved on by a row's step."""
+    E('kernel k_plane\nin c step\nptr q0 q1\nvar ' + ' '.join(f's{i}' for i in range(8)))
+    for i in range(8):
+        E(f'shr2 s{i}, 5, t{i}\nadd2 s{i}, c, s{i}')
+    for w in range(2):
+        for j, h in enumerate('lh'):
+            i = 4 * w + 2 * j
+            E(f'spacku4 t{i + 1}, t{i}, o{w}.{h}')
+        E(f'stndw o{w}, *q{w}++[step]')
+
+
+def ctx():
+    """Four contexts of c64avc_cabac_init(): (m, n) pairs of bytes in, state bytes out."""
+    E('kernel k_ctx\nin qp16 one lim126 m64\nptr t d\nldndw *t++(8), x')
+    for h in 'lh':
+        E(f'mpysu4 x.{h}, qp16, p{h}\nshr2 p{h}.l, 4, a{h}\nshr2 p{h}.h, 4, b{h}\npack2 b{h}, a{h}, m{h}\npackh2 b{h}, a{h}, n{h}\n'
+          f'add2 m{h}, n{h}, r{h}\nmax2 r{h}, one, u{h}\nmin2 u{h}, lim126, v{h}\nadd2 v{h}, m64, w{h}\nshr2 w{h}, 15, s{h}\n'
+          f'xor w{h}, s{h}, y{h}\nadd2 y{h}, y{h}, yy{h}\nadd2 s{h}, one, l{h}\nadd2 yy{h}, l{h}, z{h}')
+    E('packl4 zh, zl, o\nstnw o, *d++(4)')
+
+
 for o in range(4):
     rp(o)
 for sw in (False, True):
@@ -167,4 +197,7 @@ hscale()
 for w in (4, 8, 16):
     wp(w)
 small()
+scan()
+plane()
+ctx()
 print('\n'.join(out))

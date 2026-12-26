@@ -23,12 +23,23 @@ O=$OUT/obj
 rm -rf "$O"; mkdir -p "$O"
 # -mno-dsbt -fno-pic: the package defaults to uClinux shared-library code. -msdata=none: far data, never B14, as
 # --mem_model:data=far. -mlong-calls: code runs in L2 and in SDRAM, too far apart for a B.
-CF=(-march=c64x -mlittle-endian -mno-dsbt -fno-pic -msdata=none -mlong-calls ${OPT:--O2} -std=gnu99 -ffreestanding
+CF=(-march=c64x -mlittle-endian -mno-dsbt -fno-pic -msdata=none -mlong-calls ${OPT:--O2 -fno-guess-branch-probability -fno-tree-ter -fno-tree-sink} -std=gnu99 -ffreestanding
     -fno-tree-loop-distribute-patterns -ffunction-sections -fdata-sections -Wall -Wno-unknown-pragmas
     -Dfar= -Dnear= -include c6x.h -DC64_OPT_SCAN -DNDEBUG $IMGP
     -I"$ROOT/gcc/include" -I"$ROOT/src" -I"$ROOT/shim" -I"$ROOT/shim/c64x" ${EXTRA_CFLAGS:-})
 AF=(-march=c64x -mlittle-endian)
 
+asm() {     # $O/$1.s -> $O/$1.o; ALIGN: see align.py ("none": as it is)
+    if [ "${ALIGN:-}" = none ]; then "${P}as" "${AF[@]}" "$O/$1.s" -o "$O/$1.o"; return; fi
+    python3 "$ROOT/gcc/align.py" ${ALIGN:-} "$O/$1.s" "$O/$1.p" && "${P}as" "${AF[@]}" "$O/$1.p" -o "$O/$1.o"
+}
+own() {     # options of one file
+    case "$1" in
+    c64avc_deblk) echo "${DBK_OPT:--fno-gcse -fno-tree-pre -fno-tree-ch -fno-ivopts}" ;;
+    c64avc_cabac) echo "${CAB_OPT:--Os}" ;;
+    c64avc_mc) echo "${MC_OPT:-}" ;;
+    esac
+}
 one() {     # source -> object
     local s=$1 b
     b=$(basename "${s%.*}")
@@ -37,10 +48,10 @@ one() {     # source -> object
         return
     fi
     case "$s" in
-    *.asm) python3 "$ROOT/gcc/ti2gas.py" "$s" "$O/$b.s" && "${P}as" "${AF[@]}" "$O/$b.s" -o "$O/$b.o" ;;
+    *.asm) python3 "$ROOT/gcc/ti2gas.py" "$s" "$O/$b.s" && asm "$b" ;;
     *.c)   python3 "$ROOT/gcc/ti2gcc.py" $([ -n "${KERNELS_ASM:-}${C_LOOPS:-}" ] || echo -k) "$s" "$O/$b.c" && 
-           # at -O2 GCC's code is too big for L2: the deblocking by 1.2 KB, the rest by 64 bytes
-           "${P}gcc" "${CF[@]}" $([[ $b =~ ^c64avc_(deblk|cabac)$ ]] && echo -Os) -c "$O/$b.c" -o "$O/$b.o" ;;
+           # (own: at -O2 the CABAC file is too big for L2, and the deblocking without its options)
+           "${P}gcc" "${CF[@]}" $(own "$b") -S "$O/$b.c" -o "$O/$b.s" && asm "$b" ;;
     esac
 }
 python3 "$ROOT/gcc/ti2gcc.py" "$ROOT/src/c64avc_internal.h" "$O/c64avc_internal.h"
@@ -60,7 +71,8 @@ for p in "${pids[@]}"; do wait "$p"; done
 
 # asm6x's linker makes "trampolines" for a B out of reach (+-4 MiB); GNU ld does not. Find the C functions the assembly
 # (in L2) calls that lie outside it, and give the assembly a veneer in L2 instead. B31 is free for that in the ABI.
-sed "s/@ORG@/$ORG/; s/@LEN@/$LEN/" "$ROOT/gcc/blob_gcc.ld.in" > "$OUT/blob.ld"
+order() { awk -v r="$1" '$1==r{printf "*%s(%s) ", $2, $3}' "${LAYOUT:-$ROOT/gcc/layout.txt}"; }
+sed "s/@ORG@/$ORG/; s/@LEN@/$LEN/; s|@HOT@|$(order hot)|; s|@HOT2@|$(order hot2)|; s|@TEXT@|$(order text)|" "$ROOT/gcc/blob_gcc.ld.in" > "$OUT/blob.ld"
 link() { "${P}ld" --no-warn-rwx-segments --gc-sections -T "$OUT/blob.ld" -Map "$OUT/ld.map" "$@" "$O"/*.o -o "$OUT/blob.elf"; }
 link --noinhibit-exec > "$OUT/link1.log" 2>&1 || true
 far=$(python3 - "$OUT/link1.log" <<'PY'
@@ -84,7 +96,7 @@ if [ -n "$far" ]; then
         b=$(basename "${a%.*}")
         # shellcheck disable=SC2086
         python3 "$ROOT/gcc/ti2gas.py" "$a" "$O/$b.s" $(printf -- '-F %s ' $far)
-        "${P}as" "${AF[@]}" "$O/$b.s" -o "$O/$b.o"
+        asm "$b"
     done
     "${P}as" "${AF[@]}" "$O/veneers.s" -o "$O/veneers.o"
 fi

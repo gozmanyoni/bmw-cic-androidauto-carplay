@@ -1,15 +1,17 @@
 /*
  * decode: run a blob's own avcd_create / avcd_decode on the simulator over an Annex-B clip.
  * usage: decode DIR CLIP.264 [REF.yuv] [frames] [-p] [-i N]      DIR: from prepare.py; REF: I420 from FFmpeg; -p: profile;
- * -i N: an interrupt about every N cycles
+ * -i N: an interrupt about every N cycles;
+ * -t FUNCTION: cycles/frame at every packet of it;
+ * -T FILE: write the instruction lines fetched, for layout.cpp; -c: count cache misses, estimated stalls in the profile's last columns
  */
 #include "blob.h"
 
 int main(int argc, char **argv)
 {
-    std::vector<std::string> a; bool prof = false; u32 irq = 0; for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "-p")) prof = true; else if (!strcmp(argv[i], "-i")) irq = (u32)atoi(argv[++i]); else a.push_back(argv[i]);
+    std::vector<std::string> a; const char *heat = 0, *tr = 0; bool prof = false, cache = false; u32 irq = 0; for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "-p")) prof = true; else if (!strcmp(argv[i], "-c")) cache = true; else if (!strcmp(argv[i], "-T")) tr = argv[++i]; else if (!strcmp(argv[i], "-t")) heat = argv[++i]; else if (!strcmp(argv[i], "-i")) irq = (u32)atoi(argv[++i]); else a.push_back(argv[i]);
     if (a.size() < 2) { fprintf(stderr, "usage: decode DIR CLIP.264 [REF.yuv] [frames] [-p]\n"); return 1; }
-    static Sim m; load(m, a[0]); m.profile = prof; m.irq = irq;
+    static Sim m; load(m, a[0]); m.profile = prof; if (heat) m.heat.assign(m.code.size(), 0); m.cache = cache || tr; std::vector<u32> lines; if (tr) m.trace = &lines; m.irq = irq;
     std::vector<u8> clip = slurp(a[1]), ref; if (a.size() > 2) ref = slurp(a[2]); int maxf = a.size() > 3 ? atoi(a[3].c_str()) : 1 << 30;
     const u32 ALLOC = 0x9e000000u, FREE = 0x9e000010u; u32 heap = 0x80100000u; std::map<u32, u64> stubs;
     m.host = [&](Sim &s, u32 pc) {
@@ -45,6 +47,12 @@ int main(int argc, char **argv)
     printf("%s: %d frames, %d bad; %.0f cycles/frame (worst %.0f), +stalls: cross path %.0f, branch %.0f; %.2f insn/cycle\n", a[0].c_str(), frames, bad,
            (double)cy / std::max(frames, 1), (double)worst, (double)m.xstall / std::max(frames, 1), (double)m.bstall / std::max(frames, 1), (double)(m.insns - i0) / (double)cy);
     printf("  stack: %u bytes; interrupts: %llu\n", 0x81ff0000u - 128 - m.min_sp, (unsigned long long)m.irqs);
-    if (prof) { std::vector<std::pair<u64, u32>> v; for (auto &x : m.prof) v.push_back({x.second, x.first}); std::sort(v.rbegin(), v.rend()); for (size_t i = 0; i < v.size() && i < 30; i++) printf("%10.0f  %4.1f%%  %s\n", (double)v[i].first / std::max(frames, 1), 100.0 * (double)v[i].first / (double)cy, m.syms[v[i].second].c_str()); }
+    if (tr) { FILE *f = fopen(tr, "wb"); if (!f || fwrite(lines.data(), 4, lines.size(), f) != lines.size()) { perror(tr); return 1; } fclose(f); }
+    if (cache) { double f = std::max(frames, 1); printf("  misses/frame: L1P %.0f (%.0f to SDRAM), L1D %.0f (%.0f to SDRAM); estimated stalls: code %.0f, data %.0f; all with them %.0f\n", (double)m.mp / f, (double)m.mp2 / f,
+        (double)m.md / f, (double)m.md2 / f, (double)m.stp / f, (double)m.std_ / f, (double)(cy + m.xstall + m.bstall + m.stp + m.std_) / f); }
+    if (heat) { u32 a = sym(heat), e = m.syms.upper_bound(a)->first; for (size_t i = 0; i < m.code.size(); i++) if (m.heat[i] && m.code[i].addr >= a && m.code[i].addr < e) printf("  %08x %8.0f\n", m.code[i].addr, (double)m.heat[i] / std::max(frames, 1)); }
+    if (prof) { std::vector<std::pair<u64, u32>> v; for (auto &k : m.bst) v.push_back({k.second, k.first}); std::sort(v.rbegin(), v.rend());
+        for (size_t i = 0; i < v.size() && i < 25; i++) { auto s = m.syms.upper_bound(v[i].second); if (s == m.syms.begin()) continue; --s; printf("  branch stalls %7.0f  %08x %s+0x%x\n", (double)v[i].first / std::max(frames, 1), v[i].second, s->second.c_str(), v[i].second - s->first); } }
+    if (prof) { std::vector<std::pair<u64, u32>> v; for (auto &x : m.prof) v.push_back({x.second, x.first}); std::sort(v.rbegin(), v.rend()); for (size_t i = 0; i < v.size() && i < 200; i++) { auto c = m.cprof[v[i].second]; printf("%10.0f  %4.1f%%  %9.0f %9.0f  %s\n", (double)v[i].first / std::max(frames, 1), 100.0 * (double)v[i].first / (double)cy, (double)c.first / std::max(frames, 1), (double)c.second / std::max(frames, 1), m.syms[v[i].second].c_str()); } }
     return bad != 0;
 }

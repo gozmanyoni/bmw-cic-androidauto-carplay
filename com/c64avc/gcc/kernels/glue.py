@@ -57,6 +57,53 @@ SUM = '''    uint32_t k[] = { (uint32_t)pa, (uint32_t)pb, (uint32_t)pc, sum[0], 
     sum[0] = k[3]; sum[1] = k[4]; sum[2] = k[5]; sum[3] = k[6];
 }
 '''
+# sw / HUP_TILES without a division (sw: 720 or 800), and the row loop's call in place
+HUP_DIV = '''#undef HUP_TILE_S
+#define HUP_TILE_S(sw) (((sw) * 52429u) >> 18)
+'''
+PADS = '''    if (k == 0u) {
+        uint8_t *p = src + 2u * HUP_PAD;
+        uint32_t w = (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[1] << 24;
+        _mem8(src) = _itoll(w, w);
+        _mem8(src + 8) = _itoll(w, w);
+    }
+    if (k + 1u == HUP_TILES) {
+        uint8_t *p = src + 2u * (HUP_PAD + HUP_TILE_S(sw));
+        uint32_t w = (uint32_t)p[-4] | (uint32_t)p[-1] << 8 | (uint32_t)p[-2] << 16 | (uint32_t)p[-1] << 24;
+        _mem8(p) = _itoll(w, w);
+        _mem8(p + 8) = _itoll(w, w);
+    }
+    (void)i;
+'''
+ISF2L = '''    return ((t->ky ^ F2L_KY) | (t->yo ^ F2L_YO) | t->ey | t->fy | (t->a ^ F2L_KC) | t->b | t->c | (t->d ^ F2L_KC)) == 0;
+}
+'''
+# the case of every picture in the car (full to limited range, out of L2, whole blocks) without rows_do()'s preparations
+FASTFL = '''    if ((layout & ~7u) == YUVPACK_SRC_L2 && w && w <= YUVPACK_MAX_W &&
+        !((w | dst_strd | (uint32_t)dst) & 7u) && !(rows & 1u) && is_f2l(t)) {
+        typedef void (*k_fn)(uint32_t *k, int32_t n);
+        static const k_fn kf[8] = { k_fl_0, k_fl_1, k_fl_2, k_fl_3, k_fl_0s, k_fl_1s, k_fl_2s, k_fl_3s };
+        const k_fn f = kf[layout & 7u];
+        uint32_t k[15], r, x, n8 = w >> 3;
+        k[0] = F2L_YM; k[1] = F2L_YC; k[2] = F2L_YK; k[3] = F2L_CM; k[4] = F2L_CC; k[5] = F2L_CK;
+        k[11] = sum[0]; k[12] = sum[1]; k[13] = sum[2]; k[14] = sum[3];     /* the kernel keeps them there */
+        for (r = 0; r < rows; r += 2u) {
+            for (x = 0; x < n8; x += CHUNK) {
+                k[6] = (uint32_t)(y + 8u * x);
+                k[7] = k[6] + y_strd;
+                k[8] = (uint32_t)(uv + 8u * x);
+                k[9] = (uint32_t)(dst + 16u * x);
+                k[10] = k[9] + dst_strd;
+                f(k, (int32_t)(n8 - x < CHUNK ? n8 - x : CHUNK));
+            }
+            y += 2u * y_strd;
+            uv += uv_strd;
+            dst += 2u * dst_strd;
+        }
+        sum[0] = k[11]; sum[1] = k[12]; sum[2] = k[13]; sum[3] = k[14];
+        return;
+    }
+'''
 HUP = '''{
     uint32_t k[] = { (uint32_t)s, 0x00200020u, (uint32_t)t, (uint32_t)d };
     extern void k_hup(uint32_t *k, int32_t n);
@@ -140,6 +187,97 @@ MEMCPY = '''    if (n >= 64u) {
     }
 '''
 
+# find_start_code(): 512 bytes at a time without two zero bytes in a row, which every start code begins with
+SCAN = '''    uint32_t i = pos, from = pos;
+    while (i < len && len - i >= 64u) {
+        if (i >= from && len - i > 512u) {
+            extern void k_scan(uint32_t *k, int32_t n);
+            uint32_t a[4];
+            a[0] = a[3] = 0u;
+            a[1] = (uint32_t)(buf + i);
+            a[2] = a[1] + 1u;
+            k_scan(a, 64);
+            if (a[3] == 0u) {
+                i += 512u;
+                continue;
+            }
+            from = i + 512u;
+        }
+        {
+'''
+SCAN_END = '        }\n        i += 64u;\n    }\n'
+PLANE = '''    if (!(stride & 7u)) {
+        extern void k_plane(uint32_t *k, int32_t n);
+        uint32_t k[12];
+        const int32_t v0 = a - 7 * c + 16 - 7 * b;
+        k[0] = _pack2((uint32_t)c, (uint32_t)c);
+        k[1] = stride >> 3;
+        k[2] = (uint32_t)o;
+        k[3] = (uint32_t)(o + 8);
+        for (x = 0; x < 8; x++)
+            k[4 + x] = _pack2((uint32_t)(v0 + (2 * x + 1) * b), (uint32_t)(v0 + 2 * x * b));
+        k_plane(k, 16);
+        return;
+    }
+'''
+PLANE_UV = '''    if (!(stride & 7u)) {       /* [Cr:Cb] pairs: the kernel's bytes come out interleaved */
+        extern void k_plane(uint32_t *k, int32_t n);
+        uint32_t k[12];
+        const int32_t u0 = a[0] - 3 * c[0] + 16 - 3 * b[0], v0 = a[1] - 3 * c[1] + 16 - 3 * b[1];
+        k[0] = _pack2((uint32_t)c[1], (uint32_t)c[0]);
+        k[1] = stride >> 3;
+        k[2] = (uint32_t)o;
+        k[3] = (uint32_t)(o + 8);
+        for (x = 0; x < 8; x++)
+            k[4 + x] = _pack2((uint32_t)(v0 + x * b[1]), (uint32_t)(u0 + x * b[0]));
+        k_plane(k, 8);
+        return;
+    }
+'''
+CTX = '''    {
+        extern void k_ctx(uint32_t *k, int32_t n);
+        uint32_t k[6];
+        (void)i;
+        k[0] = (uint32_t)qp * 0x00010001u | 0x10001000u;    /* bytes qp, 16: m * qp and n * 16 */
+        k[1] = 0x00010001u;
+        k[2] = 0x007e007eu;
+        k[3] = 0xffc0ffc0u;
+        k[4] = (uint32_t)tab;
+        k[5] = (uint32_t)c->ctx;
+        k_ctx(k, 460 / 4);
+    }
+
+'''
+# plain C, which GCC schedules: an inline-assembly SWAP4 waits for all loads under way
+FETCH = '''#define CAB_FETCH(w) do {                                                               \\
+        (w) = ((uint32_t)end[rel] << 8) | end[rel + 1];                                 \\
+    } while (0)
+
+'''
+NORM = '#define NORM_SHIFT(r) ((uint32_t)__builtin_clz(r) - 23u)\n'
+REFS0 = '''        PUT8(refs, 0u);
+        PUT8(refs + 8, 0u);
+'''
+REFS = '''                {                       /* MB partitions are 2 or 4 blocks wide and high */
+                    const uint32_t rw = (uint32_t)(uint8_t)ref[p] * 0x01010101u;
+                    (void)x;
+                    for (y = 0; y < h4; y += 2) {
+                        if (w4 == 4) {
+                            PUT8(&refs[r0 + 4 * y], rw);
+                        } else {
+                            PUT2(&refs[r0 + 4 * y], rw);
+                            PUT2(&refs[r0 + 4 * y + 4], rw);
+                        }
+                    }
+                }
+'''
+PSKIP = '''    const uint32_t mv = mvp_pskip(dec, mb_x, na, nb);
+    uint8_t *const mp = (uint8_t *)mb->mv_l0, *const ap = (uint8_t *)mb->mvd_abs;
+    PUT8(mp, mv); PUT8(mp + 8, mv); PUT8(mp + 16, mv); PUT8(mp + 24, mv);
+    PUT8(mp + 32, mv); PUT8(mp + 40, mv); PUT8(mp + 48, mv); PUT8(mp + 56, mv);
+    PUT8(ap, 0u); PUT8(ap + 8, 0u); PUT8(ap + 16, 0u); PUT8(ap + 24, 0u);
+'''
+
 # file: (first text of the C region, the text after it, hash of the region, how, new text)
 #   replace: the region goes;  before: the region stays, the new text comes before it;  body: it comes after the first text;
 #   after: nothing changes, only the check
@@ -156,8 +294,14 @@ EDITS = {
         ('/* a pair word from the luma products', 'typedef void (*fl_fn)', '1cb13c28', 'replace', fl()),
         ('    uint32_t i, h0 = sum[0], h1 = sum[1], h2 = sum[2], h3 = sum[3];\n    #pragma',
          '\n/* the source sum of row pairs', '09d7373d', 'replace', SUM),
+        ('    return t->ky == F2L_KY', '\ntypedef void (*rp_fn)', '8cf53571', 'replace', ISF2L),
+        ('    rows_do(y, uv, y_strd, uv_strd, w, rows, dst, dst_strd, t, layout, sum, 1);', '\n}', '3c5bbc62', 'before', FASTFL),
     ],
-    'hup.c': [('{\n    uint32_t j;\n    #pragma MUST_ITERATE(64, 64, 64)', '\nvoid hup_tile(', '546777f6', 'replace', HUP)],
+    'hup.c': [
+        ('static void tab_make(uint32_t sw)', '\n{', 'a99d46bc', 'replace', 'static __attribute__((noinline)) void tab_make(uint32_t sw)'),
+        ('#define PAIRS (HUP_TILE_D / 2u)', '\n#ifdef _TMS320C6X', '75e0b5c5', 'before', HUP_DIV),
+        ('{\n    uint32_t j;\n    #pragma MUST_ITERATE(64, 64, 64)', '\nvoid hup_tile(', '546777f6', 'replace', HUP),
+        ('    if (k == 0u) {\n        uint8_t *p = src', '    row_do(src,', '0d93f49b', 'replace', PADS)],
     'hscale.c': [
         ('            #pragma MUST_ITERATE(1, HSCALE_PIECE, 1)\n            for (j = 0; j < n; j++) {\n'
          '                long long e = _mem8_const(&tb[2 * j]);\n                dd[j]',
@@ -174,6 +318,25 @@ EDITS = {
         ('                                              int32_t w_cr, int32_t o_cr, int log2_wd)\n{\n',
          '/*\n * Motion-compensate one partition', '8d7429a9', 'body',
          '    if (wp_rows(dst_uv, stride, 2 * cw, ch, w_cb, o_cb, w_cr, o_cr, log2_wd))\n        return;\n'),
+    ],
+    'c64avc_dec.c': [
+        ('    uint32_t i = pos;\n    while (i < len && len - i >= 64u) {\n', '        const uint8_t *p = buf + i;\n        uint32_t z', '5571a2c4', 'replace', SCAN),
+        ('        i += 64u;\n    }\n', '    while (i + 2u < len) {', '368f2ffa', 'replace', SCAN_END),
+    ],
+    'c64avc_intra.c': [
+        ('    for (y = 0; y < 16; y++) {\n        int32_t v0 = a + c * (y - 7)', '/* Cold helper (in .text SDRAM): Intra_Chroma', '90c7799a', 'before', PLANE),
+        ('    for (y = 0; y < 8; y++) {\n        int32_t u0 = a[0] + c[0] * (y - 3)', '\n}\n', 'b7b1c18f', 'before', PLANE_UV),
+    ],
+    'c64avc_cabac.c': [
+        ('#define NORM_SHIFT(r) ((uint32_t)_lmbd(', '#elif defined(__GNUC__)', '7d8c3a5f', 'replace', NORM),
+        ('#define CAB_FETCH(w) do { (w) = _swap4(', '#define CAB_MERGE(w)', 'c47e5b18', 'replace', FETCH),
+        ('    /* 9.3.1.1 */\n    for (i = 0; i < 460; i++) {', '    c->overflow = 0;\n    c->sdram_ptr', '569177b3', 'replace', CTX),
+        ('HOT_STATIC int cabac_consumed_past_end(', 'const c64avc_cabac_t *c)', '95e21c1e', 'replace',
+         'static __inline__ __attribute__((always_inline)) int cabac_consumed_past_end('),
+        ('        for (i = 0; i < 16; i++) {\n            refs[i] = 0;', '        ref[0] = ref[1]', 'f643b6ce', 'replace', REFS0),
+        ('                for (y = 0; y < h4; y++) {\n                    for (x = 0; x < w4; x++) {\n                        refs[r0',
+         '            }\n        }\n        mvp_grid_init(', '3070da27', 'replace', REFS),
+        ('    const uint32_t mv = mvp_pskip(dec, mb_x, na, nb);\n', '    return cabac_consumed', '6d0f70f1', 'replace', PSKIP),
     ],
     'libc_min.c': [('    /* unaligned doublewords, 256 (2 KB)', '    if (n & 4) {', 'a6cdf5f4', 'before', MEMSET)],
     'libc_gcc.c': [('    for (; n >= 32u;', '    for (; n >= 4u;', 'c8bc358f', 'before', MEMCPY)],

@@ -16,161 +16,157 @@ k_rp_0:
 	mv	.s2	b4, b2
 ||	cmpgt	.l2	4, b4, b0
 ||	stw	.d2t1	a0, *+b15[2]
-	ldw	.d1t1	*+a0[0], a19
-	ldw	.d1t1	*+a0[1], a27
-||	ldw	.d2t2	*+b1[0], b27
-	ldw	.d1t1	*+a0[3], a25
-||	ldw	.d2t2	*+b1[1], b25
-	ldw	.d1t1	*+a0[4], a23
-||	ldw	.d2t2	*+b1[2], b23
-	ldw	.d1t1	*+a0[6], a21
-||	ldw	.d2t2	*+b1[5], b21
+	ldw	.d1t1	*+a0[0], a21
+	ldw	.d1t1	*+a0[1], a31
+	ldw	.d1t1	*+a0[2], a29
+	ldw	.d1t1	*+a0[3], a27
+||	ldw	.d2t2	*+b1[0], b23
+	ldw	.d1t1	*+a0[4], a25
+||	ldw	.d2t2	*+b1[1], b21
+	ldw	.d1t1	*+a0[5], a23
+||	ldw	.d2t2	*+b1[6], b19
 ||	[b0]	b	.s2	.Lflat_k_rp_0
 	nop	4
-	add	.l2	-5, b2, b19
+	add	.l1x	-5, b2, a19
+	nop	4
+	ldndw	.d1t1	*a25++[1], a17:a16
+||	nop
+||	nop
+	ldndw	.d1t2	*a29++[1], b7:b6
+	ldndw	.d1t2	*a27++[1], b9:b8
 	nop	2
-	ldndw	.d1t2	*a23++[1], b17:b16
-||	nop
-||	nop
-||	nop
-||	nop
-||	nop
-||	nop
-	ldndw	.d1t1	*a25++[1], a5:a4
-	ldndw	.d2t2	*b23++[1], b9:b8
-	nop	2
-	mpyu4	.m1x	a19, b16, a7:a6
-||	mpyu4	.m2	b17, b27, b5:b4
-	ldndw	.d1t2	*a23++[1], b17:b16
-	ldndw	.d1t1	*a25++[1], a5:a4
-||	mpyu4	.m2	b9, b27, b9:b8
-||	mpyu4	.m1	a4, a19, a9:a8
-	ldndw	.d2t2	*b23++[1], b9:b8
-	mpyu4	.m1x	a19, b8, a7:a6
-||	mpyu4	.m2x	b27, a5, b7:b6
-	rotl	.m1	a6, a27, a29
-||	rotl	.m2	b4, b25, b17
-	mpyu4	.m1x	a19, b16, a7:a6
-||	mpyu4	.m2	b17, b27, b5:b4
-||	shl	.s2	b9, 8, b29
-||	shl	.s1	a9, 8, a9
-	ldndw	.d1t2	*a23++[1], b17:b16
-||	rotl	.m1	a7, a27, a7
-||	rotl	.m2	b5, b25, b9
-||	shl	.s2	b8, 8, b5
-||	shl	.s1	a8, 8, a17
-	ldndw	.d1t1	*a25++[1], a5:a4
-||	shl	.s1	a7, 8, a17
-||	mpyu4	.m2	b9, b27, b9:b8
-||	or	.l2	b17, b5, b16
-||	mpyu4	.m1	a4, a19, a9:a8
-||	or	.l1	a29, a17, a8
-||	shl	.s2	b6, 8, b5
-	ldndw	.d2t2	*b23++[1], b9:b8
-||	shl	.s1	a6, 8, a31
-||	or	.d1	a7, a17, a17
-||	or	.l2	b9, b29, b17
-||	or	.l1	a7, a9, a9
-||	or	.s2	b17, b5, b6
-	mpyu4	.m1x	a19, b8, a7:a6
-||	or	.l1	a29, a31, a16
-||	stdw	.d2t2	b17:b16, *+b21[1]
-||	mpyu4	.m2x	b27, a5, b7:b6
-||	shl	.s2	b7, 8, b17
-||	stdw	.d1t1	a9:a8, *a21++[2]
+	mpyu4	.m1	a16, a21, a5:a4
+||	mpyu4	.m2x	b23, a17, b5:b4
+	ldndw	.d1t1	*a25++[1], a17:a16
+	ldndw	.d1t2	*a29++[1], b7:b6
+||	mpyu4	.m2	b7, b23, b17:b16
+||	mpyu4	.m1x	a21, b8, a7:a6
+	ldndw	.d1t2	*a27++[1], b9:b8
+	mpyu4	.m1x	a21, b6, a7:a6
+||	mpyu4	.m2	b9, b23, b5:b4
+	rotl	.m1	a4, a31, a17
+||	rotl	.m2	b5, b21, b25
+	mpyu4	.m1	a16, a21, a5:a4
+||	mpyu4	.m2x	b23, a17, b5:b4
+||	shl	.s2	b17, 8, b9
+||	shl	.s1	a7, 8, a9
+	ldndw	.d1t1	*a25++[1], a17:a16
+||	rotl	.m1	a5, a31, a3
+||	rotl	.m2	b4, b21, b4
+||	shl	.s2	b16, 8, b16
+||	or	.l2	b25, b9, b17
+||	shl	.s1	a6, 8, a5
+	ldndw	.d1t2	*a29++[1], b7:b6
+||	shl	.s1	a6, 8, a5
+||	mpyu4	.m2	b7, b23, b17:b16
+||	mpyu4	.m1x	a21, b8, a7:a6
+||	or	.l1	a17, a5, a6
+||	shl	.s2	b4, 8, b7
 .Lloop_k_rp_0:
-	rotl	.m1	a6, a27, a29
-||	rotl	.m2	b4, b25, b17
-||	stdw	.d2t1	a17:a16, *b21++[2]
-||	or	.l2	b9, b17, b7
-||	bdec	.s2	.Lloop_k_rp_0, b19
-	mpyu4	.m1x	a19, b16, a7:a6
-||	mpyu4	.m2	b17, b27, b5:b4
-||	shl	.s2	b9, 8, b29
-||	shl	.s1	a9, 8, a9
-||	stdw	.d1t2	b7:b6, *-a21[1]
-	ldndw	.d1t2	*a23++[1], b17:b16
-||	rotl	.m1	a7, a27, a7
-||	rotl	.m2	b5, b25, b9
-||	shl	.s2	b8, 8, b5
-||	shl	.s1	a8, 8, a17
-	ldndw	.d1t1	*a25++[1], a5:a4
-||	shl	.s1	a7, 8, a17
-||	mpyu4	.m2	b9, b27, b9:b8
-||	or	.l2	b17, b5, b16
-||	mpyu4	.m1	a4, a19, a9:a8
-||	or	.l1	a29, a17, a8
-||	shl	.s2	b6, 8, b5
-	ldndw	.d2t2	*b23++[1], b9:b8
-||	shl	.s1	a6, 8, a31
-||	or	.d1	a7, a17, a17
-||	or	.l2	b9, b29, b17
-||	or	.l1	a7, a9, a9
-||	or	.s2	b17, b5, b6
-	mpyu4	.m1x	a19, b8, a7:a6
-||	or	.l1	a29, a31, a16
-||	stdw	.d2t2	b17:b16, *+b21[1]
-||	mpyu4	.m2x	b27, a5, b7:b6
-||	shl	.s2	b7, 8, b17
-||	stdw	.d1t1	a9:a8, *a21++[2]
+	ldndw	.d1t2	*a27++[1], b9:b8
+||	or	.l1	a17, a5, a8
+||	or	.l2	b4, b16, b16
+||	or	.d2	b4, b7, b8
+||	shl	.s2	b5, 8, b7
+||	bdec	.s1	.Lloop_k_rp_0, a19
+	mpyu4	.m1x	a21, b6, a7:a6
+||	shl	.s1	a7, 8, a9
+||	stdw	.d1t2	b17:b16, *+a23[1]
+||	or	.l1	a3, a9, a7
+||	mpyu4	.m2	b9, b23, b5:b4
+||	or	.l2	b25, b7, b9
+	rotl	.m1	a4, a31, a17
+||	rotl	.m2	b5, b21, b25
+||	or	.l1	a3, a9, a9
+||	stdw	.d2t1	a7:a6, *b19++[2]
+	mpyu4	.m1	a16, a21, a5:a4
+||	mpyu4	.m2x	b23, a17, b5:b4
+||	shl	.s2	b17, 8, b9
+||	stdw	.d1t1	a9:a8, *a23++[2]
+||	shl	.s1	a7, 8, a9
+||	stdw	.d2t2	b9:b8, *-b19[1]
+	ldndw	.d1t1	*a25++[1], a17:a16
+||	rotl	.m1	a5, a31, a3
+||	rotl	.m2	b4, b21, b4
+||	shl	.s2	b16, 8, b16
+||	or	.l2	b25, b9, b17
+||	shl	.s1	a6, 8, a5
+	ldndw	.d1t2	*a29++[1], b7:b6
+||	shl	.s1	a6, 8, a5
+||	mpyu4	.m2	b7, b23, b17:b16
+||	mpyu4	.m1x	a21, b8, a7:a6
+||	or	.l1	a17, a5, a6
+||	shl	.s2	b4, 8, b7
 ; epilog
-	rotl	.m1	a6, a27, a29
-||	rotl	.m2	b4, b25, b17
-||	stdw	.d2t1	a17:a16, *b21++[2]
-||	or	.l2	b9, b17, b7
-	mpyu4	.m1x	a19, b16, a7:a6
-||	mpyu4	.m2	b17, b27, b5:b4
-||	shl	.s2	b9, 8, b29
-||	shl	.s1	a9, 8, a9
-||	stdw	.d1t2	b7:b6, *-a21[1]
-	rotl	.m1	a7, a27, a7
-||	rotl	.m2	b5, b25, b9
-||	shl	.s2	b8, 8, b5
-||	shl	.s1	a8, 8, a17
-	shl	.s1	a7, 8, a17
-||	mpyu4	.m2	b9, b27, b9:b8
-||	or	.l2	b17, b5, b16
-||	mpyu4	.m1	a4, a19, a9:a8
-||	or	.l1	a29, a17, a8
-||	shl	.s2	b6, 8, b5
-	shl	.s1	a6, 8, a31
-||	or	.d1	a7, a17, a17
-||	or	.l2	b9, b29, b17
-||	or	.l1	a7, a9, a9
-||	or	.s2	b17, b5, b6
-	mpyu4	.m1x	a19, b8, a7:a6
-||	or	.l1	a29, a31, a16
-||	stdw	.d2t2	b17:b16, *+b21[1]
-||	mpyu4	.m2x	b27, a5, b7:b6
-||	shl	.s2	b7, 8, b17
-||	stdw	.d1t1	a9:a8, *a21++[2]
-	rotl	.m1	a6, a27, a29
-||	rotl	.m2	b4, b25, b17
-||	stdw	.d2t1	a17:a16, *b21++[2]
-||	or	.l2	b9, b17, b7
-	shl	.s2	b9, 8, b29
-||	shl	.s1	a9, 8, a9
-||	stdw	.d1t2	b7:b6, *-a21[1]
-	rotl	.m1	a7, a27, a7
-||	rotl	.m2	b5, b25, b9
-||	shl	.s2	b8, 8, b5
-||	shl	.s1	a8, 8, a17
-	shl	.s1	a7, 8, a17
-||	or	.l2	b17, b5, b16
-||	or	.l1	a29, a17, a8
-||	shl	.s2	b6, 8, b5
-	shl	.s1	a6, 8, a31
-||	or	.d1	a7, a17, a17
-||	or	.l2	b9, b29, b17
-||	or	.l1	a7, a9, a9
-||	or	.s2	b17, b5, b6
-	or	.l1	a29, a31, a16
-||	stdw	.d2t2	b17:b16, *+b21[1]
-||	shl	.s2	b7, 8, b17
-||	stdw	.d1t1	a9:a8, *a21++[2]
-	stdw	.d2t1	a17:a16, *b21++[2]
-||	or	.l2	b9, b17, b7
-	stdw	.d1t2	b7:b6, *-a21[1]
+	ldndw	.d1t2	*a27++[1], b9:b8
+||	or	.l1	a17, a5, a8
+||	or	.l2	b4, b16, b16
+||	or	.d2	b4, b7, b8
+||	shl	.s2	b5, 8, b7
+	mpyu4	.m1x	a21, b6, a7:a6
+||	shl	.s1	a7, 8, a9
+||	stdw	.d1t2	b17:b16, *+a23[1]
+||	or	.l1	a3, a9, a7
+||	mpyu4	.m2	b9, b23, b5:b4
+||	or	.l2	b25, b7, b9
+	rotl	.m1	a4, a31, a17
+||	rotl	.m2	b5, b21, b25
+||	or	.l1	a3, a9, a9
+||	stdw	.d2t1	a7:a6, *b19++[2]
+	mpyu4	.m1	a16, a21, a5:a4
+||	mpyu4	.m2x	b23, a17, b5:b4
+||	shl	.s2	b17, 8, b9
+||	stdw	.d1t1	a9:a8, *a23++[2]
+||	shl	.s1	a7, 8, a9
+||	stdw	.d2t2	b9:b8, *-b19[1]
+	rotl	.m1	a5, a31, a3
+||	rotl	.m2	b4, b21, b4
+||	shl	.s2	b16, 8, b16
+||	or	.l2	b25, b9, b17
+||	shl	.s1	a6, 8, a5
+	shl	.s1	a6, 8, a5
+||	mpyu4	.m2	b7, b23, b17:b16
+||	mpyu4	.m1x	a21, b8, a7:a6
+||	or	.l1	a17, a5, a6
+||	shl	.s2	b4, 8, b7
+	or	.l1	a17, a5, a8
+||	or	.l2	b4, b16, b16
+||	or	.d2	b4, b7, b8
+||	shl	.s2	b5, 8, b7
+	mpyu4	.m1x	a21, b6, a7:a6
+||	shl	.s1	a7, 8, a9
+||	stdw	.d1t2	b17:b16, *+a23[1]
+||	or	.l1	a3, a9, a7
+||	mpyu4	.m2	b9, b23, b5:b4
+||	or	.l2	b25, b7, b9
+	rotl	.m1	a4, a31, a17
+||	rotl	.m2	b5, b21, b25
+||	or	.l1	a3, a9, a9
+||	stdw	.d2t1	a7:a6, *b19++[2]
+	shl	.s2	b17, 8, b9
+||	stdw	.d1t1	a9:a8, *a23++[2]
+||	shl	.s1	a7, 8, a9
+||	stdw	.d2t2	b9:b8, *-b19[1]
+	rotl	.m1	a5, a31, a3
+||	rotl	.m2	b4, b21, b4
+||	shl	.s2	b16, 8, b16
+||	or	.l2	b25, b9, b17
+||	shl	.s1	a6, 8, a5
+	shl	.s1	a6, 8, a5
+||	or	.l1	a17, a5, a6
+||	shl	.s2	b4, 8, b7
+	or	.l1	a17, a5, a8
+||	or	.l2	b4, b16, b16
+||	or	.d2	b4, b7, b8
+||	shl	.s2	b5, 8, b7
+	shl	.s1	a7, 8, a9
+||	stdw	.d1t2	b17:b16, *+a23[1]
+||	or	.l1	a3, a9, a7
+||	or	.l2	b25, b7, b9
+	or	.l1	a3, a9, a9
+||	stdw	.d2t1	a7:a6, *b19++[2]
+	stdw	.d1t1	a9:a8, *a23++[2]
+||	stdw	.d2t2	b9:b8, *-b19[1]
 .Ldone_k_rp_0:
 	ldw	.d2t2	*+b15[2], b2
 	nop	4
@@ -182,47 +178,47 @@ k_rp_0:
 	addk	.s2	8, b15
 	nop	1
 .Lflat_k_rp_0:		; n < 4
-	add	.l2	-2, b2, b19
+	add	.l1x	-2, b2, a19
 .Lfl_k_rp_0:
-	nop	2
-	ldndw	.d1t2	*a23++[1], b17:b16
-	ldndw	.d1t1	*a25++[1], a5:a4
-	ldndw	.d2t2	*b23++[1], b9:b8
-	nop	2
-	mpyu4	.m1x	a19, b16, a7:a6
-||	mpyu4	.m2	b17, b27, b5:b4
-	nop	1
-	mpyu4	.m2	b9, b27, b9:b8
-||	mpyu4	.m1	a4, a19, a9:a8
-	nop	1
-	mpyu4	.m1x	a19, b8, a7:a6
-||	mpyu4	.m2x	b27, a5, b7:b6
-	rotl	.m1	a6, a27, a29
-||	rotl	.m2	b4, b25, b17
-	shl	.s2	b9, 8, b29
-||	shl	.s1	a9, 8, a9
-	rotl	.m1	a7, a27, a7
-||	rotl	.m2	b5, b25, b9
-||	shl	.s2	b8, 8, b5
-||	shl	.s1	a8, 8, a17
-	shl	.s1	a7, 8, a17
-||	or	.l2	b17, b5, b16
-||	or	.l1	a29, a17, a8
-||	shl	.s2	b6, 8, b5
-	shl	.s1	a6, 8, a31
-||	or	.d1	a7, a17, a17
-||	or	.l2	b9, b29, b17
-||	or	.l1	a7, a9, a9
-||	or	.s2	b17, b5, b6
-	or	.l1	a29, a31, a16
-||	stdw	.d2t2	b17:b16, *+b21[1]
-||	shl	.s2	b7, 8, b17
-||	stdw	.d1t1	a9:a8, *a21++[2]
-	stdw	.d2t1	a17:a16, *b21++[2]
-||	or	.l2	b9, b17, b7
-||	bdec	.s2	.Lfl_k_rp_0, b19
-	stdw	.d1t2	b7:b6, *-a21[1]
 	nop	4
+	ldndw	.d1t1	*a25++[1], a17:a16
+	ldndw	.d1t2	*a29++[1], b7:b6
+	ldndw	.d1t2	*a27++[1], b9:b8
+	nop	2
+	mpyu4	.m1	a16, a21, a5:a4
+||	mpyu4	.m2x	b23, a17, b5:b4
+	nop	1
+	mpyu4	.m2	b7, b23, b17:b16
+||	mpyu4	.m1x	a21, b8, a7:a6
+	nop	1
+	mpyu4	.m1x	a21, b6, a7:a6
+||	mpyu4	.m2	b9, b23, b5:b4
+	rotl	.m1	a4, a31, a17
+||	rotl	.m2	b5, b21, b25
+	shl	.s2	b17, 8, b9
+||	shl	.s1	a7, 8, a9
+	rotl	.m1	a5, a31, a3
+||	rotl	.m2	b4, b21, b4
+||	shl	.s2	b16, 8, b16
+||	or	.l2	b25, b9, b17
+||	shl	.s1	a6, 8, a5
+	shl	.s1	a6, 8, a5
+||	or	.l1	a17, a5, a6
+||	shl	.s2	b4, 8, b7
+	or	.l1	a17, a5, a8
+||	or	.l2	b4, b16, b16
+||	or	.d2	b4, b7, b8
+||	shl	.s2	b5, 8, b7
+||	bdec	.s1	.Lfl_k_rp_0, a19
+	shl	.s1	a7, 8, a9
+||	stdw	.d1t2	b17:b16, *+a23[1]
+||	or	.l1	a3, a9, a7
+||	or	.l2	b25, b7, b9
+	or	.l1	a3, a9, a9
+||	stdw	.d2t1	a7:a6, *b19++[2]
+	stdw	.d1t1	a9:a8, *a23++[2]
+||	stdw	.d2t2	b9:b8, *-b19[1]
+	nop	2
 	b	.s2	.Ldone_k_rp_0
 	nop	5
 
@@ -242,147 +238,145 @@ k_rp_1:
 	mv	.s2	b4, b2
 ||	cmpgt	.l2	4, b4, b0
 ||	stw	.d2t1	a0, *+b15[2]
+	ldw	.d2t2	*+b1[0], b27
 	ldw	.d1t1	*+a0[0], a21
-	ldw	.d1t1	*+a0[1], a29
-||	ldw	.d2t2	*+b1[0], b29
-	ldw	.d1t1	*+a0[2], a27
-||	ldw	.d2t2	*+b1[1], b27
-	ldw	.d1t1	*+a0[3], a25
-||	ldw	.d2t2	*+b1[4], b25
+||	ldw	.d2t2	*+b1[1], b25
+	ldw	.d1t1	*+a0[1], a27
+||	ldw	.d2t2	*+b1[2], b23
+	ldw	.d1t1	*+a0[4], a25
+||	ldw	.d2t2	*+b1[3], b21
 	ldw	.d1t1	*+a0[5], a23
-||	ldw	.d2t2	*+b1[6], b23
+||	ldw	.d2t2	*+b1[6], b19
 ||	[b0]	b	.s2	.Lflat_k_rp_1
 	nop	4
-	add	.l2	-5, b2, b21
+	add	.l1x	-5, b2, a19
+	nop	1
+	ldndw	.d1t1	*a25++[1], a17:a16
+||	nop
+||	nop
+||	nop
+||	nop
+||	nop
+	nop	4
+	ldndw	.d2t1	*b21++[1], a7:a6
+||	mpyu4	.m1	a16, a21, a5:a4
+	ldndw	.d1t1	*a25++[1], a17:a16
+||	mpyu4	.m2x	b27, a17, b7:b6
 	nop	2
-	ldndw	.d2t2	*b25++[1], b19:b18
-||	nop
-||	nop
-||	nop
-||	nop
-||	nop
-||	nop
-||	nop
-	nop	3
-	ldndw	.d1t1	*a25++[1], a9:a8
-	ldndw	.d1t2	*a27++[1], b17:b16
-||	mpyu4	.m1x	a21, b18, a17:a16
-	ldndw	.d2t2	*b25++[1], b19:b18
-||	mpyu4	.m2	b19, b29, b9:b8
-	nop	2
-	mpyu4	.m1	a8, a21, a7:a6
-	ldndw	.d1t1	*a25++[1], a9:a8
-||	rotl	.m1	a17, a29, a7
-||	mpyu4	.m2	b17, b29, b7:b6
-	ldndw	.d1t2	*a27++[1], b17:b16
-||	mpyu4	.m1x	a21, b18, a17:a16
-||	rotl	.m2	b9, b27, b31
-	ldndw	.d2t2	*b25++[1], b19:b18
-||	mpyu4	.m2	b19, b29, b9:b8
-||	rotl	.m1	a16, a29, a19
-||	shl	.s1	a7, 8, a31
-	rotl	.m2	b8, b27, b5
-||	mpyu4	.m1x	a21, b16, a7:a6
-||	shl	.s2	b31, 8, b31
-	shl	.s1	a19, 8, a19
-||	mpyu4	.m2x	b29, a9, b7:b6
-	shl	.s2	b5, 8, b1
-||	mpyu4	.m1	a8, a21, a7:a6
+	ldndw	.d2t2	*b23++[1], b7:b6
+	rotl	.m1	a5, a27, a7
+||	mpyu4	.m2x	b27, a7, b5:b4
+	ldndw	.d2t1	*b21++[1], a7:a6
+||	mpyu4	.m1	a16, a21, a5:a4
+||	rotl	.m2	b6, b25, b17
+	ldndw	.d1t1	*a25++[1], a17:a16
+||	mpyu4	.m2x	b27, a17, b7:b6
+||	rotl	.m1	a4, a27, a31
+	rotl	.m2	b7, b25, b8
+||	mpyu4	.m1	a6, a21, a9:a8
+	shl	.s1	a7, 8, a29
+||	mpyu4	.m2	b7, b27, b17:b16
+	ldndw	.d2t2	*b23++[1], b7:b6
+||	mpyu4	.m1x	a21, b6, a5:a4
+||	shl	.s1	a31, 8, a31
+||	shl	.s2	b17, 8, b9
+	rotl	.m1	a5, a27, a7
+||	shl	.s2	b8, 8, b4
+||	mpyu4	.m2x	b27, a7, b5:b4
+||	or	.l2	b4, b9, b8
 .Lloop_k_rp_1:
-	ldndw	.d1t1	*a25++[1], a9:a8
-||	rotl	.m1	a17, a29, a7
-||	mpyu4	.m2	b17, b29, b7:b6
-||	or	.l2	b6, b1, b4
-||	or	.s1	a6, a19, a4
-||	or	.l1	a7, a31, a5
-||	bdec	.s2	.Lloop_k_rp_1, b21
-	ldndw	.d1t2	*a27++[1], b17:b16
-||	mpyu4	.m1x	a21, b18, a17:a16
-||	rotl	.m2	b9, b27, b31
-||	or	.s1	a6, a19, a18
-||	or	.l1	a7, a31, a19
-||	or	.l2	b7, b31, b5
-	ldndw	.d2t2	*b25++[1], b19:b18
-||	mpyu4	.m2	b19, b29, b9:b8
-||	rotl	.m1	a16, a29, a19
-||	shl	.s1	a7, 8, a31
-||	or	.l2	b6, b1, b6
-||	or	.s2	b7, b31, b7
-	rotl	.m2	b8, b27, b5
-||	mpyu4	.m1x	a21, b16, a7:a6
-||	shl	.s2	b31, 8, b31
-||	stdw	.d1t1	a19:a18, *a23++[2]
-||	stdw	.d2t2	b7:b6, *+b23[1]
-	shl	.s1	a19, 8, a19
-||	stdw	.d1t2	b5:b4, *-a23[1]
-||	mpyu4	.m2x	b29, a9, b7:b6
-||	stdw	.d2t1	a5:a4, *b23++[2]
-	shl	.s2	b5, 8, b1
-||	mpyu4	.m1	a8, a21, a7:a6
+	ldndw	.d2t1	*b21++[1], a7:a6
+||	mpyu4	.m1	a16, a21, a5:a4
+||	rotl	.m2	b6, b25, b17
+||	or	.l1	a8, a31, a8
+||	bdec	.s1	.Lloop_k_rp_1, a19
+	ldndw	.d1t1	*a25++[1], a17:a16
+||	mpyu4	.m2x	b27, a17, b7:b6
+||	rotl	.m1	a4, a27, a31
+||	or	.l2	b16, b9, b4
+||	or	.s2	b17, b4, b5
+||	or	.l1	a9, a29, a9
+||	or	.d2	b5, b4, b9
+	rotl	.m2	b7, b25, b8
+||	or	.l1	a4, a31, a4
+||	or	.s1	a5, a29, a5
+||	stdw	.d1t2	b5:b4, *+a23[1]
+||	mpyu4	.m1	a6, a21, a9:a8
+||	stdw	.d2t1	a9:a8, *b19++[2]
+	shl	.s1	a7, 8, a29
+||	mpyu4	.m2	b7, b27, b17:b16
+||	stdw	.d1t1	a5:a4, *a23++[2]
+||	stdw	.d2t2	b9:b8, *-b19[1]
+	ldndw	.d2t2	*b23++[1], b7:b6
+||	mpyu4	.m1x	a21, b6, a5:a4
+||	shl	.s1	a31, 8, a31
+||	shl	.s2	b17, 8, b9
+	rotl	.m1	a5, a27, a7
+||	shl	.s2	b8, 8, b4
+||	mpyu4	.m2x	b27, a7, b5:b4
+||	or	.l2	b4, b9, b8
 ; epilog
-	ldndw	.d1t1	*a25++[1], a9:a8
-||	rotl	.m1	a17, a29, a7
-||	mpyu4	.m2	b17, b29, b7:b6
-||	or	.l2	b6, b1, b4
-||	or	.s1	a6, a19, a4
-||	or	.l1	a7, a31, a5
-	ldndw	.d1t2	*a27++[1], b17:b16
-||	mpyu4	.m1x	a21, b18, a17:a16
-||	rotl	.m2	b9, b27, b31
-||	or	.s1	a6, a19, a18
-||	or	.l1	a7, a31, a19
-||	or	.l2	b7, b31, b5
-	mpyu4	.m2	b19, b29, b9:b8
-||	rotl	.m1	a16, a29, a19
-||	shl	.s1	a7, 8, a31
-||	or	.l2	b6, b1, b6
-||	or	.s2	b7, b31, b7
-	rotl	.m2	b8, b27, b5
-||	mpyu4	.m1x	a21, b16, a7:a6
-||	shl	.s2	b31, 8, b31
-||	stdw	.d1t1	a19:a18, *a23++[2]
-||	stdw	.d2t2	b7:b6, *+b23[1]
-	shl	.s1	a19, 8, a19
-||	stdw	.d1t2	b5:b4, *-a23[1]
-||	mpyu4	.m2x	b29, a9, b7:b6
-||	stdw	.d2t1	a5:a4, *b23++[2]
-	shl	.s2	b5, 8, b1
-||	mpyu4	.m1	a8, a21, a7:a6
-	rotl	.m1	a17, a29, a7
-||	mpyu4	.m2	b17, b29, b7:b6
-||	or	.l2	b6, b1, b4
-||	or	.s1	a6, a19, a4
-||	or	.l1	a7, a31, a5
-	rotl	.m2	b9, b27, b31
-||	or	.s1	a6, a19, a18
-||	or	.l1	a7, a31, a19
-||	or	.l2	b7, b31, b5
-	rotl	.m1	a16, a29, a19
-||	shl	.s1	a7, 8, a31
-||	or	.l2	b6, b1, b6
-||	or	.s2	b7, b31, b7
-	rotl	.m2	b8, b27, b5
-||	mpyu4	.m1x	a21, b16, a7:a6
-||	shl	.s2	b31, 8, b31
-||	stdw	.d1t1	a19:a18, *a23++[2]
-||	stdw	.d2t2	b7:b6, *+b23[1]
-	shl	.s1	a19, 8, a19
-||	stdw	.d1t2	b5:b4, *-a23[1]
-||	mpyu4	.m2x	b29, a9, b7:b6
-||	stdw	.d2t1	a5:a4, *b23++[2]
-	shl	.s2	b5, 8, b1
-	or	.l2	b6, b1, b4
-||	or	.s1	a6, a19, a4
-||	or	.l1	a7, a31, a5
-	or	.s1	a6, a19, a18
-||	or	.l1	a7, a31, a19
-||	or	.l2	b7, b31, b5
-	or	.l2	b6, b1, b6
-||	or	.s2	b7, b31, b7
-	stdw	.d1t1	a19:a18, *a23++[2]
-||	stdw	.d2t2	b7:b6, *+b23[1]
-	stdw	.d1t2	b5:b4, *-a23[1]
-||	stdw	.d2t1	a5:a4, *b23++[2]
+	ldndw	.d2t1	*b21++[1], a7:a6
+||	mpyu4	.m1	a16, a21, a5:a4
+||	rotl	.m2	b6, b25, b17
+||	or	.l1	a8, a31, a8
+	mpyu4	.m2x	b27, a17, b7:b6
+||	rotl	.m1	a4, a27, a31
+||	or	.l2	b16, b9, b4
+||	or	.s2	b17, b4, b5
+||	or	.l1	a9, a29, a9
+||	or	.d2	b5, b4, b9
+	rotl	.m2	b7, b25, b8
+||	or	.l1	a4, a31, a4
+||	or	.s1	a5, a29, a5
+||	stdw	.d1t2	b5:b4, *+a23[1]
+||	mpyu4	.m1	a6, a21, a9:a8
+||	stdw	.d2t1	a9:a8, *b19++[2]
+	shl	.s1	a7, 8, a29
+||	mpyu4	.m2	b7, b27, b17:b16
+||	stdw	.d1t1	a5:a4, *a23++[2]
+||	stdw	.d2t2	b9:b8, *-b19[1]
+	ldndw	.d2t2	*b23++[1], b7:b6
+||	mpyu4	.m1x	a21, b6, a5:a4
+||	shl	.s1	a31, 8, a31
+||	shl	.s2	b17, 8, b9
+	rotl	.m1	a5, a27, a7
+||	shl	.s2	b8, 8, b4
+||	mpyu4	.m2x	b27, a7, b5:b4
+||	or	.l2	b4, b9, b8
+	rotl	.m2	b6, b25, b17
+||	or	.l1	a8, a31, a8
+	rotl	.m1	a4, a27, a31
+||	or	.l2	b16, b9, b4
+||	or	.s2	b17, b4, b5
+||	or	.l1	a9, a29, a9
+||	or	.d2	b5, b4, b9
+	rotl	.m2	b7, b25, b8
+||	or	.l1	a4, a31, a4
+||	or	.s1	a5, a29, a5
+||	stdw	.d1t2	b5:b4, *+a23[1]
+||	mpyu4	.m1	a6, a21, a9:a8
+||	stdw	.d2t1	a9:a8, *b19++[2]
+	shl	.s1	a7, 8, a29
+||	mpyu4	.m2	b7, b27, b17:b16
+||	stdw	.d1t1	a5:a4, *a23++[2]
+||	stdw	.d2t2	b9:b8, *-b19[1]
+	mpyu4	.m1x	a21, b6, a5:a4
+||	shl	.s1	a31, 8, a31
+||	shl	.s2	b17, 8, b9
+	shl	.s2	b8, 8, b4
+||	or	.l2	b4, b9, b8
+	or	.l1	a8, a31, a8
+	or	.l2	b16, b9, b4
+||	or	.s2	b17, b4, b5
+||	or	.l1	a9, a29, a9
+||	or	.d2	b5, b4, b9
+	or	.l1	a4, a31, a4
+||	or	.s1	a5, a29, a5
+||	stdw	.d1t2	b5:b4, *+a23[1]
+||	stdw	.d2t1	a9:a8, *b19++[2]
+	stdw	.d1t1	a5:a4, *a23++[2]
+||	stdw	.d2t2	b9:b8, *-b19[1]
 .Ldone_k_rp_1:
 	ldw	.d2t2	*+b15[2], b2
 	nop	4
@@ -394,41 +388,41 @@ k_rp_1:
 	addk	.s2	8, b15
 	nop	1
 .Lflat_k_rp_1:		; n < 4
-	add	.l2	-2, b2, b21
+	add	.l1x	-2, b2, a19
 .Lfl_k_rp_1:
+	nop	1
+	ldndw	.d1t1	*a25++[1], a17:a16
+	nop	4
+	ldndw	.d2t1	*b21++[1], a7:a6
+||	mpyu4	.m1	a16, a21, a5:a4
+	mpyu4	.m2x	b27, a17, b7:b6
 	nop	2
-	ldndw	.d2t2	*b25++[1], b19:b18
-	nop	3
-	ldndw	.d1t1	*a25++[1], a9:a8
-	ldndw	.d1t2	*a27++[1], b17:b16
-||	mpyu4	.m1x	a21, b18, a17:a16
-	mpyu4	.m2	b19, b29, b9:b8
-	nop	2
-	mpyu4	.m1	a8, a21, a7:a6
-	rotl	.m1	a17, a29, a7
-||	mpyu4	.m2	b17, b29, b7:b6
-	rotl	.m2	b9, b27, b31
-	rotl	.m1	a16, a29, a19
-||	shl	.s1	a7, 8, a31
-	rotl	.m2	b8, b27, b5
-||	mpyu4	.m1x	a21, b16, a7:a6
-||	shl	.s2	b31, 8, b31
-	shl	.s1	a19, 8, a19
-||	mpyu4	.m2x	b29, a9, b7:b6
-	shl	.s2	b5, 8, b1
-	or	.l2	b6, b1, b4
-||	or	.s1	a6, a19, a4
-||	or	.l1	a7, a31, a5
-||	bdec	.s2	.Lfl_k_rp_1, b21
-	or	.s1	a6, a19, a18
-||	or	.l1	a7, a31, a19
-||	or	.l2	b7, b31, b5
-	or	.l2	b6, b1, b6
-||	or	.s2	b7, b31, b7
-	stdw	.d1t1	a19:a18, *a23++[2]
-||	stdw	.d2t2	b7:b6, *+b23[1]
-	stdw	.d1t2	b5:b4, *-a23[1]
-||	stdw	.d2t1	a5:a4, *b23++[2]
+	ldndw	.d2t2	*b23++[1], b7:b6
+	rotl	.m1	a5, a27, a7
+||	mpyu4	.m2x	b27, a7, b5:b4
+	rotl	.m2	b6, b25, b17
+	rotl	.m1	a4, a27, a31
+	rotl	.m2	b7, b25, b8
+||	mpyu4	.m1	a6, a21, a9:a8
+	shl	.s1	a7, 8, a29
+||	mpyu4	.m2	b7, b27, b17:b16
+	mpyu4	.m1x	a21, b6, a5:a4
+||	shl	.s1	a31, 8, a31
+||	shl	.s2	b17, 8, b9
+	shl	.s2	b8, 8, b4
+||	or	.l2	b4, b9, b8
+||	bdec	.s1	.Lfl_k_rp_1, a19
+	or	.l1	a8, a31, a8
+	or	.l2	b16, b9, b4
+||	or	.s2	b17, b4, b5
+||	or	.l1	a9, a29, a9
+||	or	.d2	b5, b4, b9
+	or	.l1	a4, a31, a4
+||	or	.s1	a5, a29, a5
+||	stdw	.d1t2	b5:b4, *+a23[1]
+||	stdw	.d2t1	a9:a8, *b19++[2]
+	stdw	.d1t1	a5:a4, *a23++[2]
+||	stdw	.d2t2	b9:b8, *-b19[1]
 	nop	1
 	b	.s2	.Ldone_k_rp_1
 	nop	5
@@ -449,180 +443,178 @@ k_rp_2:
 	mv	.s2	b4, b2
 ||	cmpgt	.l2	4, b4, b0
 ||	stw	.d2t1	a0, *+b15[2]
+	ldw	.d2t2	*+b1[0], b21
 	ldw	.d1t1	*+a0[0], a19
-	ldw	.d1t1	*+a0[1], a23
-||	ldw	.d2t2	*+b1[0], b19
-	ldw	.d1t1	*+a0[2], a25
-||	ldw	.d2t2	*+b1[1], b21
-	ldw	.d1t1	*+a0[4], a21
+||	ldw	.d2t2	*+b1[1], b23
+	ldw	.d1t1	*+a0[1], a21
 ||	ldw	.d2t2	*+b1[3], b25
-	ldw	.d1t1	*+a0[5], a27
-||	ldw	.d2t2	*+b1[6], b23
+	ldw	.d1t1	*+a0[2], a23
+||	ldw	.d2t2	*+b1[4], b19
+	ldw	.d1t1	*+a0[6], a25
+||	ldw	.d2t2	*+b1[5], b27
 ||	[b0]	b	.s2	.Lflat_k_rp_2
 	nop	4
-	add	.l1x	-5, b2, a29
-	nop	2
-	ldndw	.d2t1	*b25++[1], a5:a4
-||	nop
-||	nop
-||	nop
-||	nop
-||	nop
-||	nop
-||	nop
-	nop	2
-	ldndw	.d1t2	*a21++[1], b17:b16
-	ldndw	.d1t2	*a25++[1], b7:b6
+	add	.l1x	-5, b2, a27
 	nop	1
-	ldndw	.d2t1	*b25++[1], a5:a4
-	swap4	.l1	a5, a31
-	mpyu4	.m1x	a19, b16, a7:a6
-||	mpyu4	.m2	b17, b19, b5:b4
-||	swap4	.l1	a4, a5
-	ldndw	.d1t2	*a21++[1], b17:b16
-||	swap4	.l2	b7, b27
-	ldndw	.d1t2	*a25++[1], b7:b6
-||	swap4	.l2	b6, b27
-||	mpyu4	.m2	b27, b19, b9:b8
-||	mpyu4	.m1	a5, a19, a9:a8
+	ldndw	.d2t1	*b25++[1], a7:a6
+||	nop
+||	nop
+||	nop
+||	nop
+||	nop
+||	nop
+	nop	2
+	ldndw	.d1t2	*a23++[1], b17:b16
+	ldndw	.d2t1	*b19++[1], a9:a8
+	swap4	.l2x	a7, b31
+	ldndw	.d2t1	*b25++[1], a7:a6
+||	swap4	.l1	a6, a29
+	mpyu4	.m1	a29, a19, a5:a4
+||	mpyu4	.m2	b31, b21, b5:b4
 	nop	1
-	ldndw	.d2t1	*b25++[1], a5:a4
-||	mpyu4	.m1x	a19, b27, a17:a16
-||	mpyu4	.m2x	b19, a31, b5:b4
-	rotl	.m1	a7, a23, a3
-||	rotl	.m2	b5, b21, b17
-||	swap4	.l1	a5, a31
-	mpyu4	.m1x	a19, b16, a7:a6
-||	mpyu4	.m2	b17, b19, b5:b4
+	ldndw	.d1t2	*a23++[1], b17:b16
+||	mpyu4	.m1	a8, a19, a7:a6
+||	mpyu4	.m2x	b21, a9, b7:b6
+||	swap4	.l1x	b16, a9
+||	swap4	.l2	b17, b7
+	ldndw	.d2t1	*b19++[1], a9:a8
+	mpyu4	.m1	a9, a19, a5:a4
+||	mpyu4	.m2	b7, b21, b9:b8
+||	swap4	.l2x	a7, b31
+	ldndw	.d2t1	*b25++[1], a7:a6
+||	swap4	.l1	a6, a29
+	mpyu4	.m1	a29, a19, a5:a4
+||	shl	.s1	a5, 8, a17
+||	mpyu4	.m2	b31, b21, b5:b4
+||	shl	.s2	b4, 8, b29
+	rotl	.m1	a7, a21, a31
+||	rotl	.m2	b7, b23, b17
+||	shl	.s1	a4, 8, a29
+||	shl	.s2	b5, 8, b5
+	ldndw	.d1t2	*a23++[1], b17:b16
+||	mpyu4	.m1	a8, a19, a7:a6
+||	mpyu4	.m2x	b21, a9, b7:b6
+||	swap4	.l1x	b16, a9
+||	shl	.s1	a4, 8, a8
+||	swap4	.l2	b17, b7
 ||	shl	.s2	b9, 8, b9
-||	swap4	.l1	a4, a5
-||	shl	.s1	a8, 8, a7
-	ldndw	.d1t2	*a21++[1], b17:b16
-||	rotl	.m1	a6, a23, a1
-||	rotl	.m2	b4, b21, b4
-||	swap4	.l2	b7, b27
-||	shl	.s2	b8, 8, b7
-||	shl	.s1	a9, 8, a9
+	ldndw	.d2t1	*b19++[1], a9:a8
+||	rotl	.m1	a6, a21, a7
+||	rotl	.m2	b6, b23, b8
+||	shl	.s1	a5, 8, a3
+||	or	.s2	b17, b9, b17
+||	or	.l1	a31, a17, a17
+||	or	.l2	b17, b5, b9
 .Lloop_k_rp_2:
-	ldndw	.d1t2	*a25++[1], b7:b6
-||	swap4	.l2	b6, b27
-||	mpyu4	.m2	b27, b19, b9:b8
-||	or	.d2	b17, b9, b9
-||	mpyu4	.m1	a5, a19, a9:a8
-||	or	.l1	a3, a9, a9
-||	shl	.s2	b4, 8, b6
-||	bdec	.s1	.Lloop_k_rp_2, a29
-	shl	.s1	a16, 8, a16
-||	or	.d2	b4, b7, b8
-||	or	.l1	a1, a7, a8
-||	or	.l2	b4, b6, b6
-||	shl	.s2	b5, 8, b7
-	ldndw	.d2t1	*b25++[1], a5:a4
-||	mpyu4	.m1x	a19, b27, a17:a16
-||	or	.l1	a1, a16, a16
-||	shl	.s1	a17, 8, a31
-||	mpyu4	.m2x	b19, a31, b5:b4
-||	or	.l2	b17, b7, b7
-	rotl	.m1	a7, a23, a3
-||	rotl	.m2	b5, b21, b17
-||	or	.s1	a3, a31, a17
-||	stdw	.d1t2	b9:b8, *+a27[1]
-||	swap4	.l1	a5, a31
-||	stdw	.d2t1	a9:a8, *b23++[2]
-	mpyu4	.m1x	a19, b16, a7:a6
-||	mpyu4	.m2	b17, b19, b5:b4
-||	shl	.s2	b9, 8, b9
-||	stdw	.d1t1	a17:a16, *a27++[2]
-||	swap4	.l1	a4, a5
-||	shl	.s1	a8, 8, a7
-||	stdw	.d2t2	b7:b6, *-b23[1]
-	ldndw	.d1t2	*a21++[1], b17:b16
-||	rotl	.m1	a6, a23, a1
-||	rotl	.m2	b4, b21, b4
-||	swap4	.l2	b7, b27
+	mpyu4	.m1	a9, a19, a5:a4
+||	or	.l1	a31, a3, a9
+||	mpyu4	.m2	b7, b21, b9:b8
 ||	shl	.s2	b8, 8, b7
-||	shl	.s1	a9, 8, a9
+||	swap4	.l2x	a7, b31
+||	bdec	.s1	.Lloop_k_rp_2, a27
+	ldndw	.d2t1	*b25++[1], a7:a6
+||	or	.d1	a7, a8, a8
+||	or	.l2	b8, b7, b16
+||	swap4	.l1	a6, a29
+||	or	.s1	a7, a29, a16
+||	or	.s2	b8, b29, b8
+	stdw	.d2t2	b17:b16, *+b27[1]
+||	mpyu4	.m1	a29, a19, a5:a4
+||	shl	.s1	a5, 8, a17
+||	mpyu4	.m2	b31, b21, b5:b4
+||	shl	.s2	b4, 8, b29
+||	stdw	.d1t1	a17:a16, *a25++[2]
+	rotl	.m1	a7, a21, a31
+||	rotl	.m2	b7, b23, b17
+||	stdw	.d2t1	a9:a8, *b27++[2]
+||	shl	.s1	a4, 8, a29
+||	shl	.s2	b5, 8, b5
+||	stdw	.d1t2	b9:b8, *-a25[1]
+	ldndw	.d1t2	*a23++[1], b17:b16
+||	mpyu4	.m1	a8, a19, a7:a6
+||	mpyu4	.m2x	b21, a9, b7:b6
+||	swap4	.l1x	b16, a9
+||	shl	.s1	a4, 8, a8
+||	swap4	.l2	b17, b7
+||	shl	.s2	b9, 8, b9
+	ldndw	.d2t1	*b19++[1], a9:a8
+||	rotl	.m1	a6, a21, a7
+||	rotl	.m2	b6, b23, b8
+||	shl	.s1	a5, 8, a3
+||	or	.s2	b17, b9, b17
+||	or	.l1	a31, a17, a17
+||	or	.l2	b17, b5, b9
 ; epilog
-	ldndw	.d1t2	*a25++[1], b7:b6
-||	swap4	.l2	b6, b27
-||	mpyu4	.m2	b27, b19, b9:b8
-||	or	.d2	b17, b9, b9
-||	mpyu4	.m1	a5, a19, a9:a8
-||	or	.l1	a3, a9, a9
-||	shl	.s2	b4, 8, b6
-	shl	.s1	a16, 8, a16
-||	or	.d2	b4, b7, b8
-||	or	.l1	a1, a7, a8
-||	or	.l2	b4, b6, b6
-||	shl	.s2	b5, 8, b7
-	mpyu4	.m1x	a19, b27, a17:a16
-||	or	.l1	a1, a16, a16
-||	shl	.s1	a17, 8, a31
-||	mpyu4	.m2x	b19, a31, b5:b4
-||	or	.l2	b17, b7, b7
-	rotl	.m1	a7, a23, a3
-||	rotl	.m2	b5, b21, b17
-||	or	.s1	a3, a31, a17
-||	stdw	.d1t2	b9:b8, *+a27[1]
-||	swap4	.l1	a5, a31
-||	stdw	.d2t1	a9:a8, *b23++[2]
-	mpyu4	.m1x	a19, b16, a7:a6
-||	mpyu4	.m2	b17, b19, b5:b4
+	mpyu4	.m1	a9, a19, a5:a4
+||	or	.l1	a31, a3, a9
+||	mpyu4	.m2	b7, b21, b9:b8
+||	shl	.s2	b8, 8, b7
+||	swap4	.l2x	a7, b31
+	or	.d1	a7, a8, a8
+||	or	.l2	b8, b7, b16
+||	swap4	.l1	a6, a29
+||	or	.s1	a7, a29, a16
+||	or	.s2	b8, b29, b8
+	stdw	.d2t2	b17:b16, *+b27[1]
+||	mpyu4	.m1	a29, a19, a5:a4
+||	shl	.s1	a5, 8, a17
+||	mpyu4	.m2	b31, b21, b5:b4
+||	shl	.s2	b4, 8, b29
+||	stdw	.d1t1	a17:a16, *a25++[2]
+	rotl	.m1	a7, a21, a31
+||	rotl	.m2	b7, b23, b17
+||	stdw	.d2t1	a9:a8, *b27++[2]
+||	shl	.s1	a4, 8, a29
+||	shl	.s2	b5, 8, b5
+||	stdw	.d1t2	b9:b8, *-a25[1]
+	mpyu4	.m1	a8, a19, a7:a6
+||	mpyu4	.m2x	b21, a9, b7:b6
+||	swap4	.l1x	b16, a9
+||	shl	.s1	a4, 8, a8
+||	swap4	.l2	b17, b7
 ||	shl	.s2	b9, 8, b9
-||	stdw	.d1t1	a17:a16, *a27++[2]
-||	swap4	.l1	a4, a5
-||	shl	.s1	a8, 8, a7
-||	stdw	.d2t2	b7:b6, *-b23[1]
-	rotl	.m1	a6, a23, a1
-||	rotl	.m2	b4, b21, b4
-||	swap4	.l2	b7, b27
+	rotl	.m1	a6, a21, a7
+||	rotl	.m2	b6, b23, b8
+||	shl	.s1	a5, 8, a3
+||	or	.s2	b17, b9, b17
+||	or	.l1	a31, a17, a17
+||	or	.l2	b17, b5, b9
+	mpyu4	.m1	a9, a19, a5:a4
+||	or	.l1	a31, a3, a9
+||	mpyu4	.m2	b7, b21, b9:b8
 ||	shl	.s2	b8, 8, b7
-||	shl	.s1	a9, 8, a9
-	swap4	.l2	b6, b27
-||	mpyu4	.m2	b27, b19, b9:b8
-||	or	.d2	b17, b9, b9
-||	mpyu4	.m1	a5, a19, a9:a8
-||	or	.l1	a3, a9, a9
-||	shl	.s2	b4, 8, b6
-	shl	.s1	a16, 8, a16
-||	or	.d2	b4, b7, b8
-||	or	.l1	a1, a7, a8
-||	or	.l2	b4, b6, b6
-||	shl	.s2	b5, 8, b7
-	mpyu4	.m1x	a19, b27, a17:a16
-||	or	.l1	a1, a16, a16
-||	shl	.s1	a17, 8, a31
-||	mpyu4	.m2x	b19, a31, b5:b4
-||	or	.l2	b17, b7, b7
-	rotl	.m1	a7, a23, a3
-||	rotl	.m2	b5, b21, b17
-||	or	.s1	a3, a31, a17
-||	stdw	.d1t2	b9:b8, *+a27[1]
-||	stdw	.d2t1	a9:a8, *b23++[2]
-	shl	.s2	b9, 8, b9
-||	stdw	.d1t1	a17:a16, *a27++[2]
-||	shl	.s1	a8, 8, a7
-||	stdw	.d2t2	b7:b6, *-b23[1]
-	rotl	.m1	a6, a23, a1
-||	rotl	.m2	b4, b21, b4
+	or	.d1	a7, a8, a8
+||	or	.l2	b8, b7, b16
+||	or	.s1	a7, a29, a16
+||	or	.s2	b8, b29, b8
+	stdw	.d2t2	b17:b16, *+b27[1]
+||	shl	.s1	a5, 8, a17
+||	shl	.s2	b4, 8, b29
+||	stdw	.d1t1	a17:a16, *a25++[2]
+	rotl	.m1	a7, a21, a31
+||	rotl	.m2	b7, b23, b17
+||	stdw	.d2t1	a9:a8, *b27++[2]
+||	shl	.s1	a4, 8, a29
+||	shl	.s2	b5, 8, b5
+||	stdw	.d1t2	b9:b8, *-a25[1]
+	shl	.s1	a4, 8, a8
+||	shl	.s2	b9, 8, b9
+	rotl	.m1	a6, a21, a7
+||	rotl	.m2	b6, b23, b8
+||	shl	.s1	a5, 8, a3
+||	or	.s2	b17, b9, b17
+||	or	.l1	a31, a17, a17
+||	or	.l2	b17, b5, b9
+	or	.l1	a31, a3, a9
 ||	shl	.s2	b8, 8, b7
-||	shl	.s1	a9, 8, a9
-	or	.d2	b17, b9, b9
-||	or	.l1	a3, a9, a9
-||	shl	.s2	b4, 8, b6
-	shl	.s1	a16, 8, a16
-||	or	.d2	b4, b7, b8
-||	or	.l1	a1, a7, a8
-||	or	.l2	b4, b6, b6
-||	shl	.s2	b5, 8, b7
-	or	.l1	a1, a16, a16
-||	shl	.s1	a17, 8, a31
-||	or	.l2	b17, b7, b7
-	or	.s1	a3, a31, a17
-||	stdw	.d1t2	b9:b8, *+a27[1]
-||	stdw	.d2t1	a9:a8, *b23++[2]
-	stdw	.d1t1	a17:a16, *a27++[2]
-||	stdw	.d2t2	b7:b6, *-b23[1]
+	or	.d1	a7, a8, a8
+||	or	.l2	b8, b7, b16
+||	or	.s1	a7, a29, a16
+||	or	.s2	b8, b29, b8
+	stdw	.d2t2	b17:b16, *+b27[1]
+||	stdw	.d1t1	a17:a16, *a25++[2]
+	stdw	.d2t1	a9:a8, *b27++[2]
+||	stdw	.d1t2	b9:b8, *-a25[1]
 .Ldone_k_rp_2:
 	ldw	.d2t2	*+b15[2], b2
 	nop	4
@@ -634,55 +626,56 @@ k_rp_2:
 	addk	.s2	8, b15
 	nop	1
 .Lflat_k_rp_2:		; n < 4
-	add	.l1x	-2, b2, a29
+	add	.l1x	-2, b2, a27
 .Lfl_k_rp_2:
-	nop	2
-	ldndw	.d2t1	*b25++[1], a5:a4
-	nop	2
-	ldndw	.d1t2	*a21++[1], b17:b16
-	ldndw	.d1t2	*a25++[1], b7:b6
-	nop	2
-	swap4	.l1	a5, a31
-	mpyu4	.m1x	a19, b16, a7:a6
-||	mpyu4	.m2	b17, b19, b5:b4
-||	swap4	.l1	a4, a5
-	swap4	.l2	b7, b27
-	swap4	.l2	b6, b27
-||	mpyu4	.m2	b27, b19, b9:b8
-||	mpyu4	.m1	a5, a19, a9:a8
 	nop	1
-	mpyu4	.m1x	a19, b27, a17:a16
-||	mpyu4	.m2x	b19, a31, b5:b4
-	rotl	.m1	a7, a23, a3
-||	rotl	.m2	b5, b21, b17
-	shl	.s2	b9, 8, b9
-||	shl	.s1	a8, 8, a7
-	rotl	.m1	a6, a23, a1
-||	rotl	.m2	b4, b21, b4
+	ldndw	.d2t1	*b25++[1], a7:a6
+	nop	2
+	ldndw	.d1t2	*a23++[1], b17:b16
+	ldndw	.d2t1	*b19++[1], a9:a8
+	swap4	.l2x	a7, b31
+	swap4	.l1	a6, a29
+	mpyu4	.m1	a29, a19, a5:a4
+||	mpyu4	.m2	b31, b21, b5:b4
+	nop	1
+	mpyu4	.m1	a8, a19, a7:a6
+||	mpyu4	.m2x	b21, a9, b7:b6
+||	swap4	.l1x	b16, a9
+||	swap4	.l2	b17, b7
+	nop	1
+	mpyu4	.m1	a9, a19, a5:a4
+||	mpyu4	.m2	b7, b21, b9:b8
+	nop	1
+	shl	.s1	a5, 8, a17
+||	shl	.s2	b4, 8, b29
+	rotl	.m1	a7, a21, a31
+||	rotl	.m2	b7, b23, b17
+||	shl	.s1	a4, 8, a29
+||	shl	.s2	b5, 8, b5
+	shl	.s1	a4, 8, a8
+||	shl	.s2	b9, 8, b9
+	rotl	.m1	a6, a21, a7
+||	rotl	.m2	b6, b23, b8
+||	shl	.s1	a5, 8, a3
+||	or	.s2	b17, b9, b17
+||	or	.l1	a31, a17, a17
+||	or	.l2	b17, b5, b9
+	or	.l1	a31, a3, a9
 ||	shl	.s2	b8, 8, b7
-||	shl	.s1	a9, 8, a9
-	or	.d2	b17, b9, b9
-||	or	.l1	a3, a9, a9
-||	shl	.s2	b4, 8, b6
-||	bdec	.s1	.Lfl_k_rp_2, a29
-	shl	.s1	a16, 8, a16
-||	or	.d2	b4, b7, b8
-||	or	.l1	a1, a7, a8
-||	or	.l2	b4, b6, b6
-||	shl	.s2	b5, 8, b7
-	or	.l1	a1, a16, a16
-||	shl	.s1	a17, 8, a31
-||	or	.l2	b17, b7, b7
-	or	.s1	a3, a31, a17
-||	stdw	.d1t2	b9:b8, *+a27[1]
-||	stdw	.d2t1	a9:a8, *b23++[2]
-	stdw	.d1t1	a17:a16, *a27++[2]
-||	stdw	.d2t2	b7:b6, *-b23[1]
-	nop	1
+||	bdec	.s1	.Lfl_k_rp_2, a27
+	or	.d1	a7, a8, a8
+||	or	.l2	b8, b7, b16
+||	or	.s1	a7, a29, a16
+||	or	.s2	b8, b29, b8
+	stdw	.d2t2	b17:b16, *+b27[1]
+||	stdw	.d1t1	a17:a16, *a25++[2]
+	stdw	.d2t1	a9:a8, *b27++[2]
+||	stdw	.d1t2	b9:b8, *-a25[1]
+	nop	2
 	b	.s2	.Ldone_k_rp_2
 	nop	5
 
-; k_rp_3: 34 instructions, 6 cycles per iteration (the units allow 5), 5 iterations overlap
+; k_rp_3: 34 instructions, 6 cycles per iteration (the units allow 5), 4 iterations overlap
 ;   k: one rc pa pb pc qa qb
 	.global	k_rp_3
 	.section .text.k_rp_3,"ax",@progbits
@@ -696,194 +689,164 @@ k_rp_3:
 	mvc	.s2	b5, csr
 ||	stw	.d2t2	b2, *+b15[1]
 	mv	.s2	b4, b2
-||	cmpgt	.l2	5, b4, b0
+||	cmpgt	.l2	4, b4, b0
 ||	stw	.d2t1	a0, *+b15[2]
-	ldw	.d2t2	*+b1[0], b27
-	ldw	.d1t1	*+a0[0], a21
+	ldw	.d1t1	*+a0[0], a17
+	ldw	.d1t1	*+a0[1], a25
+||	ldw	.d2t2	*+b1[0], b27
+	ldw	.d1t1	*+a0[2], a23
 ||	ldw	.d2t2	*+b1[1], b25
-	ldw	.d1t1	*+a0[1], a27
-||	ldw	.d2t2	*+b1[3], b23
-	ldw	.d1t1	*+a0[2], a25
-||	ldw	.d2t2	*+b1[4], b21
-	ldw	.d1t1	*+a0[5], a23
-||	ldw	.d2t2	*+b1[6], b19
+	ldw	.d1t1	*+a0[3], a21
+||	ldw	.d2t2	*+b1[4], b23
+	ldw	.d1t1	*+a0[6], a19
+||	ldw	.d2t2	*+b1[5], b21
 ||	[b0]	b	.s2	.Lflat_k_rp_3
 	nop	4
-	add	.l1x	-6, b2, a19
-	nop	5
-	ldndw	.d2t2	*b21++[1], b17:b16
+	add	.l2	-5, b2, b17
+	nop	2
+	ldndw	.d2t1	*b23++[1], a7:a6
 ||	nop
+||	nop
+||	nop
+||	nop
+||	nop
+	nop	2
+	ldndw	.d1t1	*a23++[1], a5:a4
+	ldndw	.d1t2	*a21++[1], b9:b8
 	nop	1
-	ldndw	.d1t1	*a25++[1], a7:a6
-	ldndw	.d2t2	*b23++[1], b7:b6
+	ldndw	.d2t1	*b23++[1], a7:a6
+||	mpyu4	.m2x	b27, a6, b5:b4
+||	mpyu4	.m1	a7, a17, a5:a4
 	nop	1
-	mpyu4	.m1x	a21, b16, a9:a8
-||	mpyu4	.m2	b17, b27, b5:b4
-	ldndw	.d2t2	*b21++[1], b17:b16
-	nop	1
-	ldndw	.d1t1	*a25++[1], a7:a6
-||	swap4	.l1	a6, a31
-||	swap4	.l2	b7, b17
-	ldndw	.d2t2	*b23++[1], b7:b6
-||	mpyu4	.m1	a31, a21, a5:a4
-||	mpyu4	.m2	b17, b27, b9:b8
-	rotl	.m1	a8, a27, a5
-||	rotl	.m2	b5, b25, b7
-||	swap4	.l1	a7, a31
-	mpyu4	.m1x	a21, b16, a9:a8
-||	mpyu4	.m2	b17, b27, b5:b4
-	ldndw	.d2t2	*b21++[1], b17:b16
-||	rotl	.m1	a9, a27, a17
-||	rotl	.m2	b4, b25, b17
+	swap4	.l2x	a4, b19
+||	swap4	.l1	a5, a9
+	ldndw	.d1t1	*a23++[1], a5:a4
+||	swap4	.l2	b8, b1
+	ldndw	.d1t2	*a21++[1], b9:b8
+||	mpyu4	.m1	a9, a17, a7:a6
+||	mpyu4	.m2	b1, b27, b7:b6
+	rotl	.m2	b5, b25, b29
+||	rotl	.m1	a4, a25, a27
+||	swap4	.l2	b9, b9
+	ldndw	.d2t1	*b23++[1], a7:a6
+||	mpyu4	.m2x	b27, a6, b5:b4
+||	mpyu4	.m1	a7, a17, a5:a4
+	rotl	.m2	b4, b25, b31
+||	rotl	.m1	a5, a25, a5
+||	shl	.s2	b29, 8, b29
+||	shl	.s1	a27, 8, a27
+	swap4	.l2x	a4, b19
+||	mpyu4	.m2	b19, b27, b7:b6
+||	swap4	.l1	a5, a9
+||	or	.s2	b7, b29, b7
+||	mpyu4	.m1x	a17, b9, a9:a8
+	ldndw	.d1t1	*a23++[1], a5:a4
+||	shl	.s2	b31, 8, b31
+||	or	.l1	a6, a27, a8
 ||	shl	.s1	a5, 8, a29
-||	swap4	.l1x	b6, a9
-	mpyu4	.m2x	b27, a31, b9:b8
-||	shl	.s2	b7, 8, b29
-||	mpyu4	.m1	a9, a21, a5:a4
-	ldndw	.d1t1	*a25++[1], a7:a6
-||	swap4	.l1	a6, a31
-||	shl	.s1	a17, 8, a17
-||	shl	.s2	b17, 8, b7
-||	swap4	.l2	b7, b17
-||	or	.d2	b9, b29, b9
-	ldndw	.d2t2	*b23++[1], b7:b6
-||	mpyu4	.m1	a31, a21, a5:a4
-||	or	.s1	a4, a29, a4
-||	or	.l1	a5, a17, a5
-||	mpyu4	.m2	b17, b27, b9:b8
-||	or	.l2	b8, b7, b8
-	rotl	.m1	a8, a27, a5
-||	rotl	.m2	b5, b25, b7
-||	swap4	.l1	a7, a31
-||	stdw	.d1t1	a5:a4, *a23++[2]
-||	stdw	.d2t2	b9:b8, *+b19[1]
-	mpyu4	.m1x	a21, b16, a9:a8
-||	mpyu4	.m2	b17, b27, b5:b4
-||	or	.s2	b8, b7, b16
-||	or	.l2	b9, b29, b17
-||	or	.l1	a4, a29, a16
-||	or	.s1	a5, a17, a17
-	ldndw	.d2t2	*b21++[1], b17:b16
-||	rotl	.m1	a9, a27, a17
-||	rotl	.m2	b4, b25, b17
-||	shl	.s1	a5, 8, a29
-||	swap4	.l1x	b6, a9
+||	swap4	.l2	b8, b1
 .Lloop_k_rp_3:
-	mpyu4	.m2x	b27, a31, b9:b8
-||	shl	.s2	b7, 8, b29
-||	stdw	.d1t2	b17:b16, *-a23[1]
-||	mpyu4	.m1	a9, a21, a5:a4
-||	stdw	.d2t1	a17:a16, *b19++[2]
-||	bdec	.s1	.Lloop_k_rp_3, a19
-	ldndw	.d1t1	*a25++[1], a7:a6
-||	swap4	.l1	a6, a31
-||	shl	.s1	a17, 8, a17
-||	shl	.s2	b17, 8, b7
-||	swap4	.l2	b7, b17
-||	or	.d2	b9, b29, b9
-	ldndw	.d2t2	*b23++[1], b7:b6
-||	mpyu4	.m1	a31, a21, a5:a4
-||	or	.s1	a4, a29, a4
-||	or	.l1	a5, a17, a5
-||	mpyu4	.m2	b17, b27, b9:b8
-||	or	.l2	b8, b7, b8
-	rotl	.m1	a8, a27, a5
-||	rotl	.m2	b5, b25, b7
-||	swap4	.l1	a7, a31
-||	stdw	.d1t1	a5:a4, *a23++[2]
-||	stdw	.d2t2	b9:b8, *+b19[1]
-	mpyu4	.m1x	a21, b16, a9:a8
-||	mpyu4	.m2	b17, b27, b5:b4
-||	or	.s2	b8, b7, b16
-||	or	.l2	b9, b29, b17
-||	or	.l1	a4, a29, a16
-||	or	.s1	a5, a17, a17
-	ldndw	.d2t2	*b21++[1], b17:b16
-||	rotl	.m1	a9, a27, a17
-||	rotl	.m2	b4, b25, b17
+	ldndw	.d1t2	*a21++[1], b9:b8
+||	mpyu4	.m1	a9, a17, a7:a6
+||	or	.l1	a7, a29, a9
+||	mpyu4	.m2	b1, b27, b7:b6
+||	or	.l2	b6, b31, b6
+||	bdec	.s2	.Lloop_k_rp_3, b17
+	rotl	.m2	b5, b25, b29
+||	rotl	.m1	a4, a25, a27
+||	stdw	.d2t1	a9:a8, *+b21[1]
+||	swap4	.l2	b9, b9
+||	stdw	.d1t2	b7:b6, *a19++[2]
+	ldndw	.d2t1	*b23++[1], a7:a6
+||	mpyu4	.m2x	b27, a6, b5:b4
+||	mpyu4	.m1	a7, a17, a5:a4
+||	or	.l2	b6, b31, b6
+||	or	.s2	b7, b29, b7
+||	or	.l1	a8, a27, a6
+||	or	.s1	a9, a29, a7
+	rotl	.m2	b4, b25, b31
+||	rotl	.m1	a5, a25, a5
+||	shl	.s2	b29, 8, b29
+||	shl	.s1	a27, 8, a27
+||	stdw	.d2t2	b7:b6, *b21++[2]
+||	stdw	.d1t1	a7:a6, *-a19[1]
+	swap4	.l2x	a4, b19
+||	mpyu4	.m2	b19, b27, b7:b6
+||	swap4	.l1	a5, a9
+||	or	.s2	b7, b29, b7
+||	mpyu4	.m1x	a17, b9, a9:a8
+	ldndw	.d1t1	*a23++[1], a5:a4
+||	shl	.s2	b31, 8, b31
+||	or	.l1	a6, a27, a8
 ||	shl	.s1	a5, 8, a29
-||	swap4	.l1x	b6, a9
+||	swap4	.l2	b8, b1
 ; epilog
-	mpyu4	.m2x	b27, a31, b9:b8
-||	shl	.s2	b7, 8, b29
-||	stdw	.d1t2	b17:b16, *-a23[1]
-||	mpyu4	.m1	a9, a21, a5:a4
-||	stdw	.d2t1	a17:a16, *b19++[2]
-	ldndw	.d1t1	*a25++[1], a7:a6
-||	swap4	.l1	a6, a31
-||	shl	.s1	a17, 8, a17
-||	shl	.s2	b17, 8, b7
-||	swap4	.l2	b7, b17
-||	or	.d2	b9, b29, b9
-	ldndw	.d2t2	*b23++[1], b7:b6
-||	mpyu4	.m1	a31, a21, a5:a4
-||	or	.s1	a4, a29, a4
-||	or	.l1	a5, a17, a5
-||	mpyu4	.m2	b17, b27, b9:b8
-||	or	.l2	b8, b7, b8
-	rotl	.m1	a8, a27, a5
-||	rotl	.m2	b5, b25, b7
-||	swap4	.l1	a7, a31
-||	stdw	.d1t1	a5:a4, *a23++[2]
-||	stdw	.d2t2	b9:b8, *+b19[1]
-	mpyu4	.m1x	a21, b16, a9:a8
-||	mpyu4	.m2	b17, b27, b5:b4
-||	or	.s2	b8, b7, b16
-||	or	.l2	b9, b29, b17
-||	or	.l1	a4, a29, a16
-||	or	.s1	a5, a17, a17
-	rotl	.m1	a9, a27, a17
-||	rotl	.m2	b4, b25, b17
+	ldndw	.d1t2	*a21++[1], b9:b8
+||	mpyu4	.m1	a9, a17, a7:a6
+||	or	.l1	a7, a29, a9
+||	mpyu4	.m2	b1, b27, b7:b6
+||	or	.l2	b6, b31, b6
+	rotl	.m2	b5, b25, b29
+||	rotl	.m1	a4, a25, a27
+||	stdw	.d2t1	a9:a8, *+b21[1]
+||	swap4	.l2	b9, b9
+||	stdw	.d1t2	b7:b6, *a19++[2]
+	mpyu4	.m2x	b27, a6, b5:b4
+||	mpyu4	.m1	a7, a17, a5:a4
+||	or	.l2	b6, b31, b6
+||	or	.s2	b7, b29, b7
+||	or	.l1	a8, a27, a6
+||	or	.s1	a9, a29, a7
+	rotl	.m2	b4, b25, b31
+||	rotl	.m1	a5, a25, a5
+||	shl	.s2	b29, 8, b29
+||	shl	.s1	a27, 8, a27
+||	stdw	.d2t2	b7:b6, *b21++[2]
+||	stdw	.d1t1	a7:a6, *-a19[1]
+	swap4	.l2x	a4, b19
+||	mpyu4	.m2	b19, b27, b7:b6
+||	swap4	.l1	a5, a9
+||	or	.s2	b7, b29, b7
+||	mpyu4	.m1x	a17, b9, a9:a8
+	shl	.s2	b31, 8, b31
+||	or	.l1	a6, a27, a8
 ||	shl	.s1	a5, 8, a29
-||	swap4	.l1x	b6, a9
-	mpyu4	.m2x	b27, a31, b9:b8
-||	shl	.s2	b7, 8, b29
-||	stdw	.d1t2	b17:b16, *-a23[1]
-||	mpyu4	.m1	a9, a21, a5:a4
-||	stdw	.d2t1	a17:a16, *b19++[2]
-	swap4	.l1	a6, a31
-||	shl	.s1	a17, 8, a17
-||	shl	.s2	b17, 8, b7
-||	swap4	.l2	b7, b17
-||	or	.d2	b9, b29, b9
-	mpyu4	.m1	a31, a21, a5:a4
-||	or	.s1	a4, a29, a4
-||	or	.l1	a5, a17, a5
-||	mpyu4	.m2	b17, b27, b9:b8
-||	or	.l2	b8, b7, b8
-	rotl	.m1	a8, a27, a5
-||	rotl	.m2	b5, b25, b7
-||	swap4	.l1	a7, a31
-||	stdw	.d1t1	a5:a4, *a23++[2]
-||	stdw	.d2t2	b9:b8, *+b19[1]
-	or	.s2	b8, b7, b16
-||	or	.l2	b9, b29, b17
-||	or	.l1	a4, a29, a16
-||	or	.s1	a5, a17, a17
-	rotl	.m1	a9, a27, a17
-||	rotl	.m2	b4, b25, b17
+||	swap4	.l2	b8, b1
+	mpyu4	.m1	a9, a17, a7:a6
+||	or	.l1	a7, a29, a9
+||	mpyu4	.m2	b1, b27, b7:b6
+||	or	.l2	b6, b31, b6
+	rotl	.m2	b5, b25, b29
+||	rotl	.m1	a4, a25, a27
+||	stdw	.d2t1	a9:a8, *+b21[1]
+||	swap4	.l2	b9, b9
+||	stdw	.d1t2	b7:b6, *a19++[2]
+	or	.l2	b6, b31, b6
+||	or	.s2	b7, b29, b7
+||	or	.l1	a8, a27, a6
+||	or	.s1	a9, a29, a7
+	rotl	.m2	b4, b25, b31
+||	rotl	.m1	a5, a25, a5
+||	shl	.s2	b29, 8, b29
+||	shl	.s1	a27, 8, a27
+||	stdw	.d2t2	b7:b6, *b21++[2]
+||	stdw	.d1t1	a7:a6, *-a19[1]
+	mpyu4	.m2	b19, b27, b7:b6
+||	or	.s2	b7, b29, b7
+||	mpyu4	.m1x	a17, b9, a9:a8
+	shl	.s2	b31, 8, b31
+||	or	.l1	a6, a27, a8
 ||	shl	.s1	a5, 8, a29
-||	swap4	.l1x	b6, a9
-	mpyu4	.m2x	b27, a31, b9:b8
-||	shl	.s2	b7, 8, b29
-||	stdw	.d1t2	b17:b16, *-a23[1]
-||	mpyu4	.m1	a9, a21, a5:a4
-||	stdw	.d2t1	a17:a16, *b19++[2]
-	shl	.s1	a17, 8, a17
-||	shl	.s2	b17, 8, b7
-||	or	.d2	b9, b29, b9
-	or	.s1	a4, a29, a4
-||	or	.l1	a5, a17, a5
-||	or	.l2	b8, b7, b8
-	stdw	.d1t1	a5:a4, *a23++[2]
-||	stdw	.d2t2	b9:b8, *+b19[1]
-	or	.s2	b8, b7, b16
-||	or	.l2	b9, b29, b17
-||	or	.l1	a4, a29, a16
-||	or	.s1	a5, a17, a17
-	nop	1
-	stdw	.d1t2	b17:b16, *-a23[1]
-||	stdw	.d2t1	a17:a16, *b19++[2]
+	or	.l1	a7, a29, a9
+||	or	.l2	b6, b31, b6
+	stdw	.d2t1	a9:a8, *+b21[1]
+||	stdw	.d1t2	b7:b6, *a19++[2]
+	or	.l2	b6, b31, b6
+||	or	.s2	b7, b29, b7
+||	or	.l1	a8, a27, a6
+||	or	.s1	a9, a29, a7
+	stdw	.d2t2	b7:b6, *b21++[2]
+||	stdw	.d1t1	a7:a6, *-a19[1]
 .Ldone_k_rp_3:
 	ldw	.d2t2	*+b15[2], b2
 	nop	4
@@ -894,49 +857,48 @@ k_rp_3:
 	mvc	.s2	b2, csr
 	addk	.s2	8, b15
 	nop	1
-.Lflat_k_rp_3:		; n < 5
-	add	.l1x	-2, b2, a19
+.Lflat_k_rp_3:		; n < 4
+	add	.l2	-2, b2, b17
 .Lfl_k_rp_3:
-	nop	5
-	ldndw	.d2t2	*b21++[1], b17:b16
-	nop	1
-	ldndw	.d1t1	*a25++[1], a7:a6
-	ldndw	.d2t2	*b23++[1], b7:b6
-	nop	1
-	mpyu4	.m1x	a21, b16, a9:a8
-||	mpyu4	.m2	b17, b27, b5:b4
 	nop	2
-	swap4	.l1	a6, a31
-||	swap4	.l2	b7, b17
-	mpyu4	.m1	a31, a21, a5:a4
-||	mpyu4	.m2	b17, b27, b9:b8
-	rotl	.m1	a8, a27, a5
-||	rotl	.m2	b5, b25, b7
-||	swap4	.l1	a7, a31
+	ldndw	.d2t1	*b23++[1], a7:a6
+	nop	2
+	ldndw	.d1t1	*a23++[1], a5:a4
+	ldndw	.d1t2	*a21++[1], b9:b8
 	nop	1
-	rotl	.m1	a9, a27, a17
-||	rotl	.m2	b4, b25, b17
+	mpyu4	.m2x	b27, a6, b5:b4
+||	mpyu4	.m1	a7, a17, a5:a4
+	nop	1
+	swap4	.l2x	a4, b19
+||	swap4	.l1	a5, a9
+	swap4	.l2	b8, b1
+	mpyu4	.m1	a9, a17, a7:a6
+||	mpyu4	.m2	b1, b27, b7:b6
+	rotl	.m2	b5, b25, b29
+||	rotl	.m1	a4, a25, a27
+||	swap4	.l2	b9, b9
+	nop	1
+	rotl	.m2	b4, b25, b31
+||	rotl	.m1	a5, a25, a5
+||	shl	.s2	b29, 8, b29
+||	shl	.s1	a27, 8, a27
+	mpyu4	.m2	b19, b27, b7:b6
+||	or	.s2	b7, b29, b7
+||	mpyu4	.m1x	a17, b9, a9:a8
+	shl	.s2	b31, 8, b31
+||	or	.l1	a6, a27, a8
 ||	shl	.s1	a5, 8, a29
-||	swap4	.l1x	b6, a9
-	mpyu4	.m2x	b27, a31, b9:b8
-||	shl	.s2	b7, 8, b29
-||	mpyu4	.m1	a9, a21, a5:a4
-	shl	.s1	a17, 8, a17
-||	shl	.s2	b17, 8, b7
-||	or	.d2	b9, b29, b9
-	or	.s1	a4, a29, a4
-||	or	.l1	a5, a17, a5
-||	or	.l2	b8, b7, b8
-	stdw	.d1t1	a5:a4, *a23++[2]
-||	stdw	.d2t2	b9:b8, *+b19[1]
-||	bdec	.s1	.Lfl_k_rp_3, a19
-	or	.s2	b8, b7, b16
-||	or	.l2	b9, b29, b17
-||	or	.l1	a4, a29, a16
-||	or	.s1	a5, a17, a17
-	nop	1
-	stdw	.d1t2	b17:b16, *-a23[1]
-||	stdw	.d2t1	a17:a16, *b19++[2]
+	or	.l1	a7, a29, a9
+||	or	.l2	b6, b31, b6
+||	bdec	.s2	.Lfl_k_rp_3, b17
+	stdw	.d2t1	a9:a8, *+b21[1]
+||	stdw	.d1t2	b7:b6, *a19++[2]
+	or	.l2	b6, b31, b6
+||	or	.s2	b7, b29, b7
+||	or	.l1	a8, a27, a6
+||	or	.s1	a9, a29, a7
+	stdw	.d2t2	b7:b6, *b21++[2]
+||	stdw	.d1t1	a7:a6, *-a19[1]
 	nop	2
 	b	.s2	.Ldone_k_rp_3
 	nop	5
@@ -5472,481 +5434,485 @@ k_gx_1:
 	stw	.d2t1	a13, *+b15[5]
 	stw	.d2t1	a15, *+b15[6]
 	stw	.d2t2	b3, *+b15[7]
-	stw	.d2t2	b11, *+b15[8]
-	stw	.d2t2	b13, *+b15[9]
-	ldw	.d1t1	*+a0[1], a1
+	stw	.d2t2	b10, *+b15[8]
+	stw	.d2t2	b11, *+b15[9]
+	stw	.d2t2	b13, *+b15[10]
+	ldw	.d1t1	*+a0[0], a3
+	ldw	.d1t1	*+a0[1], a31
 	ldw	.d1t1	*+a0[2], a18
-||	ldw	.d2t2	*+b1[0], b29
-	ldw	.d1t1	*+a0[4], a31
-||	ldw	.d2t2	*+b1[2], b31
-	ldw	.d1t1	*+a0[5], a3
-||	ldw	.d2t2	*+b1[3], b27
-	ldw	.d1t1	*+a0[6], a21
-||	ldw	.d2t2	*+b1[4], b25
-	ldw	.d1t1	*+a0[7], a23
+	ldw	.d1t1	*+a0[3], a29
+||	ldw	.d2t2	*+b1[1], b31
+	ldw	.d1t1	*+a0[4], a27
+||	ldw	.d2t2	*+b1[4], b27
+	ldw	.d1t1	*+a0[5], a16
 ||	ldw	.d2t2	*+b1[5], b19
-	ldw	.d1t1	*+a0[8], a25
+	ldw	.d1t1	*+a0[6], a19
 ||	ldw	.d2t2	*+b1[6], b21
-	ldw	.d1t1	*+a0[9], a27
-||	ldw	.d2t2	*+b1[11], b23
-	ldw	.d1t1	*+a0[10], a29
-||	ldw	.d2t2	*+b1[1], b1
+	ldw	.d1t1	*+a0[9], a21
+||	ldw	.d2t2	*+b1[7], b23
+	ldw	.d1t1	*+a0[10], a23
+||	ldw	.d2t2	*+b1[8], b25
+	ldw	.d1t1	*+a0[11], a25
+||	ldw	.d2t2	*+b1[2], b1
 ||	[b0]	b	.s2	.Lflat_k_gx_1
 	nop	4
-	add	.l1x	-5, b2, a19
-	nop	5
-	ldndw	.d1t2	*a27++[1], b5:b4
+	add	.l1x	-5, b2, a17
+	ldndw	.d1t1	*a21++[1], a7:a6
 ||	nop
 ||	nop
 ||	nop
-	nop	3
-	ldndw	.d1t1	*a25++[1], a5:a4
+||	nop
+||	nop
+	ldndw	.d2t2	*b23++[1], b5:b4
+	nop	4
+	unpklu4	.l2x	a7, b29
 	nop	1
-	unpklu4	.l2	b5, b7
-||	unpkhu4	.s1x	b5, a22
-	shl	.s2	b7, 2, b8
-	dotp2	.m2	b8, b29, b0
-	dotp2	.m1x	a1, b8, a8
-||	unpklu4	.l1	a5, a28
-	unpkhu4	.l2	b4, b28
-||	mpylir	.m1	a28, a21, a28
-||	unpkhu4	.s2x	a5, b6
-	unpklu4	.s2	b4, b16
-||	dotp2	.m2	b8, b31, b11
-	shl	.s2	b16, 2, b16
-||	add	.l2	b0, b27, b9
-	shl	.s2	b28, 2, b17
-||	unpkhu4	.l2x	a4, b28
-||	mpyhir	.m1	a28, a21, a2
-	add	.d1	a8, a31, a8
-||	mpyhir	.m2	b28, b21, b18
-	add	.d2	b11, b19, b22
-||	mpylir	.m2	b28, b21, b13
-	ldndw	.d1t2	*a27++[1], b5:b4
-||	packh2	.l1x	a8, b9, a20
-	ldndw	.d1t1	*a23++[1], a7:a6
-||	packh2	.l2	b22, b22, b26
-||	pack2	.l1	a2, a28, a6
-	mpylir	.m2	b6, b21, b30
-	shl	.s1	a22, 2, a22
-||	pack2	.s2	b18, b13, b18
-||	add2	.d1x	a6, b26, a24
-||	mpyhir	.m2	b6, b21, b5
-	ldndw	.d1t1	*a25++[1], a5:a4
-||	dotp2	.m2	b16, b31, b28
-||	dotp2	.m1x	a18, b17, a15
-	dotp2	.m1	a22, a1, a7
-||	unpklu4	.l1	a4, a2
-	unpklu4	.l2	b5, b7
-||	unpkhu4	.s1x	b5, a22
-||	dotp2	.m2x	b29, a22, b30
-||	dotp2	.m1	a22, a18, a7
-||	unpklu4	.l1	a7, a4
-	shl	.s2	b7, 2, b8
-||	mpyhir	.m1	a4, a21, a5
-||	pack2	.l2	b5, b30, b7
-	dotp2	.m2	b8, b29, b0
-||	mpylir	.m1	a4, a21, a17
-||	unpkhu4	.l1	a7, a0
-	dotp2	.m2	b16, b29, b4
-||	dotp2	.m1x	a1, b8, a8
-||	add	.d1	a7, a31, a26
-||	unpklu4	.l1	a5, a28
-	dotp2	.m2	b16, b1, b30
-||	add	.d2	b28, b19, b20
-||	unpkhu4	.l2	b4, b28
-||	add	.d1	a7, a3, a17
-||	mpylir	.m1	a28, a21, a28
-||	unpkhu4	.s2x	a5, b6
-	unpklu4	.s2	b4, b16
-||	add	.d1	a15, a3, a11
-||	dotp2	.m2	b8, b31, b11
-||	add	.d2	b30, b27, b8
-||	packh2	.l1	a17, a17, a7
-||	mpylir	.m1	a2, a21, a16
-	shl	.s2	b16, 2, b16
-||	dotp2	.m2	b17, b29, b26
-||	add	.l2	b0, b27, b9
-||	pack2	.l1	a5, a17, a5
-||	mpyhir	.m1	a2, a21, a6
-	shl	.s2	b28, 2, b17
-||	dotp2	.m2	b17, b1, b11
-||	packh2	.l1	a11, a11, a5
-||	unpkhu4	.s1	a6, a11
-||	add2	.d1x	a5, b26, a17
-||	unpkhu4	.l2x	a4, b28
-||	mpyhir	.m1	a28, a21, a2
-	add	.d1	a8, a31, a8
-||	packh2	.l1	a20, a17, a2
-||	pack2	.s1	a20, a17, a13
-||	mpylir	.m1	a0, a21, a2
-||	mpyhir	.m2	b28, b21, b18
-	add	.d2	b11, b19, b22
-||	unpklu4	.l2x	a6, b28
-||	mpyhir	.m1	a0, a21, a24
-||	mpylir	.m2	b28, b21, b13
-||	packh2	.l1	a20, a24, a24
-||	pack2	.s1	a20, a24, a17
-||	add2	.d1x	a7, b7, a9
-	ldndw	.d1t2	*a27++[1], b5:b4
-||	add	.d2	b26, b27, b24
-||	packh2	.l1x	a8, b9, a20
-||	spacku4	.s1	a2, a13, a8
-	ldndw	.d1t1	*a23++[1], a7:a6
-||	packh2	.l2	b22, b22, b26
-||	pack2	.s1	a6, a16, a28
-||	add2	.d2x	b18, a5, b22
-||	pack2	.l1	a2, a28, a6
-	add	.d2	b11, b25, b11
-||	packh2	.l1x	a26, b8, a17
-||	mpylir	.m1	a11, a21, a26
-||	spacku4	.s1	a24, a17, a16
-||	mpylir	.m2	b6, b21, b30
-	add	.d2	b30, b25, b6
-||	shl	.s1	a22, 2, a22
-||	mpyhir	.m1	a11, a21, a13
-||	pack2	.l1	a24, a2, a11
-||	pack2	.s2	b18, b13, b18
-||	add2	.d1x	a6, b26, a24
-||	mpyhir	.m2	b6, b21, b5
-	ldndw	.d1t1	*a25++[1], a5:a4
-||	add	.d2	b4, b27, b11
-||	dotp2	.m2	b16, b31, b28
-||	dotp2	.m1x	a18, b17, a15
-||	packh2	.s2	b11, b24, b24
-||	add2	.l1	a11, a7, a11
-	packh2	.l2	b6, b11, b3
-||	dotp2	.m1	a22, a1, a7
-||	mpylir	.m2	b28, b21, b0
-||	unpklu4	.l1	a4, a2
-	unpklu4	.l2	b5, b7
-||	unpkhu4	.s1x	b5, a22
-||	dotp2	.m2x	b29, a22, b30
-||	dotp2	.m1	a22, a18, a7
-||	unpklu4	.l1	a7, a4
-	shl	.s2	b7, 2, b8
-||	mpyhir	.m2	b28, b21, b16
-||	pack2	.l1	a13, a26, a26
-||	mpyhir	.m1	a4, a21, a5
-||	pack2	.l2	b5, b30, b7
-	packh2	.l2	b20, b20, b9
-||	dotp2	.m2	b8, b29, b0
-||	add2	.d1	a26, a5, a30
-||	mpylir	.m1	a4, a21, a17
-||	unpkhu4	.l1	a7, a0
-||	pack2	.s1	a17, a9, a13
-	dotp2	.m2	b16, b29, b4
-||	dotp2	.m1x	a1, b8, a8
-||	add	.d1	a7, a31, a26
-||	add2	.l2x	b9, a28, b5
-||	unpklu4	.l1	a5, a28
-||	packh2	.s1	a17, a9, a10
-	dotp2	.m2	b16, b1, b30
-||	add	.d2	b28, b19, b20
-||	unpkhu4	.l2	b4, b28
-||	add	.d1	a7, a3, a17
-||	packh2	.s1	a17, a11, a7
-||	pack2	.l1	a17, a11, a11
-||	mpylir	.m1	a28, a21, a28
-||	unpkhu4	.s2x	a5, b6
+	unpkhu4	.s1	a7, a11
+||	unpkhu4	.l1x	b5, a28
+	unpklu4	.l1x	b4, a2
+||	mpyhir	.m1	a28, a19, a24
+	ldndw	.d2t2	*b25++[1], b7:b6
+	unpklu4	.s1	a6, a6
+||	unpkhu4	.l1	a6, a0
+||	mpylir	.m1	a28, a19, a30
+	nop	1
+	mpyhir	.m1	a2, a19, a6
+	shl	.s1	a11, 2, a13
+	shl	.s1	a6, 2, a2
+||	mpylir	.m1	a2, a19, a5
+||	pack2	.l1	a24, a30, a24
+||	unpklu4	.l2	b7, b22
+	ldndw	.d1t1	*a21++[1], a7:a6
+||	dotp2	.m2x	b31, a13, b7
+||	unpklu4	.l2	b5, b26
+	ldndw	.d2t2	*b23++[1], b5:b4
+||	mpyhir	.m2	b22, b21, b24
+||	unpkhu4	.l2	b7, b11
+	dotp2	.m2x	b1, a2, b30
+||	shl	.s1	a0, 2, a30
+||	unpkhu4	.s2	b4, b0
+	dotp2	.m1	a30, a18, a13
+||	pack2	.s1	a6, a5, a0
+||	mpylir	.m2	b11, b21, b9
+	dotp2	.m1	a13, a18, a11
+||	mpyhir	.m2	b26, b21, b0
+	dotp2	.m1	a13, a3, a2
+||	mpylir	.m2	b0, b21, b28
+	dotp2	.m1	a2, a3, a8
+||	add	.d2	b30, b19, b13
+||	unpklu4	.l2x	a7, b29
+||	shl	.s2	b29, 2, b30
+||	mpyhir	.m2	b0, b21, b10
+	packh2	.l2	b13, b13, b11
+||	dotp2	.m1	a30, a31, a7
+||	add	.l1	a13, a16, a13
+||	unpklu4	.s2	b6, b13
+||	mpyhir	.m2	b11, b21, b20
+	dotp2	.m1	a2, a31, a10
+||	unpkhu4	.s1	a7, a11
+||	add	.d1	a11, a16, a7
+||	unpkhu4	.l1x	b5, a28
+||	mpylir	.m2	b13, b21, b22
+	packh2	.s1	a13, a13, a26
+||	add	.d1	a2, a29, a13
+||	unpklu4	.l1x	b4, a2
+||	mpyhir	.m1	a28, a19, a24
+||	mpyhir	.m2	b13, b21, b16
+	ldndw	.d2t2	*b25++[1], b7:b6
+||	add	.d1	a8, a29, a15
+||	dotp2	.m1x	a3, b30, a30
+||	packh2	.l1	a7, a7, a8
+||	pack2	.s2	b10, b28, b28
+||	mpylir	.m2	b26, b21, b16
+	unpklu4	.s1	a6, a6
+||	unpkhu4	.l1	a6, a0
+||	add2	.d1x	a0, b11, a28
+||	mpylir	.m1	a28, a19, a30
+||	mpylir	.m2	b22, b21, b11
+||	pack2	.l2	b20, b9, b20
+	dotp2	.m1	a30, a3, a30
+||	add	.d2	b7, b27, b7
+||	add2	.d1	a24, a8, a1
+	add	.l1	a10, a27, a22
+||	dotp2	.m2	b30, b1, b5
+||	mpyhir	.m1	a2, a19, a6
+||	pack2	.l2	b16, b22, b6
+||	unpkhu4	.s2	b6, b9
+||	add2	.d2x	b20, a8, b20
+	packh2	.l1	a22, a15, a22
+||	add	.d1	a30, a29, a11
+||	dotp2	.m1x	a31, b30, a10
+||	shl	.s1	a11, 2, a13
+||	packh2	.s2x	b7, a13, b18
+||	pack2	.l2	b0, b16, b30
+||	add2	.d2	b6, b11, b16
+||	mpyhir	.m2	b9, b21, b5
+	shl	.s1	a6, 2, a2
+||	mpylir	.m1	a2, a19, a5
+||	pack2	.l1	a24, a30, a24
+||	mpylir	.m2	b9, b21, b7
+||	unpklu4	.l2	b7, b22
+||	pack2	.s2	b24, b11, b24
+	ldndw	.d1t1	*a21++[1], a7:a6
+||	dotp2	.m2x	b31, a13, b7
+||	unpklu4	.l2	b5, b26
+	ldndw	.d2t2	*b23++[1], b5:b4
+||	add	.l1	a30, a29, a7
+||	add	.d1	a7, a27, a15
+||	add	.s2	b5, b19, b7
+||	mpyhir	.m2	b22, b21, b24
+||	unpkhu4	.l2	b7, b11
+	dotp2	.m2x	b1, a2, b30
+||	shl	.s1	a0, 2, a30
+||	packh2	.l2	b7, b7, b4
+||	unpkhu4	.s2	b4, b0
+	dotp2	.m1	a30, a18, a13
+||	add	.s2x	b27, a10, b5
+||	pack2	.s1	a6, a5, a0
+||	add2	.d1x	a26, b28, a5
+||	pack2	.l2	b5, b7, b13
+||	add2	.d2	b24, b4, b28
+||	mpylir	.m2	b11, b21, b9
+	packh2	.l1	a15, a7, a20
+||	dotp2	.m1	a13, a18, a11
+||	mpyhir	.m2	b26, b21, b0
+||	add2	.d2	b30, b4, b17
+	packh2	.l2x	b5, a11, b3
+||	dotp2	.m1	a13, a3, a2
+||	mpylir	.m2	b0, b21, b28
+||	add2	.l1x	a26, b13, a9
+	dotp2	.m1	a2, a3, a8
+||	add	.d2	b30, b19, b13
+||	unpklu4	.l2x	a7, b29
+||	shl	.s2	b29, 2, b30
+||	packh2	.s1	a22, a28, a11
+||	pack2	.l1	a22, a28, a28
+||	mpyhir	.m2	b0, b21, b10
+	packh2	.l2	b13, b13, b11
+||	dotp2	.m1	a30, a31, a7
+||	add	.l1	a13, a16, a13
+||	spacku4	.s1	a11, a28, a4
+||	unpklu4	.s2	b6, b13
+||	mpyhir	.m2	b11, b21, b20
+	dotp2	.m1	a2, a31, a10
+||	unpkhu4	.s1	a7, a11
+||	add	.d1	a11, a16, a7
+||	unpkhu4	.l1x	b5, a28
+||	mpylir	.m2	b13, b21, b22
+||	packh2	.s2	b3, b28, b8
+||	pack2	.l2	b3, b28, b10
+	packh2	.s1	a13, a13, a26
+||	add	.d1	a2, a29, a13
+||	unpklu4	.l1x	b4, a2
+||	mpyhir	.m1	a28, a19, a24
+||	mpyhir	.m2	b13, b21, b16
+||	spacku4	.s2	b8, b10, b8
+||	packh2	.l2	b18, b20, b13
+	ldndw	.d2t2	*b25++[1], b7:b6
+||	add	.d1	a8, a29, a15
+||	dotp2	.m1x	a3, b30, a30
+||	packh2	.l1	a7, a7, a8
+||	pack2	.s2	b10, b28, b28
+||	mpylir	.m2	b26, b21, b16
+||	pack2	.l2	b18, b20, b26
+	unpklu4	.s1	a6, a6
+||	unpkhu4	.l1	a6, a0
+||	add2	.d1x	a0, b11, a28
+||	mpylir	.m1	a28, a19, a30
+||	mpylir	.m2	b22, b21, b11
+||	pack2	.l2	b20, b9, b20
+||	spacku4	.s2	b13, b26, b9
+	dotp2	.m1	a30, a3, a30
+||	add	.d2	b7, b27, b7
+||	add2	.d1	a24, a8, a1
+||	packh2	.l2x	b18, a1, b26
+||	pack2	.s2x	b18, a1, b13
+||	packh2	.l1x	a22, b16, a22
+||	pack2	.s1x	a22, b16, a30
+	add	.l1	a10, a27, a22
+||	dotp2	.m2	b30, b1, b5
+||	mpyhir	.m1	a2, a19, a6
+||	pack2	.l2	b16, b22, b6
+||	spacku4	.s1	a22, a30, a8
+||	unpkhu4	.s2	b6, b9
+||	add2	.d2x	b20, a8, b20
+||	stdw	.d1t2	b9:b8, *+a25[1]
+	packh2	.l1	a22, a15, a22
+||	add	.d1	a30, a29, a11
+||	dotp2	.m1x	a31, b30, a10
+||	shl	.s1	a11, 2, a13
+||	packh2	.s2x	b7, a13, b18
+||	pack2	.l2	b0, b16, b30
+||	add2	.d2	b6, b11, b16
+||	mpyhir	.m2	b9, b21, b5
+	shl	.s1	a6, 2, a2
+||	mpylir	.m1	a2, a19, a5
+||	pack2	.l1	a24, a30, a24
+||	mpylir	.m2	b9, b21, b7
+||	unpklu4	.l2	b7, b22
+||	pack2	.s2	b24, b11, b24
 .Lloop_k_gx_1:
-	unpklu4	.s2	b4, b16
-||	add	.d1	a15, a3, a11
-||	dotp2	.m2	b8, b31, b11
-||	add	.d2	b30, b27, b8
-||	packh2	.l1	a17, a17, a7
-||	pack2	.l2	b16, b0, b4
-||	spacku4	.s1	a7, a11, a9
-||	mpylir	.m1	a2, a21, a16
-	shl	.s2	b16, 2, b16
-||	dotp2	.m2	b17, b29, b26
-||	add	.l2	b0, b27, b9
-||	add2	.d2	b4, b9, b0
-||	pack2	.l1	a5, a17, a5
-||	stdw	.d1t1	a9:a8, *+a29[1]
-||	mpyhir	.m1	a2, a21, a6
-||	spacku4	.s1	a10, a13, a17
-	shl	.s2	b28, 2, b17
-||	dotp2	.m2	b17, b1, b11
-||	packh2	.l1	a11, a11, a5
-||	unpkhu4	.s1	a6, a11
-||	add2	.d1x	a5, b26, a17
-||	unpkhu4	.l2x	a4, b28
-||	mpyhir	.m1	a28, a21, a2
-||	stdw	.d2t1	a17:a16, *+b23[1]
-	add	.d1	a8, a31, a8
-||	packh2	.l1	a20, a17, a2
-||	pack2	.s1	a20, a17, a13
-||	mpylir	.m1	a0, a21, a2
-||	mpyhir	.m2	b28, b21, b18
-||	packh2	.s2	b24, b22, b22
-||	pack2	.l2	b24, b22, b26
-	add	.d2	b11, b19, b22
-||	unpklu4	.l2x	a6, b28
-||	mpyhir	.m1	a0, a21, a24
-||	mpylir	.m2	b28, b21, b13
-||	spacku4	.s2	b22, b26, b7
-||	packh2	.l1	a20, a24, a24
-||	pack2	.s1	a20, a24, a17
-||	add2	.d1x	a7, b7, a9
-	ldndw	.d1t2	*a27++[1], b5:b4
-||	add	.d2	b26, b27, b24
-||	packh2	.l1x	a8, b9, a20
-||	packh2	.s2x	b24, a30, b26
-||	pack2	.l2x	b24, a30, b9
-||	spacku4	.s1	a2, a13, a8
-	ldndw	.d1t1	*a23++[1], a7:a6
-||	packh2	.l2	b22, b22, b26
-||	spacku4	.s2	b26, b9, b9
-||	pack2	.s1	a6, a16, a28
-||	add2	.d2x	b18, a5, b22
-||	pack2	.l1	a2, a28, a6
-	add	.d2	b11, b25, b11
-||	packh2	.l1x	a26, b8, a17
-||	packh2	.l2	b3, b0, b8
-||	pack2	.s2	b3, b0, b0
-||	mpylir	.m1	a11, a21, a26
-||	spacku4	.s1	a24, a17, a16
-||	mpylir	.m2	b6, b21, b30
-	add	.d2	b30, b25, b6
-||	shl	.s1	a22, 2, a22
-||	mpyhir	.m1	a11, a21, a13
-||	pack2	.l1	a24, a2, a11
-||	packh2	.l2	b3, b5, b30
-||	pack2	.s2	b18, b13, b18
-||	add2	.d1x	a6, b26, a24
-||	mpyhir	.m2	b6, b21, b5
-	ldndw	.d1t1	*a25++[1], a5:a4
-||	add	.d2	b4, b27, b11
-||	dotp2	.m2	b16, b31, b28
-||	dotp2	.m1x	a18, b17, a15
-||	packh2	.s2	b11, b24, b24
-||	add2	.l1	a11, a7, a11
-||	pack2	.l2	b3, b5, b3
-	packh2	.l2	b6, b11, b3
-||	dotp2	.m1	a22, a1, a7
-||	mpylir	.m2	b28, b21, b0
-||	unpklu4	.l1	a4, a2
-||	spacku4	.s2	b30, b3, b6
-||	bdec	.s1	.Lloop_k_gx_1, a19
-	unpklu4	.l2	b5, b7
-||	unpkhu4	.s1x	b5, a22
-||	dotp2	.m2x	b29, a22, b30
-||	dotp2	.m1	a22, a18, a7
-||	spacku4	.s2	b8, b0, b8
-||	unpklu4	.l1	a7, a4
-||	stdw	.d2t2	b7:b6, *b23++[2]
-	shl	.s2	b7, 2, b8
-||	mpyhir	.m2	b28, b21, b16
-||	pack2	.l1	a13, a26, a26
-||	mpyhir	.m1	a4, a21, a5
-||	stdw	.d1t2	b9:b8, *a29++[2]
-||	pack2	.l2	b5, b30, b7
-	packh2	.l2	b20, b20, b9
-||	dotp2	.m2	b8, b29, b0
-||	add2	.d1	a26, a5, a30
-||	mpylir	.m1	a4, a21, a17
-||	unpkhu4	.l1	a7, a0
-||	pack2	.s1	a17, a9, a13
-	dotp2	.m2	b16, b29, b4
-||	dotp2	.m1x	a1, b8, a8
-||	add	.d1	a7, a31, a26
-||	add2	.l2x	b9, a28, b5
-||	unpklu4	.l1	a5, a28
-||	packh2	.s1	a17, a9, a10
-	dotp2	.m2	b16, b1, b30
-||	add	.d2	b28, b19, b20
-||	unpkhu4	.l2	b4, b28
-||	add	.d1	a7, a3, a17
-||	packh2	.s1	a17, a11, a7
-||	pack2	.l1	a17, a11, a11
-||	mpylir	.m1	a28, a21, a28
-||	unpkhu4	.s2x	a5, b6
+	ldndw	.d1t1	*a21++[1], a7:a6
+||	dotp2	.m2x	b31, a13, b7
+||	packh2	.l1	a20, a5, a15
+||	pack2	.s1	a20, a5, a5
+||	unpklu4	.l2	b5, b26
+||	spacku4	.s2	b26, b13, b9
+	ldndw	.d2t2	*b23++[1], b5:b4
+||	add	.l1	a30, a29, a7
+||	add	.d1	a7, a27, a15
+||	add	.s2	b5, b19, b7
+||	spacku4	.s1	a15, a5, a5
+||	mpyhir	.m2	b22, b21, b24
+||	unpkhu4	.l2	b7, b11
+	dotp2	.m2x	b1, a2, b30
+||	shl	.s1	a0, 2, a30
+||	packh2	.l2	b7, b7, b4
+||	unpkhu4	.s2	b4, b0
+||	stdw	.d1t1	a5:a4, *a23++[2]
+||	pack2	.l1	a20, a9, a4
+	dotp2	.m1	a30, a18, a13
+||	add	.s2x	b27, a10, b5
+||	pack2	.s1	a6, a5, a0
+||	add2	.d1x	a26, b28, a5
+||	pack2	.l2	b5, b7, b13
+||	packh2	.l1	a20, a9, a9
+||	add2	.d2	b24, b4, b28
+||	mpylir	.m2	b11, b21, b9
+	packh2	.l1	a15, a7, a20
+||	dotp2	.m1	a13, a18, a11
+||	mpyhir	.m2	b26, b21, b0
+||	add2	.d2	b30, b4, b17
+||	packh2	.l2	b3, b17, b3
+||	pack2	.s2	b3, b17, b4
+||	spacku4	.s1	a9, a4, a9
+	packh2	.l2x	b5, a11, b3
+||	dotp2	.m1	a13, a3, a2
+||	mpylir	.m2	b0, b21, b28
+||	spacku4	.s2	b3, b4, b8
+||	add2	.l1x	a26, b13, a9
+||	stdw	.d1t1	a9:a8, *a25++[2]
+	dotp2	.m1	a2, a3, a8
+||	add	.d2	b30, b19, b13
+||	unpklu4	.l2x	a7, b29
+||	shl	.s2	b29, 2, b30
+||	packh2	.s1	a22, a28, a11
+||	pack2	.l1	a22, a28, a28
+||	mpyhir	.m2	b0, b21, b10
+||	stdw	.d1t2	b9:b8, *-a23[1]
+	packh2	.l2	b13, b13, b11
+||	dotp2	.m1	a30, a31, a7
+||	add	.l1	a13, a16, a13
+||	spacku4	.s1	a11, a28, a4
+||	unpklu4	.s2	b6, b13
+||	mpyhir	.m2	b11, b21, b20
+	dotp2	.m1	a2, a31, a10
+||	unpkhu4	.s1	a7, a11
+||	add	.d1	a11, a16, a7
+||	unpkhu4	.l1x	b5, a28
+||	mpylir	.m2	b13, b21, b22
+||	packh2	.s2	b3, b28, b8
+||	pack2	.l2	b3, b28, b10
+	packh2	.s1	a13, a13, a26
+||	add	.d1	a2, a29, a13
+||	unpklu4	.l1x	b4, a2
+||	mpyhir	.m1	a28, a19, a24
+||	mpyhir	.m2	b13, b21, b16
+||	spacku4	.s2	b8, b10, b8
+||	packh2	.l2	b18, b20, b13
+	ldndw	.d2t2	*b25++[1], b7:b6
+||	add	.d1	a8, a29, a15
+||	dotp2	.m1x	a3, b30, a30
+||	packh2	.l1	a7, a7, a8
+||	pack2	.s2	b10, b28, b28
+||	mpylir	.m2	b26, b21, b16
+||	pack2	.l2	b18, b20, b26
+||	bdec	.s1	.Lloop_k_gx_1, a17
+	unpklu4	.s1	a6, a6
+||	unpkhu4	.l1	a6, a0
+||	add2	.d1x	a0, b11, a28
+||	mpylir	.m1	a28, a19, a30
+||	mpylir	.m2	b22, b21, b11
+||	pack2	.l2	b20, b9, b20
+||	spacku4	.s2	b13, b26, b9
+	dotp2	.m1	a30, a3, a30
+||	add	.d2	b7, b27, b7
+||	add2	.d1	a24, a8, a1
+||	packh2	.l2x	b18, a1, b26
+||	pack2	.s2x	b18, a1, b13
+||	packh2	.l1x	a22, b16, a22
+||	pack2	.s1x	a22, b16, a30
+	add	.l1	a10, a27, a22
+||	dotp2	.m2	b30, b1, b5
+||	mpyhir	.m1	a2, a19, a6
+||	pack2	.l2	b16, b22, b6
+||	spacku4	.s1	a22, a30, a8
+||	unpkhu4	.s2	b6, b9
+||	add2	.d2x	b20, a8, b20
+||	stdw	.d1t2	b9:b8, *+a25[1]
+	packh2	.l1	a22, a15, a22
+||	add	.d1	a30, a29, a11
+||	dotp2	.m1x	a31, b30, a10
+||	shl	.s1	a11, 2, a13
+||	packh2	.s2x	b7, a13, b18
+||	pack2	.l2	b0, b16, b30
+||	add2	.d2	b6, b11, b16
+||	mpyhir	.m2	b9, b21, b5
+	shl	.s1	a6, 2, a2
+||	mpylir	.m1	a2, a19, a5
+||	pack2	.l1	a24, a30, a24
+||	mpylir	.m2	b9, b21, b7
+||	unpklu4	.l2	b7, b22
+||	pack2	.s2	b24, b11, b24
 ; epilog
-	unpklu4	.s2	b4, b16
-||	add	.d1	a15, a3, a11
-||	dotp2	.m2	b8, b31, b11
-||	add	.d2	b30, b27, b8
-||	packh2	.l1	a17, a17, a7
-||	pack2	.l2	b16, b0, b4
-||	spacku4	.s1	a7, a11, a9
-||	mpylir	.m1	a2, a21, a16
-	shl	.s2	b16, 2, b16
-||	dotp2	.m2	b17, b29, b26
-||	add	.l2	b0, b27, b9
-||	add2	.d2	b4, b9, b0
-||	pack2	.l1	a5, a17, a5
-||	stdw	.d1t1	a9:a8, *+a29[1]
-||	mpyhir	.m1	a2, a21, a6
-||	spacku4	.s1	a10, a13, a17
-	shl	.s2	b28, 2, b17
-||	dotp2	.m2	b17, b1, b11
-||	packh2	.l1	a11, a11, a5
-||	unpkhu4	.s1	a6, a11
-||	add2	.d1x	a5, b26, a17
-||	unpkhu4	.l2x	a4, b28
-||	mpyhir	.m1	a28, a21, a2
-||	stdw	.d2t1	a17:a16, *+b23[1]
-	add	.d1	a8, a31, a8
-||	packh2	.l1	a20, a17, a2
-||	pack2	.s1	a20, a17, a13
-||	mpylir	.m1	a0, a21, a2
-||	mpyhir	.m2	b28, b21, b18
-||	packh2	.s2	b24, b22, b22
-||	pack2	.l2	b24, b22, b26
-	add	.d2	b11, b19, b22
-||	unpklu4	.l2x	a6, b28
-||	mpyhir	.m1	a0, a21, a24
-||	mpylir	.m2	b28, b21, b13
-||	spacku4	.s2	b22, b26, b7
-||	packh2	.l1	a20, a24, a24
-||	pack2	.s1	a20, a24, a17
-||	add2	.d1x	a7, b7, a9
-	add	.d2	b26, b27, b24
-||	packh2	.l1x	a8, b9, a20
-||	packh2	.s2x	b24, a30, b26
-||	pack2	.l2x	b24, a30, b9
-||	spacku4	.s1	a2, a13, a8
-	ldndw	.d1t1	*a23++[1], a7:a6
-||	packh2	.l2	b22, b22, b26
-||	spacku4	.s2	b26, b9, b9
-||	pack2	.s1	a6, a16, a28
-||	add2	.d2x	b18, a5, b22
-||	pack2	.l1	a2, a28, a6
-	add	.d2	b11, b25, b11
-||	packh2	.l1x	a26, b8, a17
-||	packh2	.l2	b3, b0, b8
-||	pack2	.s2	b3, b0, b0
-||	mpylir	.m1	a11, a21, a26
-||	spacku4	.s1	a24, a17, a16
-||	mpylir	.m2	b6, b21, b30
-	add	.d2	b30, b25, b6
-||	shl	.s1	a22, 2, a22
-||	mpyhir	.m1	a11, a21, a13
-||	pack2	.l1	a24, a2, a11
-||	packh2	.l2	b3, b5, b30
-||	pack2	.s2	b18, b13, b18
-||	add2	.d1x	a6, b26, a24
-||	mpyhir	.m2	b6, b21, b5
-	add	.d2	b4, b27, b11
-||	dotp2	.m2	b16, b31, b28
-||	dotp2	.m1x	a18, b17, a15
-||	packh2	.s2	b11, b24, b24
-||	add2	.l1	a11, a7, a11
-||	pack2	.l2	b3, b5, b3
-	packh2	.l2	b6, b11, b3
-||	dotp2	.m1	a22, a1, a7
-||	mpylir	.m2	b28, b21, b0
-||	unpklu4	.l1	a4, a2
-||	spacku4	.s2	b30, b3, b6
-	dotp2	.m2x	b29, a22, b30
-||	dotp2	.m1	a22, a18, a7
-||	spacku4	.s2	b8, b0, b8
-||	unpklu4	.l1	a7, a4
-||	stdw	.d2t2	b7:b6, *b23++[2]
-	mpyhir	.m2	b28, b21, b16
-||	pack2	.l1	a13, a26, a26
-||	mpyhir	.m1	a4, a21, a5
-||	stdw	.d1t2	b9:b8, *a29++[2]
-||	pack2	.l2	b5, b30, b7
-	packh2	.l2	b20, b20, b9
-||	add2	.d1	a26, a5, a30
-||	mpylir	.m1	a4, a21, a17
-||	unpkhu4	.l1	a7, a0
-||	pack2	.s1	a17, a9, a13
-	dotp2	.m2	b16, b29, b4
-||	add	.d1	a7, a31, a26
-||	add2	.l2x	b9, a28, b5
-||	packh2	.s1	a17, a9, a10
-	dotp2	.m2	b16, b1, b30
-||	add	.d2	b28, b19, b20
-||	add	.d1	a7, a3, a17
-||	packh2	.s1	a17, a11, a7
-||	pack2	.l1	a17, a11, a11
-	add	.d1	a15, a3, a11
-||	add	.d2	b30, b27, b8
-||	packh2	.l1	a17, a17, a7
-||	pack2	.l2	b16, b0, b4
-||	spacku4	.s1	a7, a11, a9
-||	mpylir	.m1	a2, a21, a16
-	dotp2	.m2	b17, b29, b26
-||	add2	.d2	b4, b9, b0
-||	pack2	.l1	a5, a17, a5
-||	stdw	.d1t1	a9:a8, *+a29[1]
-||	mpyhir	.m1	a2, a21, a6
-||	spacku4	.s1	a10, a13, a17
-	dotp2	.m2	b17, b1, b11
-||	packh2	.l1	a11, a11, a5
-||	unpkhu4	.s1	a6, a11
-||	add2	.d1x	a5, b26, a17
-||	stdw	.d2t1	a17:a16, *+b23[1]
-	packh2	.l1	a20, a17, a2
-||	pack2	.s1	a20, a17, a13
-||	mpylir	.m1	a0, a21, a2
-||	packh2	.s2	b24, b22, b22
-||	pack2	.l2	b24, b22, b26
-	unpklu4	.l2x	a6, b28
-||	mpyhir	.m1	a0, a21, a24
-||	spacku4	.s2	b22, b26, b7
-||	packh2	.l1	a20, a24, a24
-||	pack2	.s1	a20, a24, a17
-||	add2	.d1x	a7, b7, a9
-	add	.d2	b26, b27, b24
-||	packh2	.s2x	b24, a30, b26
-||	pack2	.l2x	b24, a30, b9
-||	spacku4	.s1	a2, a13, a8
-	spacku4	.s2	b26, b9, b9
-||	pack2	.s1	a6, a16, a28
-||	add2	.d2x	b18, a5, b22
-	add	.d2	b11, b25, b11
-||	packh2	.l1x	a26, b8, a17
-||	packh2	.l2	b3, b0, b8
-||	pack2	.s2	b3, b0, b0
-||	mpylir	.m1	a11, a21, a26
-||	spacku4	.s1	a24, a17, a16
-	add	.d2	b30, b25, b6
-||	mpyhir	.m1	a11, a21, a13
-||	pack2	.l1	a24, a2, a11
-||	packh2	.l2	b3, b5, b30
-	add	.d2	b4, b27, b11
-||	packh2	.s2	b11, b24, b24
-||	add2	.l1	a11, a7, a11
-||	pack2	.l2	b3, b5, b3
-	packh2	.l2	b6, b11, b3
-||	mpylir	.m2	b28, b21, b0
-||	spacku4	.s2	b30, b3, b6
-	spacku4	.s2	b8, b0, b8
-||	stdw	.d2t2	b7:b6, *b23++[2]
-	mpyhir	.m2	b28, b21, b16
-||	pack2	.l1	a13, a26, a26
-||	stdw	.d1t2	b9:b8, *a29++[2]
-	packh2	.l2	b20, b20, b9
-||	add2	.d1	a26, a5, a30
-||	pack2	.s1	a17, a9, a13
-	add2	.l2x	b9, a28, b5
-||	packh2	.s1	a17, a9, a10
-	packh2	.s1	a17, a11, a7
-||	pack2	.l1	a17, a11, a11
-	pack2	.l2	b16, b0, b4
-||	spacku4	.s1	a7, a11, a9
-	add2	.d2	b4, b9, b0
-||	stdw	.d1t1	a9:a8, *+a29[1]
-||	spacku4	.s1	a10, a13, a17
-	stdw	.d2t1	a17:a16, *+b23[1]
-	packh2	.s2	b24, b22, b22
-||	pack2	.l2	b24, b22, b26
-	spacku4	.s2	b22, b26, b7
-	packh2	.s2x	b24, a30, b26
-||	pack2	.l2x	b24, a30, b9
-	spacku4	.s2	b26, b9, b9
-	packh2	.l2	b3, b0, b8
-||	pack2	.s2	b3, b0, b0
-	packh2	.l2	b3, b5, b30
-	pack2	.l2	b3, b5, b3
-	spacku4	.s2	b30, b3, b6
-	spacku4	.s2	b8, b0, b8
-||	stdw	.d2t2	b7:b6, *b23++[2]
-	stdw	.d1t2	b9:b8, *a29++[2]
+	dotp2	.m2x	b31, a13, b7
+||	packh2	.l1	a20, a5, a15
+||	pack2	.s1	a20, a5, a5
+||	unpklu4	.l2	b5, b26
+||	spacku4	.s2	b26, b13, b9
+	add	.l1	a30, a29, a7
+||	add	.d1	a7, a27, a15
+||	add	.s2	b5, b19, b7
+||	spacku4	.s1	a15, a5, a5
+||	mpyhir	.m2	b22, b21, b24
+||	unpkhu4	.l2	b7, b11
+	dotp2	.m2x	b1, a2, b30
+||	shl	.s1	a0, 2, a30
+||	packh2	.l2	b7, b7, b4
+||	unpkhu4	.s2	b4, b0
+||	stdw	.d1t1	a5:a4, *a23++[2]
+||	pack2	.l1	a20, a9, a4
+	dotp2	.m1	a30, a18, a13
+||	add	.s2x	b27, a10, b5
+||	pack2	.s1	a6, a5, a0
+||	add2	.d1x	a26, b28, a5
+||	pack2	.l2	b5, b7, b13
+||	packh2	.l1	a20, a9, a9
+||	add2	.d2	b24, b4, b28
+||	mpylir	.m2	b11, b21, b9
+	packh2	.l1	a15, a7, a20
+||	dotp2	.m1	a13, a18, a11
+||	mpyhir	.m2	b26, b21, b0
+||	add2	.d2	b30, b4, b17
+||	packh2	.l2	b3, b17, b3
+||	pack2	.s2	b3, b17, b4
+||	spacku4	.s1	a9, a4, a9
+	packh2	.l2x	b5, a11, b3
+||	dotp2	.m1	a13, a3, a2
+||	mpylir	.m2	b0, b21, b28
+||	spacku4	.s2	b3, b4, b8
+||	add2	.l1x	a26, b13, a9
+||	stdw	.d1t1	a9:a8, *a25++[2]
+	dotp2	.m1	a2, a3, a8
+||	add	.d2	b30, b19, b13
+||	shl	.s2	b29, 2, b30
+||	packh2	.s1	a22, a28, a11
+||	pack2	.l1	a22, a28, a28
+||	mpyhir	.m2	b0, b21, b10
+||	stdw	.d1t2	b9:b8, *-a23[1]
+	packh2	.l2	b13, b13, b11
+||	dotp2	.m1	a30, a31, a7
+||	add	.l1	a13, a16, a13
+||	spacku4	.s1	a11, a28, a4
+||	unpklu4	.s2	b6, b13
+||	mpyhir	.m2	b11, b21, b20
+	dotp2	.m1	a2, a31, a10
+||	add	.d1	a11, a16, a7
+||	mpylir	.m2	b13, b21, b22
+||	packh2	.s2	b3, b28, b8
+||	pack2	.l2	b3, b28, b10
+	packh2	.s1	a13, a13, a26
+||	add	.d1	a2, a29, a13
+||	mpyhir	.m2	b13, b21, b16
+||	spacku4	.s2	b8, b10, b8
+||	packh2	.l2	b18, b20, b13
+	add	.d1	a8, a29, a15
+||	dotp2	.m1x	a3, b30, a30
+||	packh2	.l1	a7, a7, a8
+||	pack2	.s2	b10, b28, b28
+||	mpylir	.m2	b26, b21, b16
+||	pack2	.l2	b18, b20, b26
+	add2	.d1x	a0, b11, a28
+||	mpylir	.m2	b22, b21, b11
+||	pack2	.l2	b20, b9, b20
+||	spacku4	.s2	b13, b26, b9
+	dotp2	.m1	a30, a3, a30
+||	add	.d2	b7, b27, b7
+||	add2	.d1	a24, a8, a1
+||	packh2	.l2x	b18, a1, b26
+||	pack2	.s2x	b18, a1, b13
+||	packh2	.l1x	a22, b16, a22
+||	pack2	.s1x	a22, b16, a30
+	add	.l1	a10, a27, a22
+||	dotp2	.m2	b30, b1, b5
+||	pack2	.l2	b16, b22, b6
+||	spacku4	.s1	a22, a30, a8
+||	unpkhu4	.s2	b6, b9
+||	add2	.d2x	b20, a8, b20
+||	stdw	.d1t2	b9:b8, *+a25[1]
+	packh2	.l1	a22, a15, a22
+||	add	.d1	a30, a29, a11
+||	dotp2	.m1x	a31, b30, a10
+||	packh2	.s2x	b7, a13, b18
+||	pack2	.l2	b0, b16, b30
+||	add2	.d2	b6, b11, b16
+||	mpyhir	.m2	b9, b21, b5
+	mpylir	.m2	b9, b21, b7
+||	pack2	.s2	b24, b11, b24
+	packh2	.l1	a20, a5, a15
+||	pack2	.s1	a20, a5, a5
+||	spacku4	.s2	b26, b13, b9
+	add	.l1	a30, a29, a7
+||	add	.d1	a7, a27, a15
+||	add	.s2	b5, b19, b7
+||	spacku4	.s1	a15, a5, a5
+	packh2	.l2	b7, b7, b4
+||	stdw	.d1t1	a5:a4, *a23++[2]
+||	pack2	.l1	a20, a9, a4
+	add	.s2x	b27, a10, b5
+||	add2	.d1x	a26, b28, a5
+||	pack2	.l2	b5, b7, b13
+||	packh2	.l1	a20, a9, a9
+||	add2	.d2	b24, b4, b28
+	packh2	.l1	a15, a7, a20
+||	add2	.d2	b30, b4, b17
+||	packh2	.l2	b3, b17, b3
+||	pack2	.s2	b3, b17, b4
+||	spacku4	.s1	a9, a4, a9
+	packh2	.l2x	b5, a11, b3
+||	spacku4	.s2	b3, b4, b8
+||	add2	.l1x	a26, b13, a9
+||	stdw	.d1t1	a9:a8, *a25++[2]
+	packh2	.s1	a22, a28, a11
+||	pack2	.l1	a22, a28, a28
+||	stdw	.d1t2	b9:b8, *-a23[1]
+	spacku4	.s1	a11, a28, a4
+	packh2	.s2	b3, b28, b8
+||	pack2	.l2	b3, b28, b10
+	spacku4	.s2	b8, b10, b8
+||	packh2	.l2	b18, b20, b13
+	pack2	.l2	b18, b20, b26
+	spacku4	.s2	b13, b26, b9
+	packh2	.l2x	b18, a1, b26
+||	pack2	.s2x	b18, a1, b13
+||	packh2	.l1x	a22, b16, a22
+||	pack2	.s1x	a22, b16, a30
+	spacku4	.s1	a22, a30, a8
+||	stdw	.d1t2	b9:b8, *+a25[1]
+	nop	2
+	packh2	.l1	a20, a5, a15
+||	pack2	.s1	a20, a5, a5
+||	spacku4	.s2	b26, b13, b9
+	spacku4	.s1	a15, a5, a5
+	stdw	.d1t1	a5:a4, *a23++[2]
+||	pack2	.l1	a20, a9, a4
+	packh2	.l1	a20, a9, a9
+	packh2	.l2	b3, b17, b3
+||	pack2	.s2	b3, b17, b4
+||	spacku4	.s1	a9, a4, a9
+	spacku4	.s2	b3, b4, b8
+||	stdw	.d1t1	a9:a8, *a25++[2]
+	stdw	.d1t2	b9:b8, *-a23[1]
 .Ldone_k_gx_1:
 	ldw	.d2t2	*+b15[2], b2
 	nop	4
@@ -5955,8 +5921,9 @@ k_gx_1:
 	ldw	.d2t1	*+b15[5], a13
 	ldw	.d2t1	*+b15[6], a15
 	ldw	.d2t2	*+b15[7], b3
-	ldw	.d2t2	*+b15[8], b11
-	ldw	.d2t2	*+b15[9], b13
+	ldw	.d2t2	*+b15[8], b10
+	ldw	.d2t2	*+b15[9], b11
+	ldw	.d2t2	*+b15[10], b13
 	ldw	.d2t2	*+b15[1], b2
 	nop	1
 	b	.s2	b3
@@ -5965,124 +5932,126 @@ k_gx_1:
 	addk	.s2	40, b15
 	nop	1
 .Lflat_k_gx_1:		; n < 4
-	add	.l1x	-2, b2, a19
+	add	.l1x	-2, b2, a17
 .Lfl_k_gx_1:
-	nop	5
-	ldndw	.d1t2	*a27++[1], b5:b4
-	nop	3
-	ldndw	.d1t1	*a25++[1], a5:a4
+	ldndw	.d1t1	*a21++[1], a7:a6
+	ldndw	.d2t2	*b23++[1], b5:b4
+	nop	4
+	unpklu4	.l2x	a7, b29
 	nop	1
-	unpklu4	.l2	b5, b7
-||	unpkhu4	.s1x	b5, a22
-	shl	.s2	b7, 2, b8
-	dotp2	.m2	b8, b29, b0
-	dotp2	.m1x	a1, b8, a8
-||	unpklu4	.l1	a5, a28
-	unpkhu4	.l2	b4, b28
-||	mpylir	.m1	a28, a21, a28
-||	unpkhu4	.s2x	a5, b6
-	unpklu4	.s2	b4, b16
-||	dotp2	.m2	b8, b31, b11
-	shl	.s2	b16, 2, b16
-||	add	.l2	b0, b27, b9
-	shl	.s2	b28, 2, b17
-||	unpkhu4	.l2x	a4, b28
-||	mpyhir	.m1	a28, a21, a2
-	add	.d1	a8, a31, a8
-||	mpyhir	.m2	b28, b21, b18
-	add	.d2	b11, b19, b22
-||	mpylir	.m2	b28, b21, b13
-	packh2	.l1x	a8, b9, a20
-	ldndw	.d1t1	*a23++[1], a7:a6
-||	packh2	.l2	b22, b22, b26
-||	pack2	.l1	a2, a28, a6
-	mpylir	.m2	b6, b21, b30
-	shl	.s1	a22, 2, a22
-||	pack2	.s2	b18, b13, b18
-||	add2	.d1x	a6, b26, a24
-||	mpyhir	.m2	b6, b21, b5
-	dotp2	.m2	b16, b31, b28
-||	dotp2	.m1x	a18, b17, a15
-	dotp2	.m1	a22, a1, a7
-||	unpklu4	.l1	a4, a2
-	dotp2	.m2x	b29, a22, b30
-||	dotp2	.m1	a22, a18, a7
-||	unpklu4	.l1	a7, a4
-	mpyhir	.m1	a4, a21, a5
-||	pack2	.l2	b5, b30, b7
-	mpylir	.m1	a4, a21, a17
-||	unpkhu4	.l1	a7, a0
-	dotp2	.m2	b16, b29, b4
-||	add	.d1	a7, a31, a26
-	dotp2	.m2	b16, b1, b30
-||	add	.d2	b28, b19, b20
-||	add	.d1	a7, a3, a17
-	add	.d1	a15, a3, a11
-||	add	.d2	b30, b27, b8
-||	packh2	.l1	a17, a17, a7
-||	mpylir	.m1	a2, a21, a16
-	dotp2	.m2	b17, b29, b26
-||	pack2	.l1	a5, a17, a5
-||	mpyhir	.m1	a2, a21, a6
-	dotp2	.m2	b17, b1, b11
-||	packh2	.l1	a11, a11, a5
-||	unpkhu4	.s1	a6, a11
-||	add2	.d1x	a5, b26, a17
-	packh2	.l1	a20, a17, a2
-||	pack2	.s1	a20, a17, a13
-||	mpylir	.m1	a0, a21, a2
-	unpklu4	.l2x	a6, b28
-||	mpyhir	.m1	a0, a21, a24
-||	packh2	.l1	a20, a24, a24
-||	pack2	.s1	a20, a24, a17
-||	add2	.d1x	a7, b7, a9
-	add	.d2	b26, b27, b24
-||	spacku4	.s1	a2, a13, a8
-	pack2	.s1	a6, a16, a28
-||	add2	.d2x	b18, a5, b22
-	add	.d2	b11, b25, b11
-||	packh2	.l1x	a26, b8, a17
-||	mpylir	.m1	a11, a21, a26
-||	spacku4	.s1	a24, a17, a16
-	add	.d2	b30, b25, b6
-||	mpyhir	.m1	a11, a21, a13
-||	pack2	.l1	a24, a2, a11
-	add	.d2	b4, b27, b11
-||	packh2	.s2	b11, b24, b24
-||	add2	.l1	a11, a7, a11
-	packh2	.l2	b6, b11, b3
-||	mpylir	.m2	b28, b21, b0
+	unpkhu4	.s1	a7, a11
+||	unpkhu4	.l1x	b5, a28
+	unpklu4	.l1x	b4, a2
+||	mpyhir	.m1	a28, a19, a24
+	ldndw	.d2t2	*b25++[1], b7:b6
+	unpklu4	.s1	a6, a6
+||	unpkhu4	.l1	a6, a0
+||	mpylir	.m1	a28, a19, a30
 	nop	1
-	mpyhir	.m2	b28, b21, b16
-||	pack2	.l1	a13, a26, a26
-	packh2	.l2	b20, b20, b9
-||	add2	.d1	a26, a5, a30
-||	pack2	.s1	a17, a9, a13
-	add2	.l2x	b9, a28, b5
-||	packh2	.s1	a17, a9, a10
-	packh2	.s1	a17, a11, a7
-||	pack2	.l1	a17, a11, a11
-	pack2	.l2	b16, b0, b4
-||	spacku4	.s1	a7, a11, a9
-	add2	.d2	b4, b9, b0
-||	stdw	.d1t1	a9:a8, *+a29[1]
-||	spacku4	.s1	a10, a13, a17
-	stdw	.d2t1	a17:a16, *+b23[1]
-	packh2	.s2	b24, b22, b22
-||	pack2	.l2	b24, b22, b26
-	spacku4	.s2	b22, b26, b7
-	packh2	.s2x	b24, a30, b26
-||	pack2	.l2x	b24, a30, b9
-	spacku4	.s2	b26, b9, b9
-	packh2	.l2	b3, b0, b8
-||	pack2	.s2	b3, b0, b0
-||	bdec	.s1	.Lfl_k_gx_1, a19
-	packh2	.l2	b3, b5, b30
-	pack2	.l2	b3, b5, b3
-	spacku4	.s2	b30, b3, b6
-	spacku4	.s2	b8, b0, b8
-||	stdw	.d2t2	b7:b6, *b23++[2]
-	stdw	.d1t2	b9:b8, *a29++[2]
+	mpyhir	.m1	a2, a19, a6
+	shl	.s1	a11, 2, a13
+	shl	.s1	a6, 2, a2
+||	mpylir	.m1	a2, a19, a5
+||	pack2	.l1	a24, a30, a24
+||	unpklu4	.l2	b7, b22
+	dotp2	.m2x	b31, a13, b7
+||	unpklu4	.l2	b5, b26
+	mpyhir	.m2	b22, b21, b24
+||	unpkhu4	.l2	b7, b11
+	dotp2	.m2x	b1, a2, b30
+||	shl	.s1	a0, 2, a30
+||	unpkhu4	.s2	b4, b0
+	dotp2	.m1	a30, a18, a13
+||	pack2	.s1	a6, a5, a0
+||	mpylir	.m2	b11, b21, b9
+	dotp2	.m1	a13, a18, a11
+||	mpyhir	.m2	b26, b21, b0
+	dotp2	.m1	a13, a3, a2
+||	mpylir	.m2	b0, b21, b28
+	dotp2	.m1	a2, a3, a8
+||	add	.d2	b30, b19, b13
+||	shl	.s2	b29, 2, b30
+||	mpyhir	.m2	b0, b21, b10
+	packh2	.l2	b13, b13, b11
+||	dotp2	.m1	a30, a31, a7
+||	add	.l1	a13, a16, a13
+||	unpklu4	.s2	b6, b13
+||	mpyhir	.m2	b11, b21, b20
+	dotp2	.m1	a2, a31, a10
+||	add	.d1	a11, a16, a7
+||	mpylir	.m2	b13, b21, b22
+	packh2	.s1	a13, a13, a26
+||	add	.d1	a2, a29, a13
+||	mpyhir	.m2	b13, b21, b16
+	add	.d1	a8, a29, a15
+||	dotp2	.m1x	a3, b30, a30
+||	packh2	.l1	a7, a7, a8
+||	pack2	.s2	b10, b28, b28
+||	mpylir	.m2	b26, b21, b16
+	add2	.d1x	a0, b11, a28
+||	mpylir	.m2	b22, b21, b11
+||	pack2	.l2	b20, b9, b20
+	dotp2	.m1	a30, a3, a30
+||	add	.d2	b7, b27, b7
+||	add2	.d1	a24, a8, a1
+	add	.l1	a10, a27, a22
+||	dotp2	.m2	b30, b1, b5
+||	pack2	.l2	b16, b22, b6
+||	unpkhu4	.s2	b6, b9
+||	add2	.d2x	b20, a8, b20
+	packh2	.l1	a22, a15, a22
+||	add	.d1	a30, a29, a11
+||	dotp2	.m1x	a31, b30, a10
+||	packh2	.s2x	b7, a13, b18
+||	pack2	.l2	b0, b16, b30
+||	add2	.d2	b6, b11, b16
+||	mpyhir	.m2	b9, b21, b5
+	mpylir	.m2	b9, b21, b7
+||	pack2	.s2	b24, b11, b24
+	nop	1
+	add	.l1	a30, a29, a7
+||	add	.d1	a7, a27, a15
+||	add	.s2	b5, b19, b7
+	packh2	.l2	b7, b7, b4
+	add	.s2x	b27, a10, b5
+||	add2	.d1x	a26, b28, a5
+||	pack2	.l2	b5, b7, b13
+||	add2	.d2	b24, b4, b28
+	packh2	.l1	a15, a7, a20
+||	add2	.d2	b30, b4, b17
+	packh2	.l2x	b5, a11, b3
+||	add2	.l1x	a26, b13, a9
+	packh2	.s1	a22, a28, a11
+||	pack2	.l1	a22, a28, a28
+	spacku4	.s1	a11, a28, a4
+	packh2	.s2	b3, b28, b8
+||	pack2	.l2	b3, b28, b10
+	spacku4	.s2	b8, b10, b8
+||	packh2	.l2	b18, b20, b13
+	pack2	.l2	b18, b20, b26
+	spacku4	.s2	b13, b26, b9
+	packh2	.l2x	b18, a1, b26
+||	pack2	.s2x	b18, a1, b13
+||	packh2	.l1x	a22, b16, a22
+||	pack2	.s1x	a22, b16, a30
+	spacku4	.s1	a22, a30, a8
+||	stdw	.d1t2	b9:b8, *+a25[1]
+	nop	2
+	packh2	.l1	a20, a5, a15
+||	pack2	.s1	a20, a5, a5
+||	spacku4	.s2	b26, b13, b9
+	spacku4	.s1	a15, a5, a5
+	stdw	.d1t1	a5:a4, *a23++[2]
+||	pack2	.l1	a20, a9, a4
+||	bdec	.s1	.Lfl_k_gx_1, a17
+	packh2	.l1	a20, a9, a9
+	packh2	.l2	b3, b17, b3
+||	pack2	.s2	b3, b17, b4
+||	spacku4	.s1	a9, a4, a9
+	spacku4	.s2	b3, b4, b8
+||	stdw	.d1t1	a9:a8, *a25++[2]
+	stdw	.d1t2	b9:b8, *-a23[1]
+	nop	1
 	b	.s2	.Ldone_k_gx_1
 	nop	5
 
@@ -6848,7 +6817,7 @@ k_gx_3:
 ||	mv	.l2x	a4, b1
 ||	mvc	.s2	csr, b2
 	and	.l2	-2, b2, b5
-||	addk	.s2	-48, b15
+||	addk	.s2	-40, b15
 	mvc	.s2	b5, csr
 ||	stw	.d2t2	b2, *+b15[1]
 	mv	.s2	b4, b2
@@ -6856,641 +6825,631 @@ k_gx_3:
 ||	stw	.d2t1	a0, *+b15[2]
 	stw	.d2t1	a10, *+b15[3]
 	stw	.d2t1	a11, *+b15[4]
-	stw	.d2t1	a12, *+b15[5]
-	stw	.d2t1	a13, *+b15[6]
-	stw	.d2t1	a14, *+b15[7]
-	stw	.d2t1	a15, *+b15[8]
-	stw	.d2t2	b3, *+b15[9]
-	stw	.d2t2	b10, *+b15[10]
-	stw	.d2t2	b11, *+b15[11]
-	stw	.d2t2	b13, *+b15[12]
-	ldw	.d2t2	*+b1[0], b21
-	ldw	.d2t2	*+b1[1], b27
-	ldw	.d2t2	*+b1[2], b19
-	ldw	.d1t1	*+a0[0], a8
-||	ldw	.d2t2	*+b1[3], b31
-	ldw	.d1t1	*+a0[1], a23
-||	ldw	.d2t2	*+b1[4], b18
-	ldw	.d1t1	*+a0[2], a19
-||	ldw	.d2t2	*+b1[5], b25
-	ldw	.d1t1	*+a0[3], a1
-||	ldw	.d2t2	*+b1[6], b29
-	ldw	.d1t1	*+a0[4], a9
-||	ldw	.d2t2	*+b1[8], b3
-	ldw	.d1t1	*+a0[5], a29
-||	ldw	.d2t2	*+b1[9], b23
-	ldw	.d1t1	*+a0[6], a25
-||	ldw	.d2t2	*+b1[10], b20
-	ldw	.d1t1	*+a0[7], a3
-||	ldw	.d2t2	*+b1[11], b17
+	stw	.d2t1	a13, *+b15[5]
+	stw	.d2t1	a15, *+b15[6]
+	stw	.d2t2	b3, *+b15[7]
+	stw	.d2t2	b10, *+b15[8]
+	stw	.d2t2	b11, *+b15[9]
+	stw	.d2t2	b13, *+b15[10]
+	ldw	.d1t1	*+a0[0], a3
+	ldw	.d1t1	*+a0[1], a31
+	ldw	.d1t1	*+a0[2], a18
+	ldw	.d1t1	*+a0[3], a29
+||	ldw	.d2t2	*+b1[1], b31
+	ldw	.d1t1	*+a0[4], a27
+||	ldw	.d2t2	*+b1[4], b27
+	ldw	.d1t1	*+a0[5], a16
+||	ldw	.d2t2	*+b1[5], b19
+	ldw	.d1t1	*+a0[6], a19
+||	ldw	.d2t2	*+b1[6], b21
+	ldw	.d1t1	*+a0[9], a21
+||	ldw	.d2t2	*+b1[7], b23
+	ldw	.d1t1	*+a0[10], a23
+||	ldw	.d2t2	*+b1[8], b25
+	ldw	.d1t1	*+a0[11], a25
+||	ldw	.d2t2	*+b1[2], b1
 ||	[b0]	b	.s2	.Lflat_k_gx_3
 	nop	4
 	add	.l1x	-5, b2, a17
-	nop	7
-	ldndw	.d2t2	*b23++[1], b7:b6
+	ldndw	.d1t1	*a21++[1], a7:a6
 ||	nop
 ||	nop
 ||	nop
 ||	nop
 ||	nop
-	nop	1
-	ldndw	.d2t2	*b3++[1], b5:b4
-	ldndw	.d1t1	*a3++[1], a7:a6
-	nop	3
-	unpkhu4	.l2	b7, b4
-||	unpklu4	.l1x	b4, a30
-||	unpkhu4	.s2	b4, b13
-	shl	.s2	b4, 2, b22
-||	unpkhu4	.l1	a7, a11
-||	mpylir	.m1	a30, a25, a0
-	unpkhu4	.l2	b6, b9
-||	unpklu4	.l1	a7, a2
-||	mpyhir	.m1	a11, a25, a14
-||	unpkhu4	.s2	b5, b11
-	unpklu4	.s1x	b6, a22
-||	unpklu4	.l2	b7, b28
-||	mpylir	.m2	b11, b29, b30
-	unpkhu4	.l2x	a6, b7
-||	mpyhir	.m2	b13, b29, b7
-	unpklu4	.s1	a6, a28
-||	mpylir	.m1	a11, a25, a13
-||	mpylir	.m2	b13, b29, b8
-	shl	.s1x	b9, 2, a30
-||	mpylir	.m2	b7, b29, b26
-||	mpyhir	.m1	a30, a25, a20
-	mpyhir	.m2	b7, b29, b7
-	mpylir	.m1	a2, a25, a0
-||	mpyhir	.m2	b11, b29, b5
-	ldndw	.d2t2	*b23++[1], b7:b6
-||	dotp2	.m2	b22, b27, b5
-||	mpyhir	.m1	a2, a25, a13
-||	pack2	.s1	a14, a13, a24
-||	pack2	.l2	b7, b8, b9
-	dotp2	.m1	a30, a19, a5
-||	shl	.s2	b28, 2, b8
-||	dotp2	.m2	b22, b19, b28
-||	pack2	.s1	a20, a0, a31
-	ldndw	.d2t2	*b3++[1], b5:b4
-||	dotp2	.m1	a30, a8, a13
-||	dotp2	.m2	b8, b27, b5
-||	pack2	.s2	b7, b26, b26
-||	unpklu4	.l2	b5, b7
-	ldndw	.d1t1	*a3++[1], a7:a6
-||	mpylir	.m1	a28, a25, a22
-||	mpyhir	.m2	b7, b29, b10
-||	pack2	.l2	b5, b30, b11
-	mpyhir	.m1	a28, a25, a11
-||	pack2	.s1	a13, a0, a28
-||	mpylir	.m2	b7, b29, b22
-	shl	.s1	a22, 2, a0
-||	dotp2	.m2	b8, b21, b4
-||	dotp2	.m1x	a19, b8, a22
-||	add	.d2	b5, b18, b30
-||	add	.l2	b28, b25, b4
-	add	.d1	a13, a1, a4
-||	dotp2	.m1	a30, a23, a12
-||	add	.l1	a5, a29, a7
-||	add	.s2	b5, b18, b28
-||	packh2	.l2	b4, b4, b0
-	dotp2	.m1	a0, a8, a15
-||	packh2	.s1	a7, a7, a13
-||	unpkhu4	.l2	b7, b4
-||	dotp2	.m2	b22, b21, b7
-||	unpklu4	.l1x	b4, a30
-||	unpkhu4	.s2	b4, b13
-||	add2	.d2	b11, b0, b24
-	shl	.s2	b4, 2, b22
-||	pack2	.s1	a11, a22, a26
-||	unpkhu4	.l1	a7, a11
-||	mpylir	.m1	a30, a25, a0
-||	pack2	.l2	b10, b22, b10
-	unpkhu4	.l2	b6, b9
-||	add	.d2	b4, b31, b4
-||	add	.s1	a22, a29, a22
-||	unpklu4	.l1	a7, a2
-||	mpyhir	.m1	a11, a25, a14
-||	add2	.d1x	a13, b9, a7
-||	unpkhu4	.s2	b5, b11
-	unpklu4	.s1x	b6, a22
-||	dotp2	.m1	a0, a23, a24
-||	unpklu4	.l2	b7, b28
-||	packh2	.s2	b28, b4, b4
-||	packh2	.l1	a22, a22, a14
-||	mpylir	.m2	b11, b29, b30
-	dotp2	.m1	a0, a19, a20
-||	add	.d2	b7, b31, b6
-||	unpkhu4	.l2x	a6, b7
-||	add2	.d1x	a13, b26, a27
-||	mpyhir	.m2	b13, b29, b7
-	packh2	.l2	b30, b6, b1
-||	unpklu4	.s1	a6, a28
-||	add2	.d1	a28, a14, a6
-||	mpylir	.m1	a11, a25, a13
-||	mpylir	.m2	b13, b29, b8
-||	add2	.d2x	b10, a14, b6
-	shl	.s1x	b9, 2, a30
-||	add	.d1	a12, a9, a11
-||	mpylir	.m2	b7, b29, b26
-||	add2	.d2x	b0, a24, b16
-||	mpyhir	.m1	a30, a25, a20
-||	pack2	.l2	b4, b6, b26
-	add	.d1	a15, a1, a11
-||	packh2	.l1	a11, a4, a18
-||	mpyhir	.m2	b7, b29, b7
-||	packh2	.l2	b4, b6, b8
-||	pack2	.s2	b1, b24, b9
-	add	.d1	a20, a29, a20
-||	mpylir	.m1	a2, a25, a0
-||	spacku4	.s2	b26, b8, b6
-||	mpyhir	.m2	b11, b29, b5
-||	packh2	.l2	b1, b24, b26
-	ldndw	.d2t2	*b23++[1], b7:b6
-||	add	.d1	a24, a9, a2
-||	packh2	.l1	a20, a20, a13
-||	dotp2	.m2	b22, b27, b5
-||	mpyhir	.m1	a2, a25, a13
-||	pack2	.s1	a14, a13, a24
-||	pack2	.l2	b7, b8, b9
-||	spacku4	.s2	b9, b26, b7
-	dotp2	.m1	a30, a19, a5
-||	shl	.s2	b28, 2, b8
-||	dotp2	.m2	b22, b19, b28
-||	pack2	.s1	a20, a0, a31
-||	add2	.d1	a31, a13, a20
-||	stdw	.d2t2	b7:b6, *+b17[1]
-	ldndw	.d2t2	*b3++[1], b5:b4
-||	packh2	.l1	a2, a11, a21
-||	dotp2	.m1	a30, a8, a13
-||	dotp2	.m2	b8, b27, b5
-||	add2	.d1	a26, a13, a16
-||	pack2	.s2	b7, b26, b26
-||	unpklu4	.l2	b5, b7
-	ldndw	.d1t1	*a3++[1], a7:a6
-||	mpylir	.m1	a28, a25, a22
-||	mpyhir	.m2	b7, b29, b10
-||	pack2	.l2	b5, b30, b11
-	mpyhir	.m1	a28, a25, a11
-||	pack2	.s1	a13, a0, a28
-||	pack2	.l2x	b4, a6, b30
-||	packh2	.s2x	b4, a6, b4
-||	pack2	.l1	a18, a7, a4
-||	mpylir	.m2	b7, b29, b22
-	shl	.s1	a22, 2, a0
-||	dotp2	.m2	b8, b21, b4
-||	dotp2	.m1x	a19, b8, a22
-||	add	.d2	b5, b18, b30
-||	add	.l2	b28, b25, b4
-||	spacku4	.s2	b30, b4, b8
-||	packh2	.l1	a18, a7, a7
-	add	.d1	a13, a1, a4
-||	dotp2	.m1	a30, a23, a12
-||	add	.l1	a5, a29, a7
-||	add	.s2	b5, b18, b28
-||	packh2	.l2	b4, b4, b0
-||	spacku4	.s1	a4, a7, a5
-	dotp2	.m1	a0, a8, a15
-||	packh2	.s1	a7, a7, a13
-||	unpkhu4	.l2	b7, b4
-||	dotp2	.m2	b22, b21, b7
-||	unpklu4	.l1x	b4, a30
-||	unpkhu4	.s2	b4, b13
-||	add2	.d2	b11, b0, b24
-	shl	.s2	b4, 2, b22
-||	pack2	.s1	a11, a22, a26
-||	unpkhu4	.l1	a7, a11
-||	mpylir	.m1	a30, a25, a0
-||	pack2	.l2	b10, b22, b10
-.Lloop_k_gx_3:
-	unpkhu4	.l2	b6, b9
-||	add	.d2	b4, b31, b4
-||	add	.s1	a22, a29, a22
-||	unpklu4	.l1	a7, a2
-||	mpyhir	.m1	a11, a25, a14
-||	add2	.d1x	a13, b9, a7
-||	unpkhu4	.s2	b5, b11
-	unpklu4	.s1x	b6, a22
-||	dotp2	.m1	a0, a23, a24
-||	unpklu4	.l2	b7, b28
-||	packh2	.s2	b28, b4, b4
-||	packh2	.l1	a22, a22, a14
-||	mpylir	.m2	b11, b29, b30
-	dotp2	.m1	a0, a19, a20
-||	add	.d2	b7, b31, b6
-||	unpkhu4	.l2x	a6, b7
-||	add2	.d1x	a13, b26, a27
-||	pack2	.l1	a18, a27, a13
-||	packh2	.s1	a18, a27, a10
-||	pack2	.s2	b1, b16, b26
-||	mpyhir	.m2	b13, b29, b7
-	packh2	.l2	b30, b6, b1
-||	unpklu4	.s1	a6, a28
-||	add2	.d1	a28, a14, a6
-||	mpylir	.m1	a11, a25, a13
-||	packh2	.s2	b1, b16, b16
-||	packh2	.l1	a21, a20, a18
-||	mpylir	.m2	b13, b29, b8
-||	add2	.d2x	b10, a14, b6
-	shl	.s1x	b9, 2, a30
-||	add	.d1	a12, a9, a11
-||	mpylir	.m2	b7, b29, b26
-||	add2	.d2x	b0, a24, b16
-||	spacku4	.s2	b26, b16, b9
-||	mpyhir	.m1	a30, a25, a20
-||	pack2	.l1	a21, a20, a20
-||	pack2	.l2	b4, b6, b26
-	add	.d1	a15, a1, a11
-||	packh2	.l1	a11, a4, a18
-||	mpyhir	.m2	b7, b29, b7
-||	stdw	.d2t2	b9:b8, *+b20[1]
-||	spacku4	.s1	a20, a18, a4
-||	packh2	.l2	b4, b6, b8
-||	pack2	.s2	b1, b24, b9
-	add	.d1	a20, a29, a20
-||	pack2	.l1	a21, a16, a4
-||	spacku4	.s1	a13, a10, a5
-||	mpylir	.m1	a2, a25, a0
-||	spacku4	.s2	b26, b8, b6
-||	mpyhir	.m2	b11, b29, b5
-||	packh2	.l2	b1, b24, b26
-||	stdw	.d2t1	a5:a4, *b17++[2]
-	ldndw	.d2t2	*b23++[1], b7:b6
-||	add	.d1	a24, a9, a2
-||	packh2	.l1	a20, a20, a13
-||	dotp2	.m2	b22, b27, b5
-||	mpyhir	.m1	a2, a25, a13
-||	pack2	.s1	a14, a13, a24
-||	pack2	.l2	b7, b8, b9
-||	spacku4	.s2	b9, b26, b7
-	dotp2	.m1	a30, a19, a5
-||	shl	.s2	b28, 2, b8
-||	dotp2	.m2	b22, b19, b28
-||	packh2	.l1	a21, a16, a21
-||	pack2	.s1	a20, a0, a31
-||	add2	.d1	a31, a13, a20
-||	stdw	.d2t2	b7:b6, *+b17[1]
-	ldndw	.d2t2	*b3++[1], b5:b4
-||	packh2	.l1	a2, a11, a21
-||	dotp2	.m1	a30, a8, a13
-||	dotp2	.m2	b8, b27, b5
-||	add2	.d1	a26, a13, a16
-||	spacku4	.s1	a4, a21, a4
-||	pack2	.s2	b7, b26, b26
-||	unpklu4	.l2	b5, b7
-	ldndw	.d1t1	*a3++[1], a7:a6
-||	mpylir	.m1	a28, a25, a22
-||	mpyhir	.m2	b7, b29, b10
-||	pack2	.l2	b5, b30, b11
-||	bdec	.s1	.Lloop_k_gx_3, a17
-	mpyhir	.m1	a28, a25, a11
-||	pack2	.s1	a13, a0, a28
-||	pack2	.l2x	b4, a6, b30
-||	packh2	.s2x	b4, a6, b4
-||	stdw	.d2t1	a5:a4, *b20++[2]
-||	pack2	.l1	a18, a7, a4
-||	mpylir	.m2	b7, b29, b22
-	shl	.s1	a22, 2, a0
-||	dotp2	.m2	b8, b21, b4
-||	dotp2	.m1x	a19, b8, a22
-||	add	.d2	b5, b18, b30
-||	add	.l2	b28, b25, b4
-||	spacku4	.s2	b30, b4, b8
-||	packh2	.l1	a18, a7, a7
-	add	.d1	a13, a1, a4
-||	dotp2	.m1	a30, a23, a12
-||	add	.l1	a5, a29, a7
-||	add	.s2	b5, b18, b28
-||	packh2	.l2	b4, b4, b0
-||	spacku4	.s1	a4, a7, a5
-	dotp2	.m1	a0, a8, a15
-||	packh2	.s1	a7, a7, a13
-||	unpkhu4	.l2	b7, b4
-||	dotp2	.m2	b22, b21, b7
-||	unpklu4	.l1x	b4, a30
-||	unpkhu4	.s2	b4, b13
-||	add2	.d2	b11, b0, b24
-	shl	.s2	b4, 2, b22
-||	pack2	.s1	a11, a22, a26
-||	unpkhu4	.l1	a7, a11
-||	mpylir	.m1	a30, a25, a0
-||	pack2	.l2	b10, b22, b10
-; epilog
-	unpkhu4	.l2	b6, b9
-||	add	.d2	b4, b31, b4
-||	add	.s1	a22, a29, a22
-||	unpklu4	.l1	a7, a2
-||	mpyhir	.m1	a11, a25, a14
-||	add2	.d1x	a13, b9, a7
-||	unpkhu4	.s2	b5, b11
-	unpklu4	.s1x	b6, a22
-||	dotp2	.m1	a0, a23, a24
-||	unpklu4	.l2	b7, b28
-||	packh2	.s2	b28, b4, b4
-||	packh2	.l1	a22, a22, a14
-||	mpylir	.m2	b11, b29, b30
-	dotp2	.m1	a0, a19, a20
-||	add	.d2	b7, b31, b6
-||	unpkhu4	.l2x	a6, b7
-||	add2	.d1x	a13, b26, a27
-||	pack2	.l1	a18, a27, a13
-||	packh2	.s1	a18, a27, a10
-||	pack2	.s2	b1, b16, b26
-||	mpyhir	.m2	b13, b29, b7
-	packh2	.l2	b30, b6, b1
-||	unpklu4	.s1	a6, a28
-||	add2	.d1	a28, a14, a6
-||	mpylir	.m1	a11, a25, a13
-||	packh2	.s2	b1, b16, b16
-||	packh2	.l1	a21, a20, a18
-||	mpylir	.m2	b13, b29, b8
-||	add2	.d2x	b10, a14, b6
-	shl	.s1x	b9, 2, a30
-||	add	.d1	a12, a9, a11
-||	mpylir	.m2	b7, b29, b26
-||	add2	.d2x	b0, a24, b16
-||	spacku4	.s2	b26, b16, b9
-||	mpyhir	.m1	a30, a25, a20
-||	pack2	.l1	a21, a20, a20
-||	pack2	.l2	b4, b6, b26
-	add	.d1	a15, a1, a11
-||	packh2	.l1	a11, a4, a18
-||	mpyhir	.m2	b7, b29, b7
-||	stdw	.d2t2	b9:b8, *+b20[1]
-||	spacku4	.s1	a20, a18, a4
-||	packh2	.l2	b4, b6, b8
-||	pack2	.s2	b1, b24, b9
-	add	.d1	a20, a29, a20
-||	pack2	.l1	a21, a16, a4
-||	spacku4	.s1	a13, a10, a5
-||	mpylir	.m1	a2, a25, a0
-||	spacku4	.s2	b26, b8, b6
-||	mpyhir	.m2	b11, b29, b5
-||	packh2	.l2	b1, b24, b26
-||	stdw	.d2t1	a5:a4, *b17++[2]
-	add	.d1	a24, a9, a2
-||	packh2	.l1	a20, a20, a13
-||	dotp2	.m2	b22, b27, b5
-||	mpyhir	.m1	a2, a25, a13
-||	pack2	.s1	a14, a13, a24
-||	pack2	.l2	b7, b8, b9
-||	spacku4	.s2	b9, b26, b7
-	dotp2	.m1	a30, a19, a5
-||	shl	.s2	b28, 2, b8
-||	dotp2	.m2	b22, b19, b28
-||	packh2	.l1	a21, a16, a21
-||	pack2	.s1	a20, a0, a31
-||	add2	.d1	a31, a13, a20
-||	stdw	.d2t2	b7:b6, *+b17[1]
-	packh2	.l1	a2, a11, a21
-||	dotp2	.m1	a30, a8, a13
-||	dotp2	.m2	b8, b27, b5
-||	add2	.d1	a26, a13, a16
-||	spacku4	.s1	a4, a21, a4
-||	pack2	.s2	b7, b26, b26
-||	unpklu4	.l2	b5, b7
-	mpylir	.m1	a28, a25, a22
-||	mpyhir	.m2	b7, b29, b10
-||	pack2	.l2	b5, b30, b11
-	mpyhir	.m1	a28, a25, a11
-||	pack2	.s1	a13, a0, a28
-||	pack2	.l2x	b4, a6, b30
-||	packh2	.s2x	b4, a6, b4
-||	stdw	.d2t1	a5:a4, *b20++[2]
-||	pack2	.l1	a18, a7, a4
-||	mpylir	.m2	b7, b29, b22
-	shl	.s1	a22, 2, a0
-||	dotp2	.m2	b8, b21, b4
-||	dotp2	.m1x	a19, b8, a22
-||	add	.d2	b5, b18, b30
-||	add	.l2	b28, b25, b4
-||	spacku4	.s2	b30, b4, b8
-||	packh2	.l1	a18, a7, a7
-	add	.d1	a13, a1, a4
-||	dotp2	.m1	a30, a23, a12
-||	add	.l1	a5, a29, a7
-||	add	.s2	b5, b18, b28
-||	packh2	.l2	b4, b4, b0
-||	spacku4	.s1	a4, a7, a5
-	dotp2	.m1	a0, a8, a15
-||	packh2	.s1	a7, a7, a13
-||	dotp2	.m2	b22, b21, b7
-||	add2	.d2	b11, b0, b24
-	pack2	.s1	a11, a22, a26
-||	pack2	.l2	b10, b22, b10
-	add	.d2	b4, b31, b4
-||	add	.s1	a22, a29, a22
-||	add2	.d1x	a13, b9, a7
-	dotp2	.m1	a0, a23, a24
-||	packh2	.s2	b28, b4, b4
-||	packh2	.l1	a22, a22, a14
-	dotp2	.m1	a0, a19, a20
-||	add	.d2	b7, b31, b6
-||	add2	.d1x	a13, b26, a27
-||	pack2	.l1	a18, a27, a13
-||	packh2	.s1	a18, a27, a10
-||	pack2	.s2	b1, b16, b26
-	packh2	.l2	b30, b6, b1
-||	add2	.d1	a28, a14, a6
-||	packh2	.s2	b1, b16, b16
-||	packh2	.l1	a21, a20, a18
-||	add2	.d2x	b10, a14, b6
-	add	.d1	a12, a9, a11
-||	add2	.d2x	b0, a24, b16
-||	spacku4	.s2	b26, b16, b9
-||	pack2	.l1	a21, a20, a20
-||	pack2	.l2	b4, b6, b26
-	add	.d1	a15, a1, a11
-||	packh2	.l1	a11, a4, a18
-||	stdw	.d2t2	b9:b8, *+b20[1]
-||	spacku4	.s1	a20, a18, a4
-||	packh2	.l2	b4, b6, b8
-||	pack2	.s2	b1, b24, b9
-	add	.d1	a20, a29, a20
-||	pack2	.l1	a21, a16, a4
-||	spacku4	.s1	a13, a10, a5
-||	spacku4	.s2	b26, b8, b6
-||	packh2	.l2	b1, b24, b26
-||	stdw	.d2t1	a5:a4, *b17++[2]
-	add	.d1	a24, a9, a2
-||	packh2	.l1	a20, a20, a13
-||	spacku4	.s2	b9, b26, b7
-	packh2	.l1	a21, a16, a21
-||	add2	.d1	a31, a13, a20
-||	stdw	.d2t2	b7:b6, *+b17[1]
-	packh2	.l1	a2, a11, a21
-||	add2	.d1	a26, a13, a16
-||	spacku4	.s1	a4, a21, a4
-	nop	1
-	pack2	.l2x	b4, a6, b30
-||	packh2	.s2x	b4, a6, b4
-||	stdw	.d2t1	a5:a4, *b20++[2]
-||	pack2	.l1	a18, a7, a4
-	spacku4	.s2	b30, b4, b8
-||	packh2	.l1	a18, a7, a7
-	spacku4	.s1	a4, a7, a5
+	ldndw	.d2t2	*b23++[1], b5:b4
 	nop	4
-	pack2	.l1	a18, a27, a13
-||	packh2	.s1	a18, a27, a10
-||	pack2	.s2	b1, b16, b26
-	packh2	.s2	b1, b16, b16
-||	packh2	.l1	a21, a20, a18
-	spacku4	.s2	b26, b16, b9
-||	pack2	.l1	a21, a20, a20
-	stdw	.d2t2	b9:b8, *+b20[1]
-||	spacku4	.s1	a20, a18, a4
-	pack2	.l1	a21, a16, a4
-||	spacku4	.s1	a13, a10, a5
-||	stdw	.d2t1	a5:a4, *b17++[2]
+	unpklu4	.l2x	a7, b29
 	nop	1
-	packh2	.l1	a21, a16, a21
-	spacku4	.s1	a4, a21, a4
+	unpkhu4	.s1	a7, a11
+||	unpkhu4	.l1x	b5, a28
+	unpklu4	.l1x	b4, a2
+||	mpyhir	.m1	a28, a19, a24
+	ldndw	.d2t2	*b25++[1], b7:b6
+	unpklu4	.s1	a6, a6
+||	unpkhu4	.l1	a6, a0
+||	mpylir	.m1	a28, a19, a30
 	nop	1
-	stdw	.d2t1	a5:a4, *b20++[2]
+	mpyhir	.m1	a2, a19, a6
+	shl	.s1	a11, 2, a13
+	shl	.s1	a6, 2, a2
+||	mpylir	.m1	a2, a19, a5
+||	pack2	.l1	a24, a30, a24
+||	unpklu4	.l2	b7, b22
+	ldndw	.d1t1	*a21++[1], a7:a6
+||	dotp2	.m2x	b31, a13, b7
+||	unpklu4	.l2	b5, b26
+	ldndw	.d2t2	*b23++[1], b5:b4
+||	mpyhir	.m2	b22, b21, b24
+||	unpkhu4	.l2	b7, b11
+	dotp2	.m2x	b1, a2, b30
+||	shl	.s1	a0, 2, a30
+||	unpkhu4	.s2	b4, b0
+	dotp2	.m1	a30, a18, a13
+||	pack2	.s1	a6, a5, a0
+||	mpylir	.m2	b11, b21, b9
+	dotp2	.m1	a13, a18, a11
+||	mpyhir	.m2	b26, b21, b0
+	dotp2	.m1	a13, a3, a2
+||	mpylir	.m2	b0, b21, b28
+	dotp2	.m1	a2, a3, a8
+||	add	.d2	b30, b19, b13
+||	unpklu4	.l2x	a7, b29
+||	shl	.s2	b29, 2, b30
+||	mpyhir	.m2	b0, b21, b10
+	packh2	.l2	b13, b13, b11
+||	dotp2	.m1	a30, a31, a7
+||	add	.l1	a13, a16, a13
+||	unpklu4	.s2	b6, b13
+||	mpyhir	.m2	b11, b21, b20
+	dotp2	.m1	a2, a31, a10
+||	unpkhu4	.s1	a7, a11
+||	add	.d1	a11, a16, a7
+||	unpkhu4	.l1x	b5, a28
+||	mpylir	.m2	b13, b21, b22
+	packh2	.s1	a13, a13, a26
+||	add	.d1	a2, a29, a13
+||	unpklu4	.l1x	b4, a2
+||	mpyhir	.m1	a28, a19, a24
+||	mpyhir	.m2	b13, b21, b16
+	ldndw	.d2t2	*b25++[1], b7:b6
+||	add	.d1	a8, a29, a15
+||	dotp2	.m1x	a3, b30, a30
+||	packh2	.l1	a7, a7, a8
+||	pack2	.s2	b10, b28, b28
+||	mpylir	.m2	b26, b21, b16
+	unpklu4	.s1	a6, a6
+||	unpkhu4	.l1	a6, a0
+||	add2	.d1x	a0, b11, a28
+||	mpylir	.m1	a28, a19, a30
+||	mpylir	.m2	b22, b21, b11
+||	pack2	.l2	b20, b9, b20
+	dotp2	.m1	a30, a3, a30
+||	add	.d2	b7, b27, b7
+||	add2	.d1	a24, a8, a1
+	add	.l1	a10, a27, a22
+||	dotp2	.m2	b30, b1, b5
+||	mpyhir	.m1	a2, a19, a6
+||	pack2	.l2	b16, b22, b6
+||	unpkhu4	.s2	b6, b9
+||	add2	.d2x	b20, a8, b20
+	packh2	.l1	a22, a15, a22
+||	add	.d1	a30, a29, a11
+||	dotp2	.m1x	a31, b30, a10
+||	shl	.s1	a11, 2, a13
+||	packh2	.s2x	b7, a13, b18
+||	pack2	.l2	b0, b16, b30
+||	add2	.d2	b6, b11, b16
+||	mpyhir	.m2	b9, b21, b5
+	shl	.s1	a6, 2, a2
+||	mpylir	.m1	a2, a19, a5
+||	pack2	.l1	a24, a30, a24
+||	mpylir	.m2	b9, b21, b7
+||	unpklu4	.l2	b7, b22
+||	pack2	.s2	b24, b11, b24
+	ldndw	.d1t1	*a21++[1], a7:a6
+||	dotp2	.m2x	b31, a13, b7
+||	unpklu4	.l2	b5, b26
+	ldndw	.d2t2	*b23++[1], b5:b4
+||	add	.l1	a30, a29, a7
+||	add	.d1	a7, a27, a15
+||	add	.s2	b5, b19, b7
+||	mpyhir	.m2	b22, b21, b24
+||	unpkhu4	.l2	b7, b11
+	dotp2	.m2x	b1, a2, b30
+||	shl	.s1	a0, 2, a30
+||	packh2	.l2	b7, b7, b4
+||	unpkhu4	.s2	b4, b0
+	dotp2	.m1	a30, a18, a13
+||	add	.s2x	b27, a10, b5
+||	pack2	.s1	a6, a5, a0
+||	add2	.d1x	a26, b28, a5
+||	pack2	.l2	b5, b7, b13
+||	add2	.d2	b24, b4, b28
+||	mpylir	.m2	b11, b21, b9
+	packh2	.l1	a15, a7, a20
+||	dotp2	.m1	a13, a18, a11
+||	mpyhir	.m2	b26, b21, b0
+||	add2	.d2	b30, b4, b17
+	packh2	.l2x	b5, a11, b3
+||	dotp2	.m1	a13, a3, a2
+||	mpylir	.m2	b0, b21, b28
+||	add2	.l1x	a26, b13, a9
+	dotp2	.m1	a2, a3, a8
+||	add	.d2	b30, b19, b13
+||	unpklu4	.l2x	a7, b29
+||	shl	.s2	b29, 2, b30
+||	pack2	.s1	a22, a28, a11
+||	packh2	.l1	a22, a28, a28
+||	mpyhir	.m2	b0, b21, b10
+	packh2	.l2	b13, b13, b11
+||	dotp2	.m1	a30, a31, a7
+||	add	.l1	a13, a16, a13
+||	spacku4	.s1	a11, a28, a4
+||	unpklu4	.s2	b6, b13
+||	mpyhir	.m2	b11, b21, b20
+	dotp2	.m1	a2, a31, a10
+||	unpkhu4	.s1	a7, a11
+||	add	.d1	a11, a16, a7
+||	unpkhu4	.l1x	b5, a28
+||	mpylir	.m2	b13, b21, b22
+||	pack2	.s2	b3, b28, b8
+||	packh2	.l2	b3, b28, b10
+	packh2	.s1	a13, a13, a26
+||	add	.d1	a2, a29, a13
+||	unpklu4	.l1x	b4, a2
+||	mpyhir	.m1	a28, a19, a24
+||	mpyhir	.m2	b13, b21, b16
+||	spacku4	.s2	b8, b10, b8
+||	pack2	.l2	b18, b20, b13
+	ldndw	.d2t2	*b25++[1], b7:b6
+||	add	.d1	a8, a29, a15
+||	dotp2	.m1x	a3, b30, a30
+||	packh2	.l1	a7, a7, a8
+||	pack2	.s2	b10, b28, b28
+||	mpylir	.m2	b26, b21, b16
+||	packh2	.l2	b18, b20, b26
+	unpklu4	.s1	a6, a6
+||	unpkhu4	.l1	a6, a0
+||	add2	.d1x	a0, b11, a28
+||	mpylir	.m1	a28, a19, a30
+||	mpylir	.m2	b22, b21, b11
+||	pack2	.l2	b20, b9, b20
+||	spacku4	.s2	b13, b26, b9
+	dotp2	.m1	a30, a3, a30
+||	add	.d2	b7, b27, b7
+||	add2	.d1	a24, a8, a1
+||	pack2	.l2x	b18, a1, b26
+||	packh2	.s2x	b18, a1, b13
+||	pack2	.l1x	a22, b16, a22
+||	packh2	.s1x	a22, b16, a30
+	add	.l1	a10, a27, a22
+||	dotp2	.m2	b30, b1, b5
+||	mpyhir	.m1	a2, a19, a6
+||	pack2	.l2	b16, b22, b6
+||	spacku4	.s1	a22, a30, a8
+||	unpkhu4	.s2	b6, b9
+||	add2	.d2x	b20, a8, b20
+||	stdw	.d1t2	b9:b8, *+a25[1]
+	packh2	.l1	a22, a15, a22
+||	add	.d1	a30, a29, a11
+||	dotp2	.m1x	a31, b30, a10
+||	shl	.s1	a11, 2, a13
+||	packh2	.s2x	b7, a13, b18
+||	pack2	.l2	b0, b16, b30
+||	add2	.d2	b6, b11, b16
+||	mpyhir	.m2	b9, b21, b5
+	shl	.s1	a6, 2, a2
+||	mpylir	.m1	a2, a19, a5
+||	pack2	.l1	a24, a30, a24
+||	mpylir	.m2	b9, b21, b7
+||	unpklu4	.l2	b7, b22
+||	pack2	.s2	b24, b11, b24
+.Lloop_k_gx_3:
+	ldndw	.d1t1	*a21++[1], a7:a6
+||	dotp2	.m2x	b31, a13, b7
+||	pack2	.l1	a20, a5, a15
+||	packh2	.s1	a20, a5, a5
+||	unpklu4	.l2	b5, b26
+||	spacku4	.s2	b26, b13, b9
+	ldndw	.d2t2	*b23++[1], b5:b4
+||	add	.l1	a30, a29, a7
+||	add	.d1	a7, a27, a15
+||	add	.s2	b5, b19, b7
+||	spacku4	.s1	a15, a5, a5
+||	mpyhir	.m2	b22, b21, b24
+||	unpkhu4	.l2	b7, b11
+	dotp2	.m2x	b1, a2, b30
+||	shl	.s1	a0, 2, a30
+||	packh2	.l2	b7, b7, b4
+||	unpkhu4	.s2	b4, b0
+||	stdw	.d1t1	a5:a4, *a23++[2]
+||	packh2	.l1	a20, a9, a4
+	dotp2	.m1	a30, a18, a13
+||	add	.s2x	b27, a10, b5
+||	pack2	.s1	a6, a5, a0
+||	add2	.d1x	a26, b28, a5
+||	pack2	.l2	b5, b7, b13
+||	pack2	.l1	a20, a9, a9
+||	add2	.d2	b24, b4, b28
+||	mpylir	.m2	b11, b21, b9
+	packh2	.l1	a15, a7, a20
+||	dotp2	.m1	a13, a18, a11
+||	mpyhir	.m2	b26, b21, b0
+||	add2	.d2	b30, b4, b17
+||	pack2	.l2	b3, b17, b3
+||	packh2	.s2	b3, b17, b4
+||	spacku4	.s1	a9, a4, a9
+	packh2	.l2x	b5, a11, b3
+||	dotp2	.m1	a13, a3, a2
+||	mpylir	.m2	b0, b21, b28
+||	spacku4	.s2	b3, b4, b8
+||	add2	.l1x	a26, b13, a9
+||	stdw	.d1t1	a9:a8, *a25++[2]
+	dotp2	.m1	a2, a3, a8
+||	add	.d2	b30, b19, b13
+||	unpklu4	.l2x	a7, b29
+||	shl	.s2	b29, 2, b30
+||	pack2	.s1	a22, a28, a11
+||	packh2	.l1	a22, a28, a28
+||	mpyhir	.m2	b0, b21, b10
+||	stdw	.d1t2	b9:b8, *-a23[1]
+	packh2	.l2	b13, b13, b11
+||	dotp2	.m1	a30, a31, a7
+||	add	.l1	a13, a16, a13
+||	spacku4	.s1	a11, a28, a4
+||	unpklu4	.s2	b6, b13
+||	mpyhir	.m2	b11, b21, b20
+	dotp2	.m1	a2, a31, a10
+||	unpkhu4	.s1	a7, a11
+||	add	.d1	a11, a16, a7
+||	unpkhu4	.l1x	b5, a28
+||	mpylir	.m2	b13, b21, b22
+||	pack2	.s2	b3, b28, b8
+||	packh2	.l2	b3, b28, b10
+	packh2	.s1	a13, a13, a26
+||	add	.d1	a2, a29, a13
+||	unpklu4	.l1x	b4, a2
+||	mpyhir	.m1	a28, a19, a24
+||	mpyhir	.m2	b13, b21, b16
+||	spacku4	.s2	b8, b10, b8
+||	pack2	.l2	b18, b20, b13
+	ldndw	.d2t2	*b25++[1], b7:b6
+||	add	.d1	a8, a29, a15
+||	dotp2	.m1x	a3, b30, a30
+||	packh2	.l1	a7, a7, a8
+||	pack2	.s2	b10, b28, b28
+||	mpylir	.m2	b26, b21, b16
+||	packh2	.l2	b18, b20, b26
+||	bdec	.s1	.Lloop_k_gx_3, a17
+	unpklu4	.s1	a6, a6
+||	unpkhu4	.l1	a6, a0
+||	add2	.d1x	a0, b11, a28
+||	mpylir	.m1	a28, a19, a30
+||	mpylir	.m2	b22, b21, b11
+||	pack2	.l2	b20, b9, b20
+||	spacku4	.s2	b13, b26, b9
+	dotp2	.m1	a30, a3, a30
+||	add	.d2	b7, b27, b7
+||	add2	.d1	a24, a8, a1
+||	pack2	.l2x	b18, a1, b26
+||	packh2	.s2x	b18, a1, b13
+||	pack2	.l1x	a22, b16, a22
+||	packh2	.s1x	a22, b16, a30
+	add	.l1	a10, a27, a22
+||	dotp2	.m2	b30, b1, b5
+||	mpyhir	.m1	a2, a19, a6
+||	pack2	.l2	b16, b22, b6
+||	spacku4	.s1	a22, a30, a8
+||	unpkhu4	.s2	b6, b9
+||	add2	.d2x	b20, a8, b20
+||	stdw	.d1t2	b9:b8, *+a25[1]
+	packh2	.l1	a22, a15, a22
+||	add	.d1	a30, a29, a11
+||	dotp2	.m1x	a31, b30, a10
+||	shl	.s1	a11, 2, a13
+||	packh2	.s2x	b7, a13, b18
+||	pack2	.l2	b0, b16, b30
+||	add2	.d2	b6, b11, b16
+||	mpyhir	.m2	b9, b21, b5
+	shl	.s1	a6, 2, a2
+||	mpylir	.m1	a2, a19, a5
+||	pack2	.l1	a24, a30, a24
+||	mpylir	.m2	b9, b21, b7
+||	unpklu4	.l2	b7, b22
+||	pack2	.s2	b24, b11, b24
+; epilog
+	dotp2	.m2x	b31, a13, b7
+||	pack2	.l1	a20, a5, a15
+||	packh2	.s1	a20, a5, a5
+||	unpklu4	.l2	b5, b26
+||	spacku4	.s2	b26, b13, b9
+	add	.l1	a30, a29, a7
+||	add	.d1	a7, a27, a15
+||	add	.s2	b5, b19, b7
+||	spacku4	.s1	a15, a5, a5
+||	mpyhir	.m2	b22, b21, b24
+||	unpkhu4	.l2	b7, b11
+	dotp2	.m2x	b1, a2, b30
+||	shl	.s1	a0, 2, a30
+||	packh2	.l2	b7, b7, b4
+||	unpkhu4	.s2	b4, b0
+||	stdw	.d1t1	a5:a4, *a23++[2]
+||	packh2	.l1	a20, a9, a4
+	dotp2	.m1	a30, a18, a13
+||	add	.s2x	b27, a10, b5
+||	pack2	.s1	a6, a5, a0
+||	add2	.d1x	a26, b28, a5
+||	pack2	.l2	b5, b7, b13
+||	pack2	.l1	a20, a9, a9
+||	add2	.d2	b24, b4, b28
+||	mpylir	.m2	b11, b21, b9
+	packh2	.l1	a15, a7, a20
+||	dotp2	.m1	a13, a18, a11
+||	mpyhir	.m2	b26, b21, b0
+||	add2	.d2	b30, b4, b17
+||	pack2	.l2	b3, b17, b3
+||	packh2	.s2	b3, b17, b4
+||	spacku4	.s1	a9, a4, a9
+	packh2	.l2x	b5, a11, b3
+||	dotp2	.m1	a13, a3, a2
+||	mpylir	.m2	b0, b21, b28
+||	spacku4	.s2	b3, b4, b8
+||	add2	.l1x	a26, b13, a9
+||	stdw	.d1t1	a9:a8, *a25++[2]
+	dotp2	.m1	a2, a3, a8
+||	add	.d2	b30, b19, b13
+||	shl	.s2	b29, 2, b30
+||	pack2	.s1	a22, a28, a11
+||	packh2	.l1	a22, a28, a28
+||	mpyhir	.m2	b0, b21, b10
+||	stdw	.d1t2	b9:b8, *-a23[1]
+	packh2	.l2	b13, b13, b11
+||	dotp2	.m1	a30, a31, a7
+||	add	.l1	a13, a16, a13
+||	spacku4	.s1	a11, a28, a4
+||	unpklu4	.s2	b6, b13
+||	mpyhir	.m2	b11, b21, b20
+	dotp2	.m1	a2, a31, a10
+||	add	.d1	a11, a16, a7
+||	mpylir	.m2	b13, b21, b22
+||	pack2	.s2	b3, b28, b8
+||	packh2	.l2	b3, b28, b10
+	packh2	.s1	a13, a13, a26
+||	add	.d1	a2, a29, a13
+||	mpyhir	.m2	b13, b21, b16
+||	spacku4	.s2	b8, b10, b8
+||	pack2	.l2	b18, b20, b13
+	add	.d1	a8, a29, a15
+||	dotp2	.m1x	a3, b30, a30
+||	packh2	.l1	a7, a7, a8
+||	pack2	.s2	b10, b28, b28
+||	mpylir	.m2	b26, b21, b16
+||	packh2	.l2	b18, b20, b26
+	add2	.d1x	a0, b11, a28
+||	mpylir	.m2	b22, b21, b11
+||	pack2	.l2	b20, b9, b20
+||	spacku4	.s2	b13, b26, b9
+	dotp2	.m1	a30, a3, a30
+||	add	.d2	b7, b27, b7
+||	add2	.d1	a24, a8, a1
+||	pack2	.l2x	b18, a1, b26
+||	packh2	.s2x	b18, a1, b13
+||	pack2	.l1x	a22, b16, a22
+||	packh2	.s1x	a22, b16, a30
+	add	.l1	a10, a27, a22
+||	dotp2	.m2	b30, b1, b5
+||	pack2	.l2	b16, b22, b6
+||	spacku4	.s1	a22, a30, a8
+||	unpkhu4	.s2	b6, b9
+||	add2	.d2x	b20, a8, b20
+||	stdw	.d1t2	b9:b8, *+a25[1]
+	packh2	.l1	a22, a15, a22
+||	add	.d1	a30, a29, a11
+||	dotp2	.m1x	a31, b30, a10
+||	packh2	.s2x	b7, a13, b18
+||	pack2	.l2	b0, b16, b30
+||	add2	.d2	b6, b11, b16
+||	mpyhir	.m2	b9, b21, b5
+	mpylir	.m2	b9, b21, b7
+||	pack2	.s2	b24, b11, b24
+	pack2	.l1	a20, a5, a15
+||	packh2	.s1	a20, a5, a5
+||	spacku4	.s2	b26, b13, b9
+	add	.l1	a30, a29, a7
+||	add	.d1	a7, a27, a15
+||	add	.s2	b5, b19, b7
+||	spacku4	.s1	a15, a5, a5
+	packh2	.l2	b7, b7, b4
+||	stdw	.d1t1	a5:a4, *a23++[2]
+||	packh2	.l1	a20, a9, a4
+	add	.s2x	b27, a10, b5
+||	add2	.d1x	a26, b28, a5
+||	pack2	.l2	b5, b7, b13
+||	pack2	.l1	a20, a9, a9
+||	add2	.d2	b24, b4, b28
+	packh2	.l1	a15, a7, a20
+||	add2	.d2	b30, b4, b17
+||	pack2	.l2	b3, b17, b3
+||	packh2	.s2	b3, b17, b4
+||	spacku4	.s1	a9, a4, a9
+	packh2	.l2x	b5, a11, b3
+||	spacku4	.s2	b3, b4, b8
+||	add2	.l1x	a26, b13, a9
+||	stdw	.d1t1	a9:a8, *a25++[2]
+	pack2	.s1	a22, a28, a11
+||	packh2	.l1	a22, a28, a28
+||	stdw	.d1t2	b9:b8, *-a23[1]
+	spacku4	.s1	a11, a28, a4
+	pack2	.s2	b3, b28, b8
+||	packh2	.l2	b3, b28, b10
+	spacku4	.s2	b8, b10, b8
+||	pack2	.l2	b18, b20, b13
+	packh2	.l2	b18, b20, b26
+	spacku4	.s2	b13, b26, b9
+	pack2	.l2x	b18, a1, b26
+||	packh2	.s2x	b18, a1, b13
+||	pack2	.l1x	a22, b16, a22
+||	packh2	.s1x	a22, b16, a30
+	spacku4	.s1	a22, a30, a8
+||	stdw	.d1t2	b9:b8, *+a25[1]
+	nop	2
+	pack2	.l1	a20, a5, a15
+||	packh2	.s1	a20, a5, a5
+||	spacku4	.s2	b26, b13, b9
+	spacku4	.s1	a15, a5, a5
+	stdw	.d1t1	a5:a4, *a23++[2]
+||	packh2	.l1	a20, a9, a4
+	pack2	.l1	a20, a9, a9
+	pack2	.l2	b3, b17, b3
+||	packh2	.s2	b3, b17, b4
+||	spacku4	.s1	a9, a4, a9
+	spacku4	.s2	b3, b4, b8
+||	stdw	.d1t1	a9:a8, *a25++[2]
+	stdw	.d1t2	b9:b8, *-a23[1]
 .Ldone_k_gx_3:
 	ldw	.d2t2	*+b15[2], b2
 	nop	4
 	ldw	.d2t1	*+b15[3], a10
 	ldw	.d2t1	*+b15[4], a11
-	ldw	.d2t1	*+b15[5], a12
-	ldw	.d2t1	*+b15[6], a13
-	ldw	.d2t1	*+b15[7], a14
-	ldw	.d2t1	*+b15[8], a15
-	ldw	.d2t2	*+b15[9], b3
-	ldw	.d2t2	*+b15[10], b10
-	ldw	.d2t2	*+b15[11], b11
-	ldw	.d2t2	*+b15[12], b13
+	ldw	.d2t1	*+b15[5], a13
+	ldw	.d2t1	*+b15[6], a15
+	ldw	.d2t2	*+b15[7], b3
+	ldw	.d2t2	*+b15[8], b10
+	ldw	.d2t2	*+b15[9], b11
+	ldw	.d2t2	*+b15[10], b13
 	ldw	.d2t2	*+b15[1], b2
 	nop	1
 	b	.s2	b3
 	nop	2
 	mvc	.s2	b2, csr
-	addk	.s2	48, b15
+	addk	.s2	40, b15
 	nop	1
 .Lflat_k_gx_3:		; n < 4
 	add	.l1x	-2, b2, a17
 .Lfl_k_gx_3:
-	nop	7
-	ldndw	.d2t2	*b23++[1], b7:b6
-	nop	1
-	ldndw	.d2t2	*b3++[1], b5:b4
-	ldndw	.d1t1	*a3++[1], a7:a6
-	nop	3
-	unpkhu4	.l2	b7, b4
-||	unpklu4	.l1x	b4, a30
-||	unpkhu4	.s2	b4, b13
-	shl	.s2	b4, 2, b22
-||	unpkhu4	.l1	a7, a11
-||	mpylir	.m1	a30, a25, a0
-	unpkhu4	.l2	b6, b9
-||	unpklu4	.l1	a7, a2
-||	mpyhir	.m1	a11, a25, a14
-||	unpkhu4	.s2	b5, b11
-	unpklu4	.s1x	b6, a22
-||	unpklu4	.l2	b7, b28
-||	mpylir	.m2	b11, b29, b30
-	unpkhu4	.l2x	a6, b7
-||	mpyhir	.m2	b13, b29, b7
-	unpklu4	.s1	a6, a28
-||	mpylir	.m1	a11, a25, a13
-||	mpylir	.m2	b13, b29, b8
-	shl	.s1x	b9, 2, a30
-||	mpylir	.m2	b7, b29, b26
-||	mpyhir	.m1	a30, a25, a20
-	mpyhir	.m2	b7, b29, b7
-	mpylir	.m1	a2, a25, a0
-||	mpyhir	.m2	b11, b29, b5
-	dotp2	.m2	b22, b27, b5
-||	mpyhir	.m1	a2, a25, a13
-||	pack2	.s1	a14, a13, a24
-||	pack2	.l2	b7, b8, b9
-	dotp2	.m1	a30, a19, a5
-||	shl	.s2	b28, 2, b8
-||	dotp2	.m2	b22, b19, b28
-||	pack2	.s1	a20, a0, a31
-	dotp2	.m1	a30, a8, a13
-||	dotp2	.m2	b8, b27, b5
-||	pack2	.s2	b7, b26, b26
-||	unpklu4	.l2	b5, b7
-	mpylir	.m1	a28, a25, a22
-||	mpyhir	.m2	b7, b29, b10
-||	pack2	.l2	b5, b30, b11
-	mpyhir	.m1	a28, a25, a11
-||	pack2	.s1	a13, a0, a28
-||	mpylir	.m2	b7, b29, b22
-	shl	.s1	a22, 2, a0
-||	dotp2	.m2	b8, b21, b4
-||	dotp2	.m1x	a19, b8, a22
-||	add	.d2	b5, b18, b30
-||	add	.l2	b28, b25, b4
-	add	.d1	a13, a1, a4
-||	dotp2	.m1	a30, a23, a12
-||	add	.l1	a5, a29, a7
-||	add	.s2	b5, b18, b28
-||	packh2	.l2	b4, b4, b0
-	dotp2	.m1	a0, a8, a15
-||	packh2	.s1	a7, a7, a13
-||	dotp2	.m2	b22, b21, b7
-||	add2	.d2	b11, b0, b24
-	pack2	.s1	a11, a22, a26
-||	pack2	.l2	b10, b22, b10
-	add	.d2	b4, b31, b4
-||	add	.s1	a22, a29, a22
-||	add2	.d1x	a13, b9, a7
-	dotp2	.m1	a0, a23, a24
-||	packh2	.s2	b28, b4, b4
-||	packh2	.l1	a22, a22, a14
-	dotp2	.m1	a0, a19, a20
-||	add	.d2	b7, b31, b6
-||	add2	.d1x	a13, b26, a27
-	packh2	.l2	b30, b6, b1
-||	add2	.d1	a28, a14, a6
-||	add2	.d2x	b10, a14, b6
-	add	.d1	a12, a9, a11
-||	add2	.d2x	b0, a24, b16
-||	pack2	.l2	b4, b6, b26
-	add	.d1	a15, a1, a11
-||	packh2	.l1	a11, a4, a18
-||	packh2	.l2	b4, b6, b8
-||	pack2	.s2	b1, b24, b9
-	add	.d1	a20, a29, a20
-||	spacku4	.s2	b26, b8, b6
-||	packh2	.l2	b1, b24, b26
-	add	.d1	a24, a9, a2
-||	packh2	.l1	a20, a20, a13
-||	spacku4	.s2	b9, b26, b7
-	add2	.d1	a31, a13, a20
-||	stdw	.d2t2	b7:b6, *+b17[1]
-	packh2	.l1	a2, a11, a21
-||	add2	.d1	a26, a13, a16
-	nop	1
-	pack2	.l2x	b4, a6, b30
-||	packh2	.s2x	b4, a6, b4
-||	pack2	.l1	a18, a7, a4
-	spacku4	.s2	b30, b4, b8
-||	packh2	.l1	a18, a7, a7
-	spacku4	.s1	a4, a7, a5
+	ldndw	.d1t1	*a21++[1], a7:a6
+	ldndw	.d2t2	*b23++[1], b5:b4
 	nop	4
-	pack2	.l1	a18, a27, a13
-||	packh2	.s1	a18, a27, a10
-||	pack2	.s2	b1, b16, b26
-	packh2	.s2	b1, b16, b16
-||	packh2	.l1	a21, a20, a18
-	spacku4	.s2	b26, b16, b9
-||	pack2	.l1	a21, a20, a20
-	stdw	.d2t2	b9:b8, *+b20[1]
-||	spacku4	.s1	a20, a18, a4
-	pack2	.l1	a21, a16, a4
-||	spacku4	.s1	a13, a10, a5
-||	stdw	.d2t1	a5:a4, *b17++[2]
-	bdec	.s1	.Lfl_k_gx_3, a17
-	packh2	.l1	a21, a16, a21
-	spacku4	.s1	a4, a21, a4
+	unpklu4	.l2x	a7, b29
 	nop	1
-	stdw	.d2t1	a5:a4, *b20++[2]
+	unpkhu4	.s1	a7, a11
+||	unpkhu4	.l1x	b5, a28
+	unpklu4	.l1x	b4, a2
+||	mpyhir	.m1	a28, a19, a24
+	ldndw	.d2t2	*b25++[1], b7:b6
+	unpklu4	.s1	a6, a6
+||	unpkhu4	.l1	a6, a0
+||	mpylir	.m1	a28, a19, a30
+	nop	1
+	mpyhir	.m1	a2, a19, a6
+	shl	.s1	a11, 2, a13
+	shl	.s1	a6, 2, a2
+||	mpylir	.m1	a2, a19, a5
+||	pack2	.l1	a24, a30, a24
+||	unpklu4	.l2	b7, b22
+	dotp2	.m2x	b31, a13, b7
+||	unpklu4	.l2	b5, b26
+	mpyhir	.m2	b22, b21, b24
+||	unpkhu4	.l2	b7, b11
+	dotp2	.m2x	b1, a2, b30
+||	shl	.s1	a0, 2, a30
+||	unpkhu4	.s2	b4, b0
+	dotp2	.m1	a30, a18, a13
+||	pack2	.s1	a6, a5, a0
+||	mpylir	.m2	b11, b21, b9
+	dotp2	.m1	a13, a18, a11
+||	mpyhir	.m2	b26, b21, b0
+	dotp2	.m1	a13, a3, a2
+||	mpylir	.m2	b0, b21, b28
+	dotp2	.m1	a2, a3, a8
+||	add	.d2	b30, b19, b13
+||	shl	.s2	b29, 2, b30
+||	mpyhir	.m2	b0, b21, b10
+	packh2	.l2	b13, b13, b11
+||	dotp2	.m1	a30, a31, a7
+||	add	.l1	a13, a16, a13
+||	unpklu4	.s2	b6, b13
+||	mpyhir	.m2	b11, b21, b20
+	dotp2	.m1	a2, a31, a10
+||	add	.d1	a11, a16, a7
+||	mpylir	.m2	b13, b21, b22
+	packh2	.s1	a13, a13, a26
+||	add	.d1	a2, a29, a13
+||	mpyhir	.m2	b13, b21, b16
+	add	.d1	a8, a29, a15
+||	dotp2	.m1x	a3, b30, a30
+||	packh2	.l1	a7, a7, a8
+||	pack2	.s2	b10, b28, b28
+||	mpylir	.m2	b26, b21, b16
+	add2	.d1x	a0, b11, a28
+||	mpylir	.m2	b22, b21, b11
+||	pack2	.l2	b20, b9, b20
+	dotp2	.m1	a30, a3, a30
+||	add	.d2	b7, b27, b7
+||	add2	.d1	a24, a8, a1
+	add	.l1	a10, a27, a22
+||	dotp2	.m2	b30, b1, b5
+||	pack2	.l2	b16, b22, b6
+||	unpkhu4	.s2	b6, b9
+||	add2	.d2x	b20, a8, b20
+	packh2	.l1	a22, a15, a22
+||	add	.d1	a30, a29, a11
+||	dotp2	.m1x	a31, b30, a10
+||	packh2	.s2x	b7, a13, b18
+||	pack2	.l2	b0, b16, b30
+||	add2	.d2	b6, b11, b16
+||	mpyhir	.m2	b9, b21, b5
+	mpylir	.m2	b9, b21, b7
+||	pack2	.s2	b24, b11, b24
+	nop	1
+	add	.l1	a30, a29, a7
+||	add	.d1	a7, a27, a15
+||	add	.s2	b5, b19, b7
+	packh2	.l2	b7, b7, b4
+	add	.s2x	b27, a10, b5
+||	add2	.d1x	a26, b28, a5
+||	pack2	.l2	b5, b7, b13
+||	add2	.d2	b24, b4, b28
+	packh2	.l1	a15, a7, a20
+||	add2	.d2	b30, b4, b17
+	packh2	.l2x	b5, a11, b3
+||	add2	.l1x	a26, b13, a9
+	pack2	.s1	a22, a28, a11
+||	packh2	.l1	a22, a28, a28
+	spacku4	.s1	a11, a28, a4
+	pack2	.s2	b3, b28, b8
+||	packh2	.l2	b3, b28, b10
+	spacku4	.s2	b8, b10, b8
+||	pack2	.l2	b18, b20, b13
+	packh2	.l2	b18, b20, b26
+	spacku4	.s2	b13, b26, b9
+	pack2	.l2x	b18, a1, b26
+||	packh2	.s2x	b18, a1, b13
+||	pack2	.l1x	a22, b16, a22
+||	packh2	.s1x	a22, b16, a30
+	spacku4	.s1	a22, a30, a8
+||	stdw	.d1t2	b9:b8, *+a25[1]
+	nop	2
+	pack2	.l1	a20, a5, a15
+||	packh2	.s1	a20, a5, a5
+||	spacku4	.s2	b26, b13, b9
+	spacku4	.s1	a15, a5, a5
+	stdw	.d1t1	a5:a4, *a23++[2]
+||	packh2	.l1	a20, a9, a4
+||	bdec	.s1	.Lfl_k_gx_3, a17
+	pack2	.l1	a20, a9, a9
+	pack2	.l2	b3, b17, b3
+||	packh2	.s2	b3, b17, b4
+||	spacku4	.s1	a9, a4, a9
+	spacku4	.s2	b3, b4, b8
+||	stdw	.d1t1	a9:a8, *a25++[2]
+	stdw	.d1t2	b9:b8, *-a23[1]
 	nop	1
 	b	.s2	.Ldone_k_gx_3
 	nop	5
 
-; k_hup: 48 instructions, 10 cycles per iteration (the units allow 9), 5 iterations overlap
+; k_hup: 48 instructions, 10 cycles per iteration (the units allow 9), 4 iterations overlap
 ;   k: s r32 t d
 	.global	k_hup
 	.section .text.k_hup,"ax",@progbits
@@ -7504,260 +7463,210 @@ k_hup:
 	mvc	.s2	b5, csr
 ||	stw	.d2t2	b2, *+b15[1]
 	mv	.s2	b4, b2
-||	cmpgt	.l2	5, b4, b0
+||	cmpgt	.l2	4, b4, b0
 ||	stw	.d2t1	a0, *+b15[2]
-	ldw	.d1t1	*+a0[0], a19
-||	ldw	.d2t2	*+b1[1], b19
+	ldw	.d1t1	*+a0[1], a19
+||	ldw	.d2t2	*+b1[0], b21
 	ldw	.d1t1	*+a0[2], a21
-||	ldw	.d2t2	*+b1[3], b21
+||	ldw	.d2t2	*+b1[3], b19
 ||	[b0]	b	.s2	.Lflat_k_hup
 	nop	4
-	add	.l2	-6, b2, b17
-	nop	9
-	lddw	.d1t1	*+a21[3], a5:a4
-||	nop
-||	nop
-||	nop
-||	nop
-	lddw	.d1t1	*+a21[1], a7:a6
+	add	.l1x	-5, b2, a17
 	nop	3
-	shru	.s1	a5, 20, a17
-	shru	.s1	a7, 20, a23
-||	ldndw	.d1t2	*+a19(a17), b9:b8
-	extu	.s1	a7, 22, 22, a25
-||	ldndw	.d1t2	*+a19(a23), b5:b4
-	ldndw	.d1t2	*+a19(a25), b5:b4
-	lddw	.d1t1	*a21++[4], a9:a8
-||	extu	.s1	a7, 12, 22, a7
-	lddw	.d1t1	*+a21[3], a5:a4
-	lddw	.d1t1	*+a21[1], a7:a6
-||	extu	.s1	a5, 12, 22, a9
-||	packl4	.l2	b9, b8, b7
-	lddw	.d1t2	*-a21[2], b5:b4
-||	packl4	.l2	b5, b4, b9
-||	shl	.s1	a6, 8, a17
-	packh4	.l2	b5, b4, b5
-||	ldndw	.d1t1	*+a19(a9), a17:a16
-||	shl	.s1	a4, 8, a25
-||	dotpu4	.m2x	b7, a4, b23
-	ldndw	.d1t1	*+a19(a7), a17:a16
-||	dotpu4	.m1x	a17, b9, a23
-||	extu	.s1	a5, 22, 22, a7
-	dotpu4	.m1x	a6, b9, a25
-||	shru	.s1	a5, 20, a17
-||	ldndw	.d1t2	*+a19(a7), b9:b8
-||	dotpu4	.m2x	b7, a25, b25
-	shru	.s1	a7, 20, a23
-||	dotpsu4	.m1x	a8, b5, a17
-||	ldndw	.d1t2	*+a19(a17), b9:b8
-	extu	.s1	a7, 22, 22, a25
-||	ldndw	.d1t2	*+a19(a23), b5:b4
-	ldndw	.d1t2	*+a19(a25), b5:b4
-||	packh4	.l1	a17, a16, a8
-	lddw	.d1t1	*a21++[4], a9:a8
-||	extu	.s1	a7, 12, 22, a7
-||	packh4	.l1	a17, a16, a27
-	lddw	.d1t1	*+a21[3], a5:a4
-||	dotpsu4	.m1	a9, a27, a4
-||	pack2	.l1	a17, a25, a17
-||	packh4	.l2	b9, b8, b5
-||	dotpsu4	.m2x	b5, a8, b4
-	lddw	.d1t1	*+a21[1], a7:a6
-||	extu	.s1	a5, 12, 22, a9
-||	packl4	.l2	b9, b8, b7
-||	dotpsu4	.m2	b4, b5, b25
-	lddw	.d1t2	*-a21[2], b5:b4
-||	packl4	.l2	b5, b4, b9
-||	shl	.s1	a6, 8, a17
-||	add2	.s2x	b19, a17, b27
-	packh4	.l2	b5, b4, b5
-||	ldndw	.d1t1	*+a19(a9), a17:a16
-||	shl	.s1	a4, 8, a25
-||	dotpu4	.m2x	b7, a4, b23
-	ldndw	.d1t1	*+a19(a7), a17:a16
-||	dotpu4	.m1x	a17, b9, a23
-||	pack2	.l1	a4, a23, a23
-||	shr2	.s2	b27, 6, b27
-||	extu	.s1	a5, 22, 22, a7
-||	pack2	.l2	b4, b25, b4
-	dotpu4	.m1x	a6, b9, a25
-||	shru	.s1	a5, 20, a17
-||	ldndw	.d1t2	*+a19(a7), b9:b8
-||	dotpu4	.m2x	b7, a25, b25
-||	add2	.d2	b4, b19, b7
-||	pack2	.l2	b25, b23, b25
-	shru	.s1	a7, 20, a23
-||	dotpsu4	.m1x	a8, b5, a17
-||	add2	.l2x	b19, a23, b9
-||	ldndw	.d1t2	*+a19(a17), b9:b8
-||	shr2	.s2	b7, 6, b7
-	extu	.s1	a7, 22, 22, a25
-||	ldndw	.d1t2	*+a19(a23), b5:b4
-||	shr2	.s2	b9, 6, b29
-||	add2	.l2	b25, b19, b25
-	ldndw	.d1t2	*+a19(a25), b5:b4
-||	packh4	.l1	a17, a16, a8
-||	shr2	.s2	b25, 6, b9
-	lddw	.d1t1	*a21++[4], a9:a8
-||	extu	.s1	a7, 12, 22, a7
-||	packh4	.l1	a17, a16, a27
-||	spacku4	.s2	b7, b9, b7
-	lddw	.d1t1	*+a21[3], a5:a4
-||	dotpsu4	.m1	a9, a27, a4
-||	pack2	.l1	a17, a25, a17
-||	packh4	.l2	b9, b8, b5
-||	dotpsu4	.m2x	b5, a8, b4
-||	spacku4	.s2	b29, b27, b6
+	lddw	.d1t2	*+a21[3], b9:b8
+||	nop
+||	nop
+	nop	2
+	lddw	.d1t2	*+a21[1], b7:b6
+	lddw	.d1t1	*+a21[2], a5:a4
+	shru	.s2	b9, 20, b23
+	extu	.s2	b9, 12, 22, b6
+||	ldndw	.d2t1	*+b21(b23), a7:a6
+	extu	.s2	b9, 22, 22, b9
+||	ldndw	.d2t1	*+b21(b6), a7:a6
+	lddw	.d1t2	*a21++[4], b5:b4
+||	shru	.s2	b7, 20, b23
+	ldndw	.d2t1	*+b21(b23), a7:a6
+	lddw	.d1t2	*+a21[3], b9:b8
+||	extu	.s2	b7, 12, 22, b25
+	extu	.s2	b7, 22, 22, b7
+||	ldndw	.d2t2	*+b21(b25), b17:b16
+||	packl4	.l1	a7, a6, a25
+	ldndw	.d2t1	*+b21(b9), a9:a8
+||	packh4	.l1	a7, a6, a7
+||	shl	.s2	b8, 8, b9
+||	dotpu4	.m1x	a25, b8, a23
+	lddw	.d1t2	*+a21[1], b7:b6
+||	dotpsu4	.m1	a5, a7, a6
+	lddw	.d1t1	*+a21[2], a5:a4
+||	packl4	.l1	a7, a6, a5
+||	shl	.s2	b6, 8, b25
+||	dotpu4	.m1x	a25, b9, a27
+	ldndw	.d2t2	*+b21(b7), b17:b16
+||	shru	.s2	b9, 20, b23
+	packh4	.l2	b17, b16, b23
+||	dotpu4	.m2x	b6, a5, b23
+||	extu	.s2	b9, 12, 22, b6
+||	ldndw	.d2t1	*+b21(b23), a7:a6
+	dotpu4	.m2x	b25, a5, b5
+||	extu	.s2	b9, 22, 22, b9
+||	ldndw	.d2t1	*+b21(b6), a7:a6
+||	packh4	.l1	a9, a8, a9
+	lddw	.d1t2	*a21++[4], b5:b4
+||	shru	.s2	b7, 20, b23
+||	dotpsu4	.m2	b5, b23, b4
+||	dotpsu4	.m1	a4, a9, a27
+||	pack2	.l1	a6, a27, a6
+	ldndw	.d2t1	*+b21(b23), a7:a6
+||	add2	.l1	a6, a19, a9
+	lddw	.d1t2	*+a21[3], b9:b8
+||	extu	.s2	b7, 12, 22, b25
+||	packh4	.l2	b17, b16, b17
+||	shr2	.s1	a9, 6, a9
+	extu	.s2	b7, 22, 22, b7
+||	ldndw	.d2t2	*+b21(b25), b17:b16
+||	dotpsu4	.m2	b4, b17, b27
+||	packl4	.l1	a7, a6, a25
+	pack2	.l2	b4, b5, b17
+||	ldndw	.d2t1	*+b21(b9), a9:a8
+||	packh4	.l1	a7, a6, a7
+||	shl	.s2	b8, 8, b9
+||	dotpu4	.m1x	a25, b8, a23
+||	pack2	.s1	a27, a23, a23
+	lddw	.d1t2	*+a21[1], b7:b6
+||	dotpsu4	.m1	a5, a7, a6
+||	add2	.l1	a23, a19, a5
+	lddw	.d1t1	*+a21[2], a5:a4
+||	packl4	.l1	a7, a6, a5
+||	shl	.s2	b6, 8, b25
+||	dotpu4	.m1x	a25, b9, a27
+||	shr2	.s1	a5, 6, a7
+	ldndw	.d2t2	*+b21(b7), b17:b16
+||	add2	.l1x	a19, b17, a9
+||	pack2	.l2	b27, b23, b7
+||	shru	.s2	b9, 20, b23
+||	spacku4	.s1	a9, a7, a7
+	packh4	.l2	b17, b16, b23
+||	dotpu4	.m2x	b6, a5, b23
+||	shr2	.s1	a9, 6, a25
+||	extu	.s2	b9, 12, 22, b6
+||	ldndw	.d2t1	*+b21(b23), a7:a6
 .Lloop_k_hup:
-	lddw	.d1t1	*+a21[1], a7:a6
-||	extu	.s1	a5, 12, 22, a9
-||	packl4	.l2	b9, b8, b7
-||	dotpsu4	.m2	b4, b5, b25
-||	stdw	.d2t2	b7:b6, *b21++[1]
-	lddw	.d1t2	*-a21[2], b5:b4
-||	packl4	.l2	b5, b4, b9
-||	shl	.s1	a6, 8, a17
-||	add2	.s2x	b19, a17, b27
-	packh4	.l2	b5, b4, b5
-||	ldndw	.d1t1	*+a19(a9), a17:a16
-||	shl	.s1	a4, 8, a25
-||	dotpu4	.m2x	b7, a4, b23
-	ldndw	.d1t1	*+a19(a7), a17:a16
-||	dotpu4	.m1x	a17, b9, a23
-||	pack2	.l1	a4, a23, a23
-||	shr2	.s2	b27, 6, b27
-||	extu	.s1	a5, 22, 22, a7
-||	pack2	.l2	b4, b25, b4
-	dotpu4	.m1x	a6, b9, a25
-||	shru	.s1	a5, 20, a17
-||	ldndw	.d1t2	*+a19(a7), b9:b8
-||	dotpu4	.m2x	b7, a25, b25
-||	add2	.d2	b4, b19, b7
-||	pack2	.l2	b25, b23, b25
-||	bdec	.s2	.Lloop_k_hup, b17
-	shru	.s1	a7, 20, a23
-||	dotpsu4	.m1x	a8, b5, a17
-||	add2	.l2x	b19, a23, b9
-||	ldndw	.d1t2	*+a19(a17), b9:b8
-||	shr2	.s2	b7, 6, b7
-	extu	.s1	a7, 22, 22, a25
-||	ldndw	.d1t2	*+a19(a23), b5:b4
-||	shr2	.s2	b9, 6, b29
-||	add2	.l2	b25, b19, b25
-	ldndw	.d1t2	*+a19(a25), b5:b4
-||	packh4	.l1	a17, a16, a8
-||	shr2	.s2	b25, 6, b9
-	lddw	.d1t1	*a21++[4], a9:a8
-||	extu	.s1	a7, 12, 22, a7
-||	packh4	.l1	a17, a16, a27
-||	spacku4	.s2	b7, b9, b7
-	lddw	.d1t1	*+a21[3], a5:a4
-||	dotpsu4	.m1	a9, a27, a4
-||	pack2	.l1	a17, a25, a17
-||	packh4	.l2	b9, b8, b5
-||	dotpsu4	.m2x	b5, a8, b4
-||	spacku4	.s2	b29, b27, b6
+	dotpu4	.m2x	b25, a5, b5
+||	add2	.s1x	a19, b7, a5
+||	extu	.s2	b9, 22, 22, b9
+||	ldndw	.d2t1	*+b21(b6), a7:a6
+||	packh4	.l1	a9, a8, a9
+	lddw	.d1t2	*a21++[4], b5:b4
+||	shru	.s2	b7, 20, b23
+||	dotpsu4	.m2	b5, b23, b4
+||	shr2	.s1	a5, 6, a9
+||	dotpsu4	.m1	a4, a9, a27
+||	pack2	.l1	a6, a27, a6
+	ldndw	.d2t1	*+b21(b23), a7:a6
+||	add2	.l1	a6, a19, a9
+||	spacku4	.s1	a25, a9, a6
+	lddw	.d1t2	*+a21[3], b9:b8
+||	extu	.s2	b7, 12, 22, b25
+||	packh4	.l2	b17, b16, b17
+||	shr2	.s1	a9, 6, a9
+||	stdw	.d2t1	a7:a6, *b19++[1]
+	extu	.s2	b7, 22, 22, b7
+||	ldndw	.d2t2	*+b21(b25), b17:b16
+||	dotpsu4	.m2	b4, b17, b27
+||	packl4	.l1	a7, a6, a25
+||	bdec	.s1	.Lloop_k_hup, a17
+	pack2	.l2	b4, b5, b17
+||	ldndw	.d2t1	*+b21(b9), a9:a8
+||	packh4	.l1	a7, a6, a7
+||	shl	.s2	b8, 8, b9
+||	dotpu4	.m1x	a25, b8, a23
+||	pack2	.s1	a27, a23, a23
+	lddw	.d1t2	*+a21[1], b7:b6
+||	dotpsu4	.m1	a5, a7, a6
+||	add2	.l1	a23, a19, a5
+	lddw	.d1t1	*+a21[2], a5:a4
+||	packl4	.l1	a7, a6, a5
+||	shl	.s2	b6, 8, b25
+||	dotpu4	.m1x	a25, b9, a27
+||	shr2	.s1	a5, 6, a7
+	ldndw	.d2t2	*+b21(b7), b17:b16
+||	add2	.l1x	a19, b17, a9
+||	pack2	.l2	b27, b23, b7
+||	shru	.s2	b9, 20, b23
+||	spacku4	.s1	a9, a7, a7
+	packh4	.l2	b17, b16, b23
+||	dotpu4	.m2x	b6, a5, b23
+||	shr2	.s1	a9, 6, a25
+||	extu	.s2	b9, 12, 22, b6
+||	ldndw	.d2t1	*+b21(b23), a7:a6
 ; epilog
-	lddw	.d1t1	*+a21[1], a7:a6
-||	extu	.s1	a5, 12, 22, a9
-||	packl4	.l2	b9, b8, b7
-||	dotpsu4	.m2	b4, b5, b25
-||	stdw	.d2t2	b7:b6, *b21++[1]
-	lddw	.d1t2	*-a21[2], b5:b4
-||	packl4	.l2	b5, b4, b9
-||	shl	.s1	a6, 8, a17
-||	add2	.s2x	b19, a17, b27
-	packh4	.l2	b5, b4, b5
-||	ldndw	.d1t1	*+a19(a9), a17:a16
-||	shl	.s1	a4, 8, a25
-||	dotpu4	.m2x	b7, a4, b23
-	ldndw	.d1t1	*+a19(a7), a17:a16
-||	dotpu4	.m1x	a17, b9, a23
-||	pack2	.l1	a4, a23, a23
-||	shr2	.s2	b27, 6, b27
-||	extu	.s1	a5, 22, 22, a7
-||	pack2	.l2	b4, b25, b4
-	dotpu4	.m1x	a6, b9, a25
-||	shru	.s1	a5, 20, a17
-||	ldndw	.d1t2	*+a19(a7), b9:b8
-||	dotpu4	.m2x	b7, a25, b25
-||	add2	.d2	b4, b19, b7
-||	pack2	.l2	b25, b23, b25
-	shru	.s1	a7, 20, a23
-||	dotpsu4	.m1x	a8, b5, a17
-||	add2	.l2x	b19, a23, b9
-||	ldndw	.d1t2	*+a19(a17), b9:b8
-||	shr2	.s2	b7, 6, b7
-	extu	.s1	a7, 22, 22, a25
-||	ldndw	.d1t2	*+a19(a23), b5:b4
-||	shr2	.s2	b9, 6, b29
-||	add2	.l2	b25, b19, b25
-	ldndw	.d1t2	*+a19(a25), b5:b4
-||	packh4	.l1	a17, a16, a8
-||	shr2	.s2	b25, 6, b9
-	lddw	.d1t1	*a21++[4], a9:a8
-||	extu	.s1	a7, 12, 22, a7
-||	packh4	.l1	a17, a16, a27
-||	spacku4	.s2	b7, b9, b7
-	dotpsu4	.m1	a9, a27, a4
-||	pack2	.l1	a17, a25, a17
-||	packh4	.l2	b9, b8, b5
-||	dotpsu4	.m2x	b5, a8, b4
-||	spacku4	.s2	b29, b27, b6
-	extu	.s1	a5, 12, 22, a9
-||	packl4	.l2	b9, b8, b7
-||	dotpsu4	.m2	b4, b5, b25
-||	stdw	.d2t2	b7:b6, *b21++[1]
-	lddw	.d1t2	*-a21[2], b5:b4
-||	packl4	.l2	b5, b4, b9
-||	shl	.s1	a6, 8, a17
-||	add2	.s2x	b19, a17, b27
-	packh4	.l2	b5, b4, b5
-||	ldndw	.d1t1	*+a19(a9), a17:a16
-||	shl	.s1	a4, 8, a25
-||	dotpu4	.m2x	b7, a4, b23
-	ldndw	.d1t1	*+a19(a7), a17:a16
-||	dotpu4	.m1x	a17, b9, a23
-||	pack2	.l1	a4, a23, a23
-||	shr2	.s2	b27, 6, b27
-||	extu	.s1	a5, 22, 22, a7
-||	pack2	.l2	b4, b25, b4
-	dotpu4	.m1x	a6, b9, a25
-||	ldndw	.d1t2	*+a19(a7), b9:b8
-||	dotpu4	.m2x	b7, a25, b25
-||	add2	.d2	b4, b19, b7
-||	pack2	.l2	b25, b23, b25
-	dotpsu4	.m1x	a8, b5, a17
-||	add2	.l2x	b19, a23, b9
-||	shr2	.s2	b7, 6, b7
-	shr2	.s2	b9, 6, b29
-||	add2	.l2	b25, b19, b25
-	packh4	.l1	a17, a16, a8
-||	shr2	.s2	b25, 6, b9
-	packh4	.l1	a17, a16, a27
-||	spacku4	.s2	b7, b9, b7
-	dotpsu4	.m1	a9, a27, a4
-||	pack2	.l1	a17, a25, a17
-||	packh4	.l2	b9, b8, b5
-||	dotpsu4	.m2x	b5, a8, b4
-||	spacku4	.s2	b29, b27, b6
-	dotpsu4	.m2	b4, b5, b25
-||	stdw	.d2t2	b7:b6, *b21++[1]
-	add2	.s2x	b19, a17, b27
-	nop	1
-	pack2	.l1	a4, a23, a23
-||	shr2	.s2	b27, 6, b27
-||	pack2	.l2	b4, b25, b4
-	add2	.d2	b4, b19, b7
-||	pack2	.l2	b25, b23, b25
-	add2	.l2x	b19, a23, b9
-||	shr2	.s2	b7, 6, b7
-	shr2	.s2	b9, 6, b29
-||	add2	.l2	b25, b19, b25
-	shr2	.s2	b25, 6, b9
-	spacku4	.s2	b7, b9, b7
-	spacku4	.s2	b29, b27, b6
-	stdw	.d2t2	b7:b6, *b21++[1]
+	dotpu4	.m2x	b25, a5, b5
+||	add2	.s1x	a19, b7, a5
+||	extu	.s2	b9, 22, 22, b9
+||	ldndw	.d2t1	*+b21(b6), a7:a6
+||	packh4	.l1	a9, a8, a9
+	lddw	.d1t2	*a21++[4], b5:b4
+||	shru	.s2	b7, 20, b23
+||	dotpsu4	.m2	b5, b23, b4
+||	shr2	.s1	a5, 6, a9
+||	dotpsu4	.m1	a4, a9, a27
+||	pack2	.l1	a6, a27, a6
+	ldndw	.d2t1	*+b21(b23), a7:a6
+||	add2	.l1	a6, a19, a9
+||	spacku4	.s1	a25, a9, a6
+	extu	.s2	b7, 12, 22, b25
+||	packh4	.l2	b17, b16, b17
+||	shr2	.s1	a9, 6, a9
+||	stdw	.d2t1	a7:a6, *b19++[1]
+	extu	.s2	b7, 22, 22, b7
+||	ldndw	.d2t2	*+b21(b25), b17:b16
+||	dotpsu4	.m2	b4, b17, b27
+||	packl4	.l1	a7, a6, a25
+	pack2	.l2	b4, b5, b17
+||	ldndw	.d2t1	*+b21(b9), a9:a8
+||	packh4	.l1	a7, a6, a7
+||	shl	.s2	b8, 8, b9
+||	dotpu4	.m1x	a25, b8, a23
+||	pack2	.s1	a27, a23, a23
+	dotpsu4	.m1	a5, a7, a6
+||	add2	.l1	a23, a19, a5
+	packl4	.l1	a7, a6, a5
+||	shl	.s2	b6, 8, b25
+||	dotpu4	.m1x	a25, b9, a27
+||	shr2	.s1	a5, 6, a7
+	ldndw	.d2t2	*+b21(b7), b17:b16
+||	add2	.l1x	a19, b17, a9
+||	pack2	.l2	b27, b23, b7
+||	spacku4	.s1	a9, a7, a7
+	packh4	.l2	b17, b16, b23
+||	dotpu4	.m2x	b6, a5, b23
+||	shr2	.s1	a9, 6, a25
+	dotpu4	.m2x	b25, a5, b5
+||	add2	.s1x	a19, b7, a5
+||	packh4	.l1	a9, a8, a9
+	dotpsu4	.m2	b5, b23, b4
+||	shr2	.s1	a5, 6, a9
+||	dotpsu4	.m1	a4, a9, a27
+||	pack2	.l1	a6, a27, a6
+	add2	.l1	a6, a19, a9
+||	spacku4	.s1	a25, a9, a6
+	packh4	.l2	b17, b16, b17
+||	shr2	.s1	a9, 6, a9
+||	stdw	.d2t1	a7:a6, *b19++[1]
+	dotpsu4	.m2	b4, b17, b27
+	pack2	.l2	b4, b5, b17
+||	pack2	.s1	a27, a23, a23
+	add2	.l1	a23, a19, a5
+	shr2	.s1	a5, 6, a7
+	add2	.l1x	a19, b17, a9
+||	pack2	.l2	b27, b23, b7
+||	spacku4	.s1	a9, a7, a7
+	shr2	.s1	a9, 6, a25
+	add2	.s1x	a19, b7, a5
+	shr2	.s1	a5, 6, a9
+	spacku4	.s1	a25, a9, a6
+	stdw	.d2t1	a7:a6, *b19++[1]
 .Ldone_k_hup:
 	ldw	.d2t2	*+b15[2], b2
 	nop	4
@@ -7768,62 +7677,59 @@ k_hup:
 	mvc	.s2	b2, csr
 	addk	.s2	8, b15
 	nop	1
-.Lflat_k_hup:		; n < 5
-	add	.l2	-2, b2, b17
+.Lflat_k_hup:		; n < 4
+	add	.l1x	-2, b2, a17
 .Lfl_k_hup:
-	nop	9
-	lddw	.d1t1	*+a21[3], a5:a4
-	lddw	.d1t1	*+a21[1], a7:a6
 	nop	3
-	shru	.s1	a5, 20, a17
-	shru	.s1	a7, 20, a23
-||	ldndw	.d1t2	*+a19(a17), b9:b8
-	extu	.s1	a7, 22, 22, a25
-||	ldndw	.d1t2	*+a19(a23), b5:b4
-	ldndw	.d1t2	*+a19(a25), b5:b4
-	lddw	.d1t1	*a21++[4], a9:a8
-||	extu	.s1	a7, 12, 22, a7
-	nop	1
-	extu	.s1	a5, 12, 22, a9
-||	packl4	.l2	b9, b8, b7
-	lddw	.d1t2	*-a21[2], b5:b4
-||	packl4	.l2	b5, b4, b9
-||	shl	.s1	a6, 8, a17
-	packh4	.l2	b5, b4, b5
-||	ldndw	.d1t1	*+a19(a9), a17:a16
-||	shl	.s1	a4, 8, a25
-||	dotpu4	.m2x	b7, a4, b23
-	ldndw	.d1t1	*+a19(a7), a17:a16
-||	dotpu4	.m1x	a17, b9, a23
-||	extu	.s1	a5, 22, 22, a7
-	dotpu4	.m1x	a6, b9, a25
-||	ldndw	.d1t2	*+a19(a7), b9:b8
-||	dotpu4	.m2x	b7, a25, b25
-	dotpsu4	.m1x	a8, b5, a17
-	nop	1
-	packh4	.l1	a17, a16, a8
-	packh4	.l1	a17, a16, a27
-	dotpsu4	.m1	a9, a27, a4
-||	pack2	.l1	a17, a25, a17
-||	packh4	.l2	b9, b8, b5
-||	dotpsu4	.m2x	b5, a8, b4
-	dotpsu4	.m2	b4, b5, b25
-	add2	.s2x	b19, a17, b27
-	nop	1
-	pack2	.l1	a4, a23, a23
-||	shr2	.s2	b27, 6, b27
-||	pack2	.l2	b4, b25, b4
-	add2	.d2	b4, b19, b7
-||	pack2	.l2	b25, b23, b25
-	add2	.l2x	b19, a23, b9
-||	shr2	.s2	b7, 6, b7
-	shr2	.s2	b9, 6, b29
-||	add2	.l2	b25, b19, b25
-	shr2	.s2	b25, 6, b9
-	spacku4	.s2	b7, b9, b7
-	spacku4	.s2	b29, b27, b6
-	stdw	.d2t2	b7:b6, *b21++[1]
-||	bdec	.s2	.Lfl_k_hup, b17
+	lddw	.d1t2	*+a21[3], b9:b8
+	nop	2
+	lddw	.d1t2	*+a21[1], b7:b6
+	lddw	.d1t1	*+a21[2], a5:a4
+	shru	.s2	b9, 20, b23
+	extu	.s2	b9, 12, 22, b6
+||	ldndw	.d2t1	*+b21(b23), a7:a6
+	extu	.s2	b9, 22, 22, b9
+||	ldndw	.d2t1	*+b21(b6), a7:a6
+	lddw	.d1t2	*a21++[4], b5:b4
+||	shru	.s2	b7, 20, b23
+	ldndw	.d2t1	*+b21(b23), a7:a6
+	extu	.s2	b7, 12, 22, b25
+	extu	.s2	b7, 22, 22, b7
+||	ldndw	.d2t2	*+b21(b25), b17:b16
+||	packl4	.l1	a7, a6, a25
+	ldndw	.d2t1	*+b21(b9), a9:a8
+||	packh4	.l1	a7, a6, a7
+||	shl	.s2	b8, 8, b9
+||	dotpu4	.m1x	a25, b8, a23
+	dotpsu4	.m1	a5, a7, a6
+	packl4	.l1	a7, a6, a5
+||	shl	.s2	b6, 8, b25
+||	dotpu4	.m1x	a25, b9, a27
+	ldndw	.d2t2	*+b21(b7), b17:b16
+	packh4	.l2	b17, b16, b23
+||	dotpu4	.m2x	b6, a5, b23
+	dotpu4	.m2x	b25, a5, b5
+||	packh4	.l1	a9, a8, a9
+	dotpsu4	.m2	b5, b23, b4
+||	dotpsu4	.m1	a4, a9, a27
+||	pack2	.l1	a6, a27, a6
+	add2	.l1	a6, a19, a9
+	packh4	.l2	b17, b16, b17
+||	shr2	.s1	a9, 6, a9
+	dotpsu4	.m2	b4, b17, b27
+	pack2	.l2	b4, b5, b17
+||	pack2	.s1	a27, a23, a23
+	add2	.l1	a23, a19, a5
+	shr2	.s1	a5, 6, a7
+	add2	.l1x	a19, b17, a9
+||	pack2	.l2	b27, b23, b7
+||	spacku4	.s1	a9, a7, a7
+	shr2	.s1	a9, 6, a25
+	add2	.s1x	a19, b7, a5
+	shr2	.s1	a5, 6, a9
+	spacku4	.s1	a25, a9, a6
+	stdw	.d2t1	a7:a6, *b19++[1]
+||	bdec	.s1	.Lfl_k_hup, a17
 	nop	5
 	b	.s2	.Ldone_k_hup
 	nop	5
@@ -8865,4 +8771,586 @@ k_set64:
 	stndw	.d2t1	a5:a4, *-b5[3]
 	stndw	.d2t1	a5:a4, *-b5[1]
 	b	.s2	.Ldone_k_set64
+	nop	5
+
+; k_scan: 9 instructions, 2 cycles per iteration (the units allow 2), 6 iterations overlap
+;   k: zero p q z
+	.global	k_scan
+	.section .text.k_scan,"ax",@progbits
+	.align	5
+k_scan:
+	mv	.s1	a4, a0
+||	mv	.l2x	a4, b1
+||	mvc	.s2	csr, b2
+	and	.l2	-2, b2, b5
+||	addk	.s2	-8, b15
+	mvc	.s2	b5, csr
+||	stw	.d2t2	b2, *+b15[1]
+	mv	.s2	b4, b2
+||	cmpgt	.l2	6, b4, b0
+||	stw	.d2t1	a0, *+b15[2]
+	ldw	.d1t1	*+a0[0], a7
+	ldw	.d1t1	*+a0[1], a9
+||	ldw	.d2t2	*+b1[0], b7
+	ldw	.d1t1	*+a0[2], a17
+||	ldw	.d2t2	*+b1[3], b9
+||	[b0]	b	.s2	.Lflat_k_scan
+	nop	4
+	add	.l2	-7, b2, b19
+	ldndw	.d1t1	*a17++[1], a5:a4
+||	nop
+	ldndw	.d1t2	*a9++[1], b5:b4
+	ldndw	.d1t1	*a17++[1], a5:a4
+	ldndw	.d1t2	*a9++[1], b5:b4
+	ldndw	.d1t1	*a17++[1], a5:a4
+	ldndw	.d1t2	*a9++[1], b5:b4
+	ldndw	.d1t1	*a17++[1], a5:a4
+||	or	.l1x	a4, b4, a21
+||	or	.l2x	b5, a5, b5
+||	bdec	.s2	.Lloop_k_scan, b19
+	ldndw	.d1t2	*a9++[1], b5:b4
+||	cmpeq4	.s1	a21, a7, a19
+||	cmpeq4	.s2	b5, b7, b17
+	ldndw	.d1t1	*a17++[1], a5:a4
+||	or	.l1x	a4, b4, a21
+||	or	.l2x	b5, a5, b5
+||	bdec	.s2	.Lloop_k_scan, b19
+	ldndw	.d1t2	*a9++[1], b5:b4
+||	cmpeq4	.s1	a21, a7, a19
+||	cmpeq4	.s2	b5, b7, b17
+||	or	.l2x	b17, a19, b21
+.Lloop_k_scan:
+	ldndw	.d1t1	*a17++[1], a5:a4
+||	or	.l1x	a4, b4, a21
+||	or	.l2x	b5, a5, b5
+||	or	.d2	b9, b21, b9
+||	bdec	.s2	.Lloop_k_scan, b19
+	ldndw	.d1t2	*a9++[1], b5:b4
+||	cmpeq4	.s1	a21, a7, a19
+||	cmpeq4	.s2	b5, b7, b17
+||	or	.l2x	b17, a19, b21
+; epilog
+	or	.l1x	a4, b4, a21
+||	or	.l2x	b5, a5, b5
+||	or	.d2	b9, b21, b9
+	cmpeq4	.s1	a21, a7, a19
+||	cmpeq4	.s2	b5, b7, b17
+||	or	.l2x	b17, a19, b21
+	or	.l1x	a4, b4, a21
+||	or	.l2x	b5, a5, b5
+||	or	.d2	b9, b21, b9
+	cmpeq4	.s1	a21, a7, a19
+||	cmpeq4	.s2	b5, b7, b17
+||	or	.l2x	b17, a19, b21
+	or	.l1x	a4, b4, a21
+||	or	.l2x	b5, a5, b5
+||	or	.d2	b9, b21, b9
+	cmpeq4	.s1	a21, a7, a19
+||	cmpeq4	.s2	b5, b7, b17
+||	or	.l2x	b17, a19, b21
+	or	.d2	b9, b21, b9
+	or	.l2x	b17, a19, b21
+	or	.d2	b9, b21, b9
+.Ldone_k_scan:
+	ldw	.d2t2	*+b15[2], b2
+	nop	4
+	stw	.d2t2	b9, *+b2[3]
+	ldw	.d2t2	*+b15[1], b2
+	nop	1
+	b	.s2	b3
+	nop	2
+	mvc	.s2	b2, csr
+	addk	.s2	8, b15
+	nop	1
+.Lflat_k_scan:		; n < 6
+	add	.l2	-2, b2, b19
+.Lfl_k_scan:
+	ldndw	.d1t1	*a17++[1], a5:a4
+	ldndw	.d1t2	*a9++[1], b5:b4
+	nop	3
+	bdec	.s2	.Lfl_k_scan, b19
+	or	.l1x	a4, b4, a21
+||	or	.l2x	b5, a5, b5
+	cmpeq4	.s1	a21, a7, a19
+||	cmpeq4	.s2	b5, b7, b17
+	nop	1
+	or	.l2x	b17, a19, b21
+	or	.d2	b9, b21, b9
+	b	.s2	.Ldone_k_scan
+	nop	5
+
+; k_plane: 23 instructions, 7 cycles per iteration (the units allow 7), 2 iterations overlap
+;   k: c step q0 q1 s0 s1 s2 s3 s4 s5 s6 s7
+	.global	k_plane
+	.section .text.k_plane,"ax",@progbits
+	.align	5
+k_plane:
+	mv	.s1	a4, a0
+||	mv	.l2x	a4, b1
+||	mvc	.s2	csr, b2
+	and	.l2	-2, b2, b5
+||	addk	.s2	-16, b15
+	mvc	.s2	b5, csr
+||	stw	.d2t2	b2, *+b15[1]
+	mv	.s2	b4, b2
+||	cmpgt	.l2	2, b4, b0
+||	stw	.d2t1	a0, *+b15[2]
+	stw	.d2t2	b3, *+b15[3]
+	ldw	.d2t2	*+b1[0], b27
+	ldw	.d2t2	*+b1[1], b25
+	ldw	.d2t2	*+b1[2], b7
+	ldw	.d1t1	*+a0[0], a7
+||	ldw	.d2t2	*+b1[3], b9
+	ldw	.d1t1	*+a0[4], a9
+||	ldw	.d2t2	*+b1[8], b17
+	ldw	.d1t1	*+a0[5], a17
+||	ldw	.d2t2	*+b1[9], b19
+	ldw	.d1t1	*+a0[6], a19
+||	ldw	.d2t2	*+b1[10], b21
+	ldw	.d1t1	*+a0[7], a21
+||	ldw	.d2t2	*+b1[11], b23
+||	[b0]	b	.s2	.Lflat_k_plane
+	nop	4
+	add	.l2	-3, b2, b29
+	nop	1
+	shr2	.s1	a21, 5, a5
+||	nop
+||	nop
+||	nop
+	shr2	.s1	a17, 5, a23
+||	shr2	.s2	b23, 5, b5
+	shr2	.s1	a19, 5, a25
+||	shr2	.s2	b19, 5, b31
+||	add2	.l2	b19, b27, b19
+	shr2	.s2	b21, 5, b3
+||	spacku4	.s1	a5, a25, a5
+	shr2	.s1	a9, 5, a25
+||	add2	.d1	a17, a7, a17
+||	add2	.l1	a19, a7, a19
+||	shr2	.s2	b17, 5, b1
+||	add2	.d2	b21, b27, b21
+||	add2	.l2	b23, b27, b23
+	add2	.l1	a21, a7, a21
+||	spacku4	.s1	a23, a25, a4
+||	spacku4	.s2	b5, b3, b5
+.Lloop_k_plane:
+	add2	.l2	b17, b27, b17
+||	stndw	.d2t1	a5:a4, *b7++[b25]
+||	spacku4	.s2	b31, b1, b4
+	add2	.l1	a9, a7, a9
+||	shr2	.s1	a21, 5, a5
+||	stndw	.d2t2	b5:b4, *b9++[b25]
+||	bdec	.s2	.Lloop_k_plane, b29
+	shr2	.s1	a17, 5, a23
+||	shr2	.s2	b23, 5, b5
+	shr2	.s1	a19, 5, a25
+||	shr2	.s2	b19, 5, b31
+||	add2	.l2	b19, b27, b19
+	shr2	.s2	b21, 5, b3
+||	spacku4	.s1	a5, a25, a5
+	shr2	.s1	a9, 5, a25
+||	add2	.d1	a17, a7, a17
+||	add2	.l1	a19, a7, a19
+||	shr2	.s2	b17, 5, b1
+||	add2	.d2	b21, b27, b21
+||	add2	.l2	b23, b27, b23
+	add2	.l1	a21, a7, a21
+||	spacku4	.s1	a23, a25, a4
+||	spacku4	.s2	b5, b3, b5
+; epilog
+	add2	.l2	b17, b27, b17
+||	stndw	.d2t1	a5:a4, *b7++[b25]
+||	spacku4	.s2	b31, b1, b4
+	add2	.l1	a9, a7, a9
+||	stndw	.d2t2	b5:b4, *b9++[b25]
+.Ldone_k_plane:
+	ldw	.d2t2	*+b15[2], b2
+	nop	4
+	stw	.d2t1	a9, *+b2[4]
+	stw	.d2t1	a17, *+b2[5]
+	stw	.d2t1	a19, *+b2[6]
+	stw	.d2t1	a21, *+b2[7]
+	stw	.d2t2	b17, *+b2[8]
+	stw	.d2t2	b19, *+b2[9]
+	stw	.d2t2	b21, *+b2[10]
+	stw	.d2t2	b23, *+b2[11]
+	ldw	.d2t2	*+b15[3], b3
+	ldw	.d2t2	*+b15[1], b2
+	nop	3
+	b	.s2	b3
+	nop	2
+	mvc	.s2	b2, csr
+	addk	.s2	16, b15
+	nop	1
+.Lflat_k_plane:		; n < 2
+	add	.l2	-2, b2, b29
+.Lfl_k_plane:
+	nop	1
+	shr2	.s1	a21, 5, a5
+	shr2	.s1	a17, 5, a23
+||	shr2	.s2	b23, 5, b5
+	shr2	.s1	a19, 5, a25
+||	shr2	.s2	b19, 5, b31
+||	add2	.l2	b19, b27, b19
+	shr2	.s2	b21, 5, b3
+||	spacku4	.s1	a5, a25, a5
+	shr2	.s1	a9, 5, a25
+||	add2	.d1	a17, a7, a17
+||	add2	.l1	a19, a7, a19
+||	shr2	.s2	b17, 5, b1
+||	add2	.d2	b21, b27, b21
+||	add2	.l2	b23, b27, b23
+	add2	.l1	a21, a7, a21
+||	spacku4	.s1	a23, a25, a4
+||	spacku4	.s2	b5, b3, b5
+	add2	.l2	b17, b27, b17
+||	stndw	.d2t1	a5:a4, *b7++[b25]
+||	spacku4	.s2	b31, b1, b4
+	add2	.l1	a9, a7, a9
+||	stndw	.d2t2	b5:b4, *b9++[b25]
+||	bdec	.s2	.Lfl_k_plane, b29
+	nop	5
+	b	.s2	.Ldone_k_plane
+	nop	5
+
+; k_ctx: 32 instructions, 5 cycles per iteration (the units allow 5), 8 iterations overlap
+;   k: qp16 one lim126 m64 t d
+	.global	k_ctx
+	.section .text.k_ctx,"ax",@progbits
+	.align	5
+k_ctx:
+	mv	.s1	a4, a0
+||	mv	.l2x	a4, b1
+||	mvc	.s2	csr, b2
+	and	.l2	-2, b2, b5
+||	addk	.s2	-8, b15
+	mvc	.s2	b5, csr
+||	stw	.d2t2	b2, *+b15[1]
+	mv	.s2	b4, b2
+||	cmpgt	.l2	8, b4, b0
+||	stw	.d2t1	a0, *+b15[2]
+	ldw	.d2t2	*+b1[1], b9
+	ldw	.d1t1	*+a0[0], a19
+||	ldw	.d2t2	*+b1[2], b7
+	ldw	.d1t1	*+a0[1], a23
+||	ldw	.d2t2	*+b1[3], b19
+	ldw	.d1t1	*+a0[4], a21
+||	ldw	.d2t2	*+b1[5], b5
+||	[b0]	b	.s2	.Lflat_k_ctx
+	nop	4
+	add	.l1x	-9, b2, a17
+	nop	4
+	ldndw	.d1t1	*a21++[1], a5:a4
+||	nop
+	nop	4
+	ldndw	.d1t1	*a21++[1], a5:a4
+	nop	1
+	mpysu4	.m1	a4, a19, a7:a6
+	nop	1
+	mpysu4	.m1	a5, a19, a9:a8
+	ldndw	.d1t1	*a21++[1], a5:a4
+	nop	1
+	mpysu4	.m1	a4, a19, a7:a6
+||	shr2	.s2x	a7, 4, b17
+	shr2	.s1	a9, 4, a29
+	shr2	.s2x	a6, 4, b21
+||	mpysu4	.m1	a5, a19, a9:a8
+||	shr2	.s1	a8, 4, a31
+	ldndw	.d1t1	*a21++[1], a5:a4
+	pack2	.s2	b17, b21, b31
+||	pack2	.l1	a29, a31, a31
+||	packh2	.s1	a29, a31, a29
+	mpysu4	.m1	a4, a19, a7:a6
+||	shr2	.s2x	a7, 4, b17
+||	packh2	.l2	b17, b21, b21
+||	add2	.d1	a31, a29, a7
+	add2	.d2	b31, b21, b21
+||	shr2	.s1	a9, 4, a29
+	shr2	.s2x	a6, 4, b21
+||	max2	.l2	b21, b9, b29
+||	mpysu4	.m1	a5, a19, a9:a8
+||	shr2	.s1	a8, 4, a31
+	ldndw	.d1t1	*a21++[1], a5:a4
+||	max2	.l2x	b9, a7, b27
+	pack2	.s2	b17, b21, b31
+||	min2	.l2	b29, b7, b23
+||	pack2	.l1	a29, a31, a31
+||	packh2	.s1	a29, a31, a29
+	mpysu4	.m1	a4, a19, a7:a6
+||	shr2	.s2x	a7, 4, b17
+||	packh2	.l2	b17, b21, b21
+||	add2	.d2	b23, b19, b23
+||	add2	.d1	a31, a29, a7
+	add2	.d2	b31, b21, b21
+||	shr2	.s2	b23, 15, b27
+||	shr2	.s1	a9, 4, a29
+||	min2	.l2	b27, b7, b25
+	shr2	.s2x	a6, 4, b21
+||	max2	.l2	b21, b9, b29
+||	mpysu4	.m1	a5, a19, a9:a8
+||	shr2	.s1	a8, 4, a31
+	ldndw	.d1t1	*a21++[1], a5:a4
+||	xor	.d2	b23, b27, b23
+||	add2	.l1x	a23, b27, a25
+||	max2	.l2x	b9, a7, b27
+||	add2	.s2	b25, b19, b25
+	pack2	.s2	b17, b21, b31
+||	min2	.l2	b29, b7, b23
+||	add2	.d2	b23, b23, b29
+||	pack2	.l1	a29, a31, a31
+||	packh2	.s1	a29, a31, a29
+	mpysu4	.m1	a4, a19, a7:a6
+||	shr2	.s2x	a7, 4, b17
+||	packh2	.l2	b17, b21, b21
+||	add2	.d2	b23, b19, b23
+||	add2	.d1	a31, a29, a7
+||	shr2	.s1x	b25, 15, a27
+	add2	.d2	b31, b21, b21
+||	shr2	.s2	b23, 15, b27
+||	shr2	.s1	a9, 4, a29
+||	min2	.l2	b27, b7, b25
+||	xor	.l1x	a27, b25, a9
+||	add2	.d1	a27, a23, a27
+	shr2	.s2x	a6, 4, b21
+||	max2	.l2	b21, b9, b29
+||	add2	.d1x	a25, b29, a9
+||	mpysu4	.m1	a5, a19, a9:a8
+||	shr2	.s1	a8, 4, a31
+||	add2	.l1	a9, a9, a3
+	ldndw	.d1t1	*a21++[1], a5:a4
+||	xor	.d2	b23, b27, b23
+||	add2	.l1x	a23, b27, a25
+||	max2	.l2x	b9, a7, b27
+||	add2	.s2	b25, b19, b25
+||	bdec	.s1	.Lloop_k_ctx, a17
+.Lloop_k_ctx:
+	pack2	.s2	b17, b21, b31
+||	min2	.l2	b29, b7, b23
+||	add2	.d2	b23, b23, b29
+||	pack2	.l1	a29, a31, a31
+||	packh2	.s1	a29, a31, a29
+||	add2	.d1	a3, a27, a27
+	mpysu4	.m1	a4, a19, a7:a6
+||	shr2	.s2x	a7, 4, b17
+||	packh2	.l2	b17, b21, b21
+||	add2	.d2	b23, b19, b23
+||	add2	.d1	a31, a29, a7
+||	shr2	.s1x	b25, 15, a27
+||	packl4	.l1	a27, a9, a31
+	add2	.d2	b31, b21, b21
+||	shr2	.s2	b23, 15, b27
+||	shr2	.s1	a9, 4, a29
+||	min2	.l2	b27, b7, b25
+||	xor	.l1x	a27, b25, a9
+||	add2	.d1	a27, a23, a27
+	shr2	.s2x	a6, 4, b21
+||	max2	.l2	b21, b9, b29
+||	add2	.d1x	a25, b29, a9
+||	mpysu4	.m1	a5, a19, a9:a8
+||	shr2	.s1	a8, 4, a31
+||	add2	.l1	a9, a9, a3
+||	stnw	.d2t1	a31, *b5++[1]
+	ldndw	.d1t1	*a21++[1], a5:a4
+||	xor	.d2	b23, b27, b23
+||	add2	.l1x	a23, b27, a25
+||	max2	.l2x	b9, a7, b27
+||	add2	.s2	b25, b19, b25
+||	bdec	.s1	.Lloop_k_ctx, a17
+; epilog
+	pack2	.s2	b17, b21, b31
+||	min2	.l2	b29, b7, b23
+||	add2	.d2	b23, b23, b29
+||	pack2	.l1	a29, a31, a31
+||	packh2	.s1	a29, a31, a29
+||	add2	.d1	a3, a27, a27
+	mpysu4	.m1	a4, a19, a7:a6
+||	shr2	.s2x	a7, 4, b17
+||	packh2	.l2	b17, b21, b21
+||	add2	.d2	b23, b19, b23
+||	add2	.d1	a31, a29, a7
+||	shr2	.s1x	b25, 15, a27
+||	packl4	.l1	a27, a9, a31
+	add2	.d2	b31, b21, b21
+||	shr2	.s2	b23, 15, b27
+||	shr2	.s1	a9, 4, a29
+||	min2	.l2	b27, b7, b25
+||	xor	.l1x	a27, b25, a9
+||	add2	.d1	a27, a23, a27
+	shr2	.s2x	a6, 4, b21
+||	max2	.l2	b21, b9, b29
+||	add2	.d1x	a25, b29, a9
+||	mpysu4	.m1	a5, a19, a9:a8
+||	shr2	.s1	a8, 4, a31
+||	add2	.l1	a9, a9, a3
+||	stnw	.d2t1	a31, *b5++[1]
+	xor	.d2	b23, b27, b23
+||	add2	.l1x	a23, b27, a25
+||	max2	.l2x	b9, a7, b27
+||	add2	.s2	b25, b19, b25
+	pack2	.s2	b17, b21, b31
+||	min2	.l2	b29, b7, b23
+||	add2	.d2	b23, b23, b29
+||	pack2	.l1	a29, a31, a31
+||	packh2	.s1	a29, a31, a29
+||	add2	.d1	a3, a27, a27
+	mpysu4	.m1	a4, a19, a7:a6
+||	shr2	.s2x	a7, 4, b17
+||	packh2	.l2	b17, b21, b21
+||	add2	.d2	b23, b19, b23
+||	add2	.d1	a31, a29, a7
+||	shr2	.s1x	b25, 15, a27
+||	packl4	.l1	a27, a9, a31
+	add2	.d2	b31, b21, b21
+||	shr2	.s2	b23, 15, b27
+||	shr2	.s1	a9, 4, a29
+||	min2	.l2	b27, b7, b25
+||	xor	.l1x	a27, b25, a9
+||	add2	.d1	a27, a23, a27
+	shr2	.s2x	a6, 4, b21
+||	max2	.l2	b21, b9, b29
+||	add2	.d1x	a25, b29, a9
+||	mpysu4	.m1	a5, a19, a9:a8
+||	shr2	.s1	a8, 4, a31
+||	add2	.l1	a9, a9, a3
+||	stnw	.d2t1	a31, *b5++[1]
+	xor	.d2	b23, b27, b23
+||	add2	.l1x	a23, b27, a25
+||	max2	.l2x	b9, a7, b27
+||	add2	.s2	b25, b19, b25
+	pack2	.s2	b17, b21, b31
+||	min2	.l2	b29, b7, b23
+||	add2	.d2	b23, b23, b29
+||	pack2	.l1	a29, a31, a31
+||	packh2	.s1	a29, a31, a29
+||	add2	.d1	a3, a27, a27
+	shr2	.s2x	a7, 4, b17
+||	packh2	.l2	b17, b21, b21
+||	add2	.d2	b23, b19, b23
+||	add2	.d1	a31, a29, a7
+||	shr2	.s1x	b25, 15, a27
+||	packl4	.l1	a27, a9, a31
+	add2	.d2	b31, b21, b21
+||	shr2	.s2	b23, 15, b27
+||	shr2	.s1	a9, 4, a29
+||	min2	.l2	b27, b7, b25
+||	xor	.l1x	a27, b25, a9
+||	add2	.d1	a27, a23, a27
+	shr2	.s2x	a6, 4, b21
+||	max2	.l2	b21, b9, b29
+||	add2	.d1x	a25, b29, a9
+||	shr2	.s1	a8, 4, a31
+||	add2	.l1	a9, a9, a3
+||	stnw	.d2t1	a31, *b5++[1]
+	xor	.d2	b23, b27, b23
+||	add2	.l1x	a23, b27, a25
+||	max2	.l2x	b9, a7, b27
+||	add2	.s2	b25, b19, b25
+	pack2	.s2	b17, b21, b31
+||	min2	.l2	b29, b7, b23
+||	add2	.d2	b23, b23, b29
+||	pack2	.l1	a29, a31, a31
+||	packh2	.s1	a29, a31, a29
+||	add2	.d1	a3, a27, a27
+	packh2	.l2	b17, b21, b21
+||	add2	.d2	b23, b19, b23
+||	add2	.d1	a31, a29, a7
+||	shr2	.s1x	b25, 15, a27
+||	packl4	.l1	a27, a9, a31
+	add2	.d2	b31, b21, b21
+||	shr2	.s2	b23, 15, b27
+||	min2	.l2	b27, b7, b25
+||	xor	.l1x	a27, b25, a9
+||	add2	.d1	a27, a23, a27
+	max2	.l2	b21, b9, b29
+||	add2	.d1x	a25, b29, a9
+||	add2	.l1	a9, a9, a3
+||	stnw	.d2t1	a31, *b5++[1]
+	xor	.d2	b23, b27, b23
+||	add2	.l1x	a23, b27, a25
+||	max2	.l2x	b9, a7, b27
+||	add2	.s2	b25, b19, b25
+	min2	.l2	b29, b7, b23
+||	add2	.d2	b23, b23, b29
+||	add2	.d1	a3, a27, a27
+	add2	.d2	b23, b19, b23
+||	shr2	.s1x	b25, 15, a27
+||	packl4	.l1	a27, a9, a31
+	shr2	.s2	b23, 15, b27
+||	min2	.l2	b27, b7, b25
+||	xor	.l1x	a27, b25, a9
+||	add2	.d1	a27, a23, a27
+	add2	.d1x	a25, b29, a9
+||	add2	.l1	a9, a9, a3
+||	stnw	.d2t1	a31, *b5++[1]
+	xor	.d2	b23, b27, b23
+||	add2	.l1x	a23, b27, a25
+||	add2	.s2	b25, b19, b25
+	add2	.d2	b23, b23, b29
+||	add2	.d1	a3, a27, a27
+	shr2	.s1x	b25, 15, a27
+||	packl4	.l1	a27, a9, a31
+	xor	.l1x	a27, b25, a9
+||	add2	.d1	a27, a23, a27
+	add2	.d1x	a25, b29, a9
+||	add2	.l1	a9, a9, a3
+||	stnw	.d2t1	a31, *b5++[1]
+	nop	1
+	add2	.d1	a3, a27, a27
+	packl4	.l1	a27, a9, a31
+	nop	1
+	stnw	.d2t1	a31, *b5++[1]
+.Ldone_k_ctx:
+	ldw	.d2t2	*+b15[2], b2
+	nop	4
+	ldw	.d2t2	*+b15[1], b2
+	nop	1
+	b	.s2	b3
+	nop	2
+	mvc	.s2	b2, csr
+	addk	.s2	8, b15
+	nop	1
+.Lflat_k_ctx:		; n < 8
+	add	.l1x	-2, b2, a17
+.Lfl_k_ctx:
+	nop	4
+	ldndw	.d1t1	*a21++[1], a5:a4
+	nop	6
+	mpysu4	.m1	a4, a19, a7:a6
+	nop	1
+	mpysu4	.m1	a5, a19, a9:a8
+	nop	2
+	shr2	.s2x	a7, 4, b17
+	shr2	.s1	a9, 4, a29
+	shr2	.s2x	a6, 4, b21
+||	shr2	.s1	a8, 4, a31
+	nop	1
+	pack2	.s2	b17, b21, b31
+||	pack2	.l1	a29, a31, a31
+||	packh2	.s1	a29, a31, a29
+	packh2	.l2	b17, b21, b21
+||	add2	.d1	a31, a29, a7
+	add2	.d2	b31, b21, b21
+	max2	.l2	b21, b9, b29
+	max2	.l2x	b9, a7, b27
+	min2	.l2	b29, b7, b23
+	add2	.d2	b23, b19, b23
+	shr2	.s2	b23, 15, b27
+||	min2	.l2	b27, b7, b25
+	nop	1
+	xor	.d2	b23, b27, b23
+||	add2	.l1x	a23, b27, a25
+||	add2	.s2	b25, b19, b25
+	add2	.d2	b23, b23, b29
+	shr2	.s1x	b25, 15, a27
+	xor	.l1x	a27, b25, a9
+||	add2	.d1	a27, a23, a27
+	add2	.d1x	a25, b29, a9
+||	add2	.l1	a9, a9, a3
+||	bdec	.s1	.Lfl_k_ctx, a17
+	nop	1
+	add2	.d1	a3, a27, a27
+	packl4	.l1	a27, a9, a31
+	nop	1
+	stnw	.d2t1	a31, *b5++[1]
+	b	.s2	.Ldone_k_ctx
 	nop	5

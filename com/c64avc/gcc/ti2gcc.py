@@ -49,6 +49,11 @@ else:
     text = re.sub(r'^(?:C64_HOT|HOT_STATIC|C64_HOT static)\b(?=[^;{(]*?\b(\w+)\([^;{]*\)\s*\{)',
                   lambda m: f'__attribute__((section(".c64avc_hot.{m[1]}")))' + (' HOT_STATIC' if m[0] == 'HOT_STATIC' else ''),
                   text, flags=re.M)
+# FN_OPT="name:Os name:O2": the optimisation level of single functions (build.sh)
+for item in os.environ.get('FN_OPT', '').split():
+    name, _, level = item.partition(':')
+    if re.search(rf'^(?:C64_HOT|HOT_STATIC|__attribute__|static|int|void|uint32_t)[^;\n#/]*\b{name}\((?:[^;{{]*)\{{', text, re.M):
+        FUNC.setdefault(name, []).append(f'optimize("{level}")')
 for name, attrs in FUNC.items():
     pat = re.compile(rf'^((?!\s)[^;\n#/]*?\b{name}\()', re.M)
     if not pat.search(text):

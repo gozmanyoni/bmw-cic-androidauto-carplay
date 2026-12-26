@@ -1,5 +1,5 @@
-/* GNU ld counterpart of shim/blob/blob_c64avc.cmd: the same header, load and run addresses. The function order inside
- * .c64avc_hot (its L1P layout) is not reproduced yet. @ORG@ and @LEN@ come from build.sh. */
+/* GNU ld counterpart of shim/blob/blob_c64avc.cmd: the same header, load and run addresses. @ORG@ and @LEN@ come from
+ * build.sh, @HOT@, @HOT2@ and @TEXT@ from layout.txt: the functions' order, for few L1P conflicts (sim/layout.cpp). */
 OUTPUT_FORMAT("elf32-tic6x-le")
 ENTRY(blob_header)
 MEMORY
@@ -15,7 +15,7 @@ MEMORY
 }
 SECTIONS
 {
-    .c64avc_hot2 : { *c64avc_deblk.o(.c64avc_hot .c64avc_hot.*) *c64avc_deblk_c64x.o(.c64avc_hot._dbk_chroma* .c64avc_hot._dbk_luma_*_lt4
+    .c64avc_hot2 : { @HOT2@ *c64avc_deblk.o(.c64avc_hot .c64avc_hot.*) *c64avc_deblk_c64x.o(.c64avc_hot._dbk_chroma* .c64avc_hot._dbk_luma_*_lt4
                      .c64avc_hot._dbk_bs_* .c64avc_hot._dbk_inter_* .c64avc_hot._dbk_skip_*) . = ALIGN(4); } > L2HOT2 AT> R2LOAD2
     .c64avc_l2const :
     {
@@ -26,13 +26,17 @@ SECTIONS
         *c64avc_itrans.o(.const.qp_per_rem)
         . = ALIGN(4);
     } > L2CONST AT> R2LOADC
-    .c64avc_hot : { *(EXCLUDE_FILE(*c64avc_deblk_c64x.o) .c64avc_hot EXCLUDE_FILE(*c64avc_deblk_c64x.o) .c64avc_hot.*) . = ALIGN(4); } > L2RGN AT> R2LOAD
+    .c64avc_hot : { @HOT@ *(EXCLUDE_FILE(*c64avc_deblk_c64x.o) .c64avc_hot EXCLUDE_FILE(*c64avc_deblk_c64x.o) .c64avc_hot.*) . = ALIGN(4); } > L2RGN AT> R2LOAD
     .ipchook : { *(.ipchook) . = ALIGN(4); blob_end = .; } > IPCHOOK AT> IPCHOOK
 
     .text @ORG@ :
     {
         KEEP(*(.blobhdr))
         . = ALIGN(32);
+        @TEXT@
+        /* the row conversion of the car's format together: 16 KB of code without L1P conflicts */
+        *rgbout.o(.text.conv_wide) *hup.o(.text.hup_span .text.hup_tile .text.row_do) *yuvpack.o(.text.yuvpack_rows_sum .text.rows_do .text.rows_do.* .text.fl_0)
+        *(.text.k_fl_0 .text.k_hup .text.k_sum)
         *c64avc_deblk_c64x.o(.c64avc_hot._dbk_luma_*_bs4)     /* no room for them in L2, as in the TI build */
         *(.text .text.*)
         . = ALIGN(8);

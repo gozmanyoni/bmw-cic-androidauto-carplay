@@ -13,7 +13,7 @@ void Sim::run(u32 pc, u32 stop)
             for (int k = i + 1; k < nb; k++) br[k - 1] = br[k]; nb--; break;
         }
         if (taken) {
-            if (profile) { auto it = syms.upper_bound(pc); if (it != syms.begin()) { --it; if (it->first != prof_f) { prof[prof_f] += cyc - prof_c; prof_c = cyc; prof_f = it->first; } } }
+            if (profile) { auto it = syms.upper_bound(pc); if (it != syms.begin()) { --it; if (it->first != prof_f) { prof[prof_f] += cyc - prof_c; prof_c = cyc; prof_f = it->first; if (cache) cp = &cprof[prof_f]; } } }
             if (pc == stop) { if (nb) die(pc, "return with a branch pending"); for (int k = 0; k < 16; k++) { cyc++; int z = (int)(cyc & 15); for (int i = 0; i < np[z]; i++) r[pend[z][i].r] = pend[z][i].v; np[z] = 0; } prof[prof_f] += cyc - prof_c; return; }
             if (find(pc) < 0) {
                 /* a function of the car's DSP image: the host's stand-in, then back to B3 */
@@ -30,7 +30,9 @@ void Sim::run(u32 pc, u32 stop)
         i32 ix = find(pc); if (ix < 0) die(pc, "no code");
         const Insn *I = &code[(size_t)ix]; int n = 1; while (I[n - 1].par) n++;
         if (n > 8) die(pc, "packet of more than 8");
-        if (taken && ((pc >> 2) & 7) + n > 8) { bstall++; }
+        if (taken && ((pc >> 2) & 7) + n > 8) { bstall++; if (profile) bst[pc]++; }
+        if (cache) fetch(pc, pc + 4u * (u32)n - 1);
+        if (!heat.empty()) { heat[heat_i] += cyc - heat_c; heat_c = cyc; heat_i = (size_t)ix; }
         cur = pc; eps++; u32 maxnop = 0; bool xs = false;
         for (int k = 0; k < n; k++) {
             const Insn &in = I[k]; insns++;
@@ -118,6 +120,7 @@ void Sim::run(u32 pc, u32 stop)
                 /* loads and stores: a store of this packet is seen by later packets only */
                 u32 base = r[in.m.base], off = in.m.regoff ? r[in.m.roff] * (u32)in.m.off : (u32)in.m.off, ad = in.m.mode == 2 ? base : base + off; u8 d = in.d.r;
                 if (in.m.mode) W(in.m.base, base + off, 0);
+                if (cache) data(ad, in.op >= OP_stb);
 #define ALN(z) if (ad & (z - 1)) die(pc, "misaligned access")
 #define LDR(v) W(d, (u32)(v), 4); wrote[d] = cyc + 5; break
 #define LDD(v) { u64 t_ = v; WD(in.d, t_, 4); wrote[d] = cyc + 5; wrote[d + 1] = cyc + 5; break; }

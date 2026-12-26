@@ -30,9 +30,9 @@ int main(int argc, char **argv)
     char w_[160]; long at = 0; auto part = [&](const char *p) { printf("%-10s %5ld cases, %ld different so far\n", p, n - at, bad); at = n; };
     /* every byte order and colour conversion, whole and broken widths, both entry points */
     for (u32 layout = 0; layout < 8; layout++) for (u32 full = 0; full < 2; full++) for (u32 m709 = 0; m709 < 2; m709++) for (u32 lim = 0; lim < 2; lim++) {
-        u32 ws[] = {2 + 2 * rnd(20), 8, 8 * (1 + rnd(9)), 800, 8 * (100 + rnd(12)) + 2 * rnd(4)};
-        for (u32 w : ws) { u32 sum = rnd(2), a = rnd(8), b = rnd(8), ds = (w * 2 + 15) & ~7u; fill(SRC, 0x3000); snprintf(w_, sizeof w_, "yuvpack layout %u full %u 709 %u lim %u w %u sum %u", layout, full, m709, lim, w, sum);
-            both(w_, [&](Sim &m) { u32 t = m.call(sym("yuvpack_xform"), {full, m709, lim, SUM + 32}); std::vector<u32> v = {SRC + a, SRC + 0x2000 + b, 0x800, 0x800, w, 2, DST + 64, ds, t, layout}; if (sum) v.push_back(SUM); m.call(sym(sum ? "yuvpack_rows_sum" : "yuvpack_rows"), v); return 0u; }); } }
+        u32 ws[] = {2 + 2 * rnd(20), 8, 8 * (1 + rnd(9)), 176, 800, 1280, 8 * (100 + rnd(12)) + 2 * rnd(4)};
+        for (u32 w : ws) { u32 sum = rnd(3) != 0, a = rnd(8), b = rnd(8), rows = 2 + 2 * rnd(2), l2 = rnd(3) ? 8 : 0, ds = (w * 2 + 15) & ~7u; fill(SRC, 0x3000); snprintf(w_, sizeof w_, "yuvpack layout %u full %u 709 %u lim %u w %u sum %u", layout, full, m709, lim, w, sum);
+            both(w_, [&](Sim &m) { u32 t = m.call(sym("yuvpack_xform"), {full, m709, lim, SUM + 32}); std::vector<u32> v = {SRC + a, SRC + 0x2000 + b, 0x800, 0x800, w, rows, DST + 64, ds, t, layout | l2}; if (sum) v.push_back(SUM); m.call(sym(sum ? "yuvpack_rows_sum" : "yuvpack_rows"), v); return 0u; }); } }
     part("yuvpack");
     /* weighted prediction: every size, weights and offsets to their limits and one beyond, the default weights */
     for (int i = 0; i < 1200; i++) {
@@ -60,6 +60,18 @@ int main(int argc, char **argv)
         snprintf(w_, sizeof w_, "memcpy %u", len); both(w_, [&](Sim &m) { return m.call(sym("memcpy"), {DST + 64 + a, SRC + b, len}); });
         snprintf(w_, sizeof w_, "memset %u", len); both(w_, [&](Sim &m) { return m.call(sym("memset"), {DST + 0x8040 + a, c, len}); }); }
     part("memory");
+    /* plane prediction (any stride: the kernel takes multiples of 8), contexts, the start code scan */
+    for (int i = 0; i < 400; i++) { u32 st_ = i % 8 ? 1280 : 16 + rnd(64), tl = rnd(256), tr = rnd(256), a = 8 * rnd(8) + (i % 5 ? 0 : rnd(8)); fill(SRC, 64); snprintf(w_, sizeof w_, "plane, stride %u", st_);
+        both(w_, [&](Sim &m) { m.call(sym("c64avc_intra_pred_16x16_plane"), {DST + a, st_, SRC, SRC + 16, tl}); m.call(sym("c64avc_intra_pred_chroma_plane"), {DST + 0x8000 + a, st_, SRC + 32, SRC + 48, tl, tr}); return 0u; }); }
+    part("plane");
+    for (u32 qp = 0; qp < 54; qp++) for (u32 ty = 0; ty < 4; ty++) { snprintf(w_, sizeof w_, "contexts, type %u qp %d", ty, (int)qp - 1);
+        both(w_, [&](Sim &m) { m.call(sym("c64avc_cabac_init"), {DST, SRC, 64, ty ? 0u : 2u, qp - 1u, ty ? ty - 1 : 0u}); return 0u; }); }
+    part("contexts");
+    for (int i = 0; i < 1500; i++) { u32 len = i % 3 ? rnd(3000) : rnd(200), at_ = SRC + rnd(16), pos = rnd(4) ? 0 : rnd(len + 2), n0 = rnd(6);
+        for (u32 k = 0; k < len + 64; k++) { u8 v = (u8)(1 + rnd(255)); *A.m.p(at_ + k, 1) = v; *B.m.p(at_ + k, 1) = v; }
+        for (u32 z = 0; z < n0 && len > 8; z++) { u32 o = rnd(3) ? rnd(len + 2) : (512 * (1 + rnd(5)) + pos + rnd(8)) % (len + 2), kind = rnd(4); const u8 pat[4][4] = {{0, 0, 1, 9}, {0, 0, 3, 1}, {0, 7, 0, 1}, {0, 0, 0, 1}}; for (u32 k = 0; k < 4; k++) { *A.m.p(at_ + o + k, 1) = pat[kind][k]; *B.m.p(at_ + o + k, 1) = pat[kind][k]; } }
+        snprintf(w_, sizeof w_, "start code, %u bytes from %u", len, pos); both(w_, [&](Sim &m) { return m.call(sym("find_start_code"), {at_, len, pos}); }); }
+    part("scan");
     printf("%ld cases, %ld different; interrupts %llu / %llu\n", n, bad, (unsigned long long)A.m.irqs, (unsigned long long)B.m.irqs);
     return bad != 0;
 }

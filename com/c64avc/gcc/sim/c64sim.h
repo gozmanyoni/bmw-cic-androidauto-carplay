@@ -4,7 +4,8 @@
  * It reads GNU objdump's text ("-D -b binary -m tic6x --adjust-vma=..."), so the instruction decoding is binutils'.
  * Modelled: execute packets, delay slots of every result, predicates, branches (with multi-cycle NOPs cut short),
  * the QDMA as an instant copy, the cross-path stall and the stall of a branch to a packet that spans two fetch
- * packets. NOT modelled: caches, SDRAM and L2 wait states, memory bank conflicts. Interrupts can be injected (Sim::irq). Its cycle counts are
+ * packets. NOT modelled in the cycle counts: caches, SDRAM and L2 wait states, memory bank conflicts (Sim::cache counts
+ * cache misses apart, with rough costs). Interrupts can be injected (Sim::irq). Its cycle counts are
  * therefore the core's own work only: good for comparing two builds, not a statement about the car.
  */
 #pragma once
@@ -58,7 +59,7 @@ struct Sim {
     std::vector<Insn> code; std::unordered_map<u32, u32> at;
     std::vector<i32> i_l2, i_sd;                        /* address / 4 -> first instruction */
     std::function<bool(Sim &, u32)> host;                 /* a call outside the code: false = unknown */
-    std::map<u32, u64> prof; bool profile = false; std::map<u32, std::string> syms;
+    std::map<u32, u64> prof; bool profile = false; std::map<u32, std::string> syms; std::vector<u64> heat; size_t heat_i = 0; u64 heat_c = 0; std::map<u32, u64> bst;      /* bst: branch stalls by target */
 
     struct Pend { u8 r; u32 v; }; Pend pend[16][24]; int np[16] = {};
     u64 wrote[64] = {};
@@ -66,6 +67,20 @@ struct Sim {
      * results in flight arrive before the next packet, as on the chip. Code that reuses a register while its old value
      * is still needed breaks. min_sp: the deepest stack pointer. */
     u32 irq = 0, rng = 12345, min_sp = 0xffffffffu; u64 irqs = 0;
+    /* cache: count misses of a DM642-like memory: L1P 16 KB direct-mapped, 32-byte lines; L1D 16 KB 2-way, 64; the part of
+     * L2 that is cache, 64 KB 4-way, 128 (its size in the car is an assumption). Data moved by QDMA is not seen. The costs
+     * (cycles) are round guesses: they rank layouts and say nothing exact about the car. */
+    bool cache = false; enum { C_P2 = 8, C_PSEQ = 3, C_D2 = 7, C_SD = 80 };
+    u32 l1p[512] = {}, l1d[128][2] = {}, l2c[128][4] = {}, last_p = 0; u64 mp = 0, md = 0, mp2 = 0, md2 = 0, stp = 0, std_ = 0;
+    std::map<u32, std::pair<u64, u64>> cprof; std::pair<u64, u64> *cp = nullptr;
+    bool l2hit(u32 a) { u32 t = a >> 7 | 1u << 31, *w = l2c[a >> 7 & 127]; for (int i = 0; i < 4; i++) if (w[i] == t) { for (; i; i--) w[i] = w[i - 1]; w[0] = t; return true; } for (int i = 3; i; i--) w[i] = w[i - 1]; w[0] = t; return false; }
+    std::vector<u32> *trace = nullptr;       /* the lines fetched, in order (layout.cpp) */
+    void fetch(u32 a, u32 e) {
+        for (a &= ~31u; a <= e; a += 32) { if (trace && (trace->empty() || trace->back() != a)) trace->push_back(a); u32 t = a >> 5 | 1u << 31, &w = l1p[a >> 5 & 511]; if (w == t) continue; w = t; mp++; u32 c = last_p + 32 == a ? C_PSEQ : C_P2; last_p = a;
+            if (a >= 0x80000000u && !l2hit(a)) { mp2++; c += C_SD; } stp += c; if (cp) cp->first += c; } }
+    void data(u32 a, bool store) {
+        if (a >= 0x01800000u && a < 0x80000000u) return; u32 t = a >> 6 | 1u << 31, *w = l1d[a >> 6 & 127]; if (w[0] == t) return; if (w[1] == t) { std::swap(w[0], w[1]); return; }
+        u32 c = store ? 0 : C_D2; if (a >= 0x80000000u && !l2hit(a)) { md2++; c += C_SD; } if (!store) { w[1] = w[0]; w[0] = t; md++; } std_ += c; if (cp) cp->second += c; }
     struct St { Op op; u32 a, v, h; } st[2]; int nst = 0;
 
     [[noreturn]] void die(u32 pc, const std::string &m) {

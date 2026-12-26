@@ -34,7 +34,8 @@ static const std::map<string, OpInfo> OPS = {
     {"add", {L | S | D, 1, 1, true, false}}, {"add2", {L | S | D, 1, 1, true, false}}, {"sub", {L | S | D, 1, 1, false, false}},
     {"or", {L | S | D, 1, 1, true, false}}, {"and", {L | S | D, 1, 1, true, false}}, {"mv", {L | S | D, 1, 0, false, false}},
     {"shl", {S, 1, 0, false, false}}, {"shr", {S, 1, 0, false, false}}, {"shru", {S, 1, 0, false, false}},
-    {"shr2", {S, 1, 0, false, false}}, {"extu", {S, 1, -1, false, false}},
+    {"xor", {L | S | D, 1, 1, true, false}}, {"cmpeq4", {S, 1, 1, true, false}}, {"max2", {L, 1, 1, true, false}},
+    {"min2", {L, 1, 1, true, false}}, {"shr2", {S, 1, 0, false, false}}, {"extu", {S, 1, -1, false, false}},
     {"pack2", {L | S, 1, 1, false, false}}, {"packh2", {L | S, 1, 1, false, false}},
     {"packl4", {L, 1, 1, false, false}}, {"packh4", {L, 1, 1, false, false}}, {"spacku4", {S, 1, 1, false, false}},
     {"unpklu4", {L | S, 1, 0, false, false}}, {"unpkhu4", {L | S, 1, 0, false, false}}, {"swap4", {L, 1, 0, false, false}},
@@ -58,7 +59,7 @@ struct Op {
 struct Kernel { string name; vector<Ent> e; vector<Op> op; vector<int> live; int minii = 1; std::map<string, int> id; };
 
 [[noreturn]] static void die(const string &m) { fprintf(stderr, "sched: %s\n", m.c_str()); exit(1); }
-static std::mt19937 rng(1);
+static std::mt19937 rng(11);      /* (the seed that gave k_hup its shortest schedule) */
 static int rnd(int n) { return (int)(rng() % (unsigned)n); }
 
 static Src operand(Kernel &k, string t)
@@ -377,7 +378,9 @@ struct Emit {
         printf("; epilog\n"); packets(epi); printf(".Ldone_%s:\n", nm);
         vector<Pk> f; f.push_back({{"ldw\t.d2t2\t*+b15[2], b2"}}); for (int i = 0; i < 4; i++) f.push_back({}); for (size_t i = 0; i < k.live.size(); i++) { int e = k.live[i]; if (k.e[(size_t)e].kind != VAR) continue; int r = z.reg[(size_t)e][0]; f.push_back({{string("stw\t.d2") + (r < 32 ? "t1\t" : "t2\t") + rn(r) + ", *+b2[" + std::to_string(i) + "]"}}); }
         for (size_t i = 0; i < save.size(); i++) f.push_back({{string("ldw\t.d2") + (save[i] < 32 ? "t1" : "t2") + "\t*+b15[" + std::to_string(i + 3) + "], " + rn(save[i])}});
-        f.push_back({{"ldw\t.d2t2\t*+b15[1], b2"}}); f.push_back({}); f.push_back({{"b\t.s2\tb3"}}); f.push_back({}); f.push_back({}); f.push_back({{"mvc\t.s2\tb2, csr"}}); f.push_back({{"addk\t.s2\t" + std::to_string(frame) + ", b15"}}); f.push_back({}); packets(f);
+        f.push_back({{"ldw\t.d2t2\t*+b15[1], b2"}}); f.push_back({});
+        for (size_t i = 0; i < save.size(); i++) if (save[i] == 35) for (size_t w = save.size() - i + 2; w < 5; w++) f.push_back({});       /* b3 itself may have been saved: it arrives 5 cycles after its load */
+        f.push_back({{"b\t.s2\tb3"}}); f.push_back({}); f.push_back({}); f.push_back({{"mvc\t.s2\tb2, csr"}}); f.push_back({{"addk\t.s2\t" + std::to_string(frame) + ", b15"}}); f.push_back({}); packets(f);
         int len = std::max(end, 6); auto busy = [&](int c) { int n = 0; for (int o = 0; o < N; o++) if (z.t[(size_t)o] == c) { n++; if (z.unit[(size_t)o] == S && z.oside[(size_t)o] == z.bside) return true; } return n > 7; }; while (busy(len - 6)) len++;
         printf(".Lflat_%s:\t\t; n < %d\n", nm, sc); vector<Pk> g; g.push_back({{cnt(-2)}}); packets(g); printf(".Lfl_%s:\n", nm);
         for (int c = 0; c < len; c++) { Pk p; for (int o = 0; o < N; o++) if (z.t[(size_t)o] == c) p.i.push_back(insn(o, true)); if (c == len - 6) p.i.push_back(bdec + ".Lfl_" + k.name + ", " + rn(z.breg)); flat.push_back(p); }
