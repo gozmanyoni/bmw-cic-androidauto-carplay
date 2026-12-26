@@ -13,7 +13,7 @@
  *      same target. CPPlugin then calls getInstance() and verifies *mgr == _ZTV22CHmiApplicationManager + 8
  *      before ever calling vtable +0x14 (setActiveApp(0xf)).
  *
- * Plain freestanding C for gcc 3.3.5 C++ (SH4) and host tests.
+ * Plain freestanding C for GCC C++ (SH4) and host tests.
  * Uses no integer division/modulo (avoids SH4 libgcc sfunc imports). */
 
 enum {

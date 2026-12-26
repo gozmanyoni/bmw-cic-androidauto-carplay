@@ -2,6 +2,36 @@
 
 A version is the date of the build, plus a number when there is more than one build that day.
 
+## 2026.12.26.9
+
+- Built with GCC only: `tools/build.sh`. The head unit code with the public GCC 13 toolchain instead of QNX's gcc 3.3.5, the DSP decoder
+  with GCC instead of TI's compiler. The scripts for the old compilers are gone. `cicplay.log` names the compiler.
+- A test: the picture modes offer 25 (Sharp), 40 (Balanced) and 50 (Smooth) pictures a second instead of 20, 30 and 30.
+- Otherwise the same as 2026.12.26.8.
+
+In a car on 26 December 2026, in Balanced, with the DSP image 2363004: it installed and ran two sessions, of 5 minutes each. The first
+ended with a USB hang. The wake-up did not heal it: the iPhone went to sleep as it should, but left the bus right after the wake-up
+signal. It was on the bus again about 51 s after the hang, and CarPlay ran again after 61 s.
+
+## 2026.12.26.8
+
+- **USB, a trial:** when the USB controller hangs, the session is not given up at once. The controller is reset without its ports and the
+  iPhone, which goes to sleep when it hears nothing for 3 ms, is woken. If data moves again the session goes on; if not, CarPlay
+  connects again as before. A hang is also noticed sooner, about 0.2 s after a send gets stuck.
+- The attempts that never helped, the controller's lists off and on, are gone.
+
+Tested on a computer only, not in a car.
+
+## 2026.12.26.7
+
+- **USB, a trial against the hangs:** the USB chip's two slow controllers, which the CIC lets run all the time, rest while an
+  iPhone is connected.
+- **USB:** reads of up to 16384 bytes again. Smaller ones (2048, and 1024 in 2026.12.26.6) did not keep it from hanging.
+- `cicplay.log` tells more of a hang: how far the controller wrote past a buffer (up to 4096 bytes) and whether that repeats.
+- Without the slow USB of 2026.12.26.2 to .5, which was too slow, and the 1024-byte reads of .6. 2026.12.26.4 is a build of another branch.
+
+In a car on 26 December 2026: one hang in 9.5 minutes, with the slow controllers at rest. So they are not the cause, or not alone.
+
 ## 2026.12.26
 
 - **Picture:** when the CIC's graphics turn out not to be able to stretch Balanced or Smooth, the video memory reserved for it

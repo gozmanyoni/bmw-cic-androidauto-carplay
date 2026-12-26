@@ -7,22 +7,6 @@
 CPPlugin and libcicplay: wired and wireless Apple CarPlay on the CIC HIGH head unit (QNX 6.3.2, SH4), with its
 installer and the stick's settings. It is installed by its own USB stick and leaves Android Auto (`../aa/`) alone.
 
-## Optional GCC 13 build for SH4
-
-Set `CPL_UBIS=1` to use [ubis/qnx6-sh4-toolchain](https://github.com/ubis/qnx6-sh4-toolchain) on Linux. Leave it unset for the original QNX SDK. The submodules and TI DSP dependencies described below still apply. For a plugin-only build, mount the OEM icons at `/icons` and run this from the checkout in the toolchain container:
-
-```sh
-CPL_UBIS=1 ICONS_DIR=/icons python3 cpl/tools/build.py --no-blob --out /cpl-output
-```
-
-Tested with `ghcr.io/ubis/qnx6-sh4-toolchain@sha256:84d34bde358ae10334d38c4f8dbef62e87d48dbfb03b9d2bb9088d48e932ad7a`.
-The loader in QNX 6.3.2 needs page-aligned ELF segments. The GCC 13 build passes
-`-z max-page-size=4096` to SH ld for CPPlugin.so.
-
-GitHub builds every push to `main-cpl` this way, with the DSP decoder built by GCC too (`com/c64avc/gcc`), and publishes it as the
-pre-release [main-cpl-latest](../../../releases/tag/main-cpl-latest) (`.github/workflows/build.yml`). It is a test build: the GCC 13
-head unit code has not run in a car. It has no MFi identity.
-
 ## Getting the sources
 
 ```
@@ -34,10 +18,10 @@ submodules), the c64avc decoder from `com/c64avc/` and the RTL8821CU firmware fr
 
 ## What you need
 
-- **QNX Momentics 6.3.0 SP3**, its SH4 GNU tools (`ntosh-gcc-3.3.5` ...): `QNX_HOST` / `QNX_TARGET` point at it.
-  No Windows machine? See [Building on macOS or Linux](#building-on-macos-or-linux-docker).
-- **TI C6000 code generation tools 7.4.24** (the last release for the plain C64x): `TI_CGT` points at it.
-- Python 3.9+, and Pillow for `cpl/tools/make_oem_icon.py`.
+- **Docker**, on macOS or Linux. Both compilers are GCC and come in containers: [ubis/qnx6-sh4-toolchain](https://github.com/ubis/qnx6-sh4-toolchain)
+  (GCC 13, pinned) for the head unit, Fedora's GCC and binutils for the C6000 (`com/c64avc/gcc/Dockerfile`) for the DSP decoder. No QNX
+  SDK, no TI tools, no accounts.
+- Python 3.9+ with Pillow, for `cpl/tools/make_oem_icon.py` only.
 - An **MFi identity** (`certificate.p7b`, `identity.pk8`: an Apple MFi accessory certificate and its private key,
   PKCS#8 DER) in a directory of your own, outside the repo: `MFI_DIR`. Without it the stick is built without `MFI/`
   and CarPlay will not connect. **It is not provided by this project**; only use credentials you are entitled to,
@@ -51,50 +35,34 @@ From the repository's root:
 
 ```bash
 python3 cpl/tools/make_oem_icon.py --out /path/to/icons      # once: the CarPlay OEM exit icons
-QNX_HOST=... QNX_TARGET=... TI_CGT=... DSP_BUILD=/path/to/dsp-build \
-MFI_DIR=/path/to/mfi ICONS_DIR=/path/to/icons \
-    python3 cpl/tools/build.py --out /path/to/out
+MFI_DIR=/path/to/mfi ICONS_DIR=/path/to/icons tools/build.sh
 ```
 
 `make_oem_icon.py` downloads an SF Symbols glyph by default; Apple licenses those for Apple-platform apps only, so
-for anything you share pass your own picture with `--input my_icon.png`. `DSP_BUILD` is where the c64avc blobs were
-built (`com/c64avc/scripts/dsp_build.sh`, see [com/c64avc/README.md](../com/c64avc/README.md); default `build/dsp`).
+for anything you share pass your own picture with `--input my_icon.png`.
 
-The stick is `out/usb/` (copy its contents to the root of a FAT32 stick); `out/cic_cpl-<version>.zip` is the same
-without the MFi identity, and `out/cic_cpl-recovery.zip` is a stick that uninstalls CarPlay. `--no-blob` builds
-without the DSP decoder blobs (the TI tools are then not needed).
+`tools/build.sh` first builds the DSP decoder for the five DSP images, if its sources changed since (into `build/dsp`, or
+`DSP_BUILD`; `tools/build.sh dsp` does only that), then runs `cpl/tools/build.py` in the toolchain's container. Arguments go to `build.py`:
+`--out /cic-repo/<dir>` (the repository is mounted at `/cic-repo`), `--no-blob` for a stick without the decoder. It passes `ICONS_DIR`,
+`MFI_DIR`, `MBEDTLS_DIR` and `DSP_BUILD` on, mounting the ones outside the repository read-only.
 
-### Building on macOS or Linux (Docker)
+The stick is `cpl/out/usb/` (copy its contents to the root of a FAT32 stick); `cpl/out/cic_cpl-<version>.zip` is the same
+without the MFi identity, and `cpl/out/cic_cpl-recovery.zip` is a stick that uninstalls CarPlay.
 
-The **Linux-host** ISO of QNX Momentics 6.3.0 SP3 has the same SH4 tools as 32-bit x86 Linux programs. Its 2006
-installer does not run on a current system, and is not needed: `tools/qnx630/extract_qnx630.py` unpacks the
-toolchain straight from the ISO's installer payload (the SH4 host tools and target files, the 6.3.2 Core OS update
-on the same ISO laid over them, and the `ntosh-*` names and `libX.so` links the installer would make).
-`tools/qnx630/build.sh` then runs `build.py` in a `linux/386` Docker container (QEMU on Apple Silicon, about 5 minutes
-for a full build).
+GitHub builds every push to `main-cpl` too and publishes it as the pre-release
+[main-cpl-latest](../../../releases/tag/main-cpl-latest) (`.github/workflows/build.yml`). It has no MFi identity.
 
-```bash
-python3 tools/qnx630/extract_qnx630.py /path/to/qnx-momentics-...-6.3.0-sp3-linux-host.iso   # once: -> ~/qnx630
-MFI_DIR=/path/to/mfi ICONS_DIR=/path/to/icons tools/qnx630/build.sh cpl     # or: build.sh cpl --no-blob
-tools/qnx630/build.sh aa                                                    # AAPlugin
-```
+### State of the GCC build
 
-`build.sh` mounts the repository at `/cic-repo` and passes `ICONS_DIR`, `MFI_DIR`, `MBEDTLS_DIR`, `TI_CGT` and
-`DSP_BUILD` through, mounting the ones outside the repository read-only. Output goes to `build.py`'s default
-(`cpl/out`, `aa/out`). `QNX630_DIR` picks another toolchain directory; `build.sh shell` opens a shell with the tools
-on `PATH`.
+Until 2026.12.26.8 the head unit code was built with gcc 3.3.5 of the QNX SDK, and the decoder with TI's compiler.
 
-The TI C6000 7.4.24 tools for the DSP blobs run in the same container. Download
-`ti_cgt_c6000_7.4.24_linux_installer_x86.bin` from <https://www.ti.com/tool/download/C6000-CGT/7.4.24> (TI account
-and export approval), then install it, which accepts TI's license:
+- **Head unit code:** run in one car on 26 December 2026, for two sessions of 5 minutes. In an emulated CIC (26 December 2026) it installs, HmiMain loads it and a session starts, as
+  far as that goes without an MFi identity. A test program in there gave the same results with the libraries of both compilers: mbed
+  TLS's self-tests, ChaCha20-Poly1305, X25519, Ed25519, SRP and Opus bit for bit, AAC-LC and AAC-ELD within 1 of 16 bits. `cicplay.log`
+  names the compiler in its first line.
+- **Decoder:** run in one car, with the DSP image 2363004 only: see [com/c64avc/gcc/README.md](../com/c64avc/gcc/README.md#in-the-car).
 
-```bash
-docker run --rm --platform linux/386 -v ~/Downloads/ti_cgt_c6000_7.4.24_linux_installer_x86.bin:/i.bin:ro \
-    -v ~/ti:/opt/ti qnx630-sh4 sh -c 'cp /i.bin /tmp/i && chmod +x /tmp/i && /tmp/i --mode unattended --prefix /opt/ti'
-```
-
-The installer adds `c6000_7.4.24` to the prefix, so this gives `~/ti/c6000_7.4.24`, which `build.sh` uses as `TI_CGT`
-when `TI_CGT` is not set. With it `build.sh cpl` builds the blobs too; without it, use `build.sh cpl --no-blob`.
+The loader in QNX 6.3.2 needs page-aligned ELF segments, so `CPPlugin.so` is linked with `-z max-page-size=4096`.
 
 ## Installing
 
@@ -166,15 +134,25 @@ register `6C`, which does nothing here; and two PCI settings (cache line size 32
 minutes with them, one in 3.2 minutes with the CIC's own, too few to compare, but not a cure, so they are left as the CIC
 has them. In the hang with them the controller wrote 512 bytes past the end of a receive buffer.
 
+In drives on 26 December 2026 it stopped 7 times in 27 minutes (2026.12.26, reads of 2048 bytes) and 4 times in 8 minutes (2026.12.26.6, 1024 bytes),
+once before CarPlay had begun, with next to nothing on the cable. There the controller wrote 2048 bytes or more
+where the iPhone sends replies of about 80. So neither bandwidth nor the size of the reads is the cause, nor is the charging current (it
+hung with 0 mA offered, too, with 2026.12.16). Since 2026.12.26.7 the reads are 16384 bytes again, as at first.
+
+Also since 2026.12.26.7, a trial: the chip's two slow controllers (OHCI) rest while an iPhone is connected. The CIC lets them
+run without a break, and each then writes to memory every millisecond through the same chip, even with nothing connected. In a car
+it hung once in 9.5 minutes all the same, so they are not the cause, or not alone. `OHCI 0 to rest: done ... frames stand` in `cicplay.log` says that it
+worked. A slow USB device plugged into the other port during a session works only after it.
+
 The line `USB session end:` in `cicplay.log` (and `so far:` every 5 minutes) has the speed, the data and the transfers per
 second, the CPU load, the minutes of streaming and the number of hangs. `USB at ... speed:` has the KB/s in and out every 5
 seconds.
 
-If the controller stops (`USB hangs` in `cicplay.log`), CarPlay switches the controller's list of transfers off and on once,
-without ending the session. A hang that shows in the controller's registers and lists as all recorded ones did is acted on
-after about 0.4 seconds, any other after two. If it does not take up its work again, or no
-data moves within 2.5 seconds after it did, the session ends and CarPlay connects again. In cars such attempts have not got one of 7 hangs going again, so further steps within the session (halting the
-controller, resetting it) are no longer tried.
+If the controller stops (`USB hangs` in `cicplay.log`), CarPlay tries to go on without ending the session (since 2026.12.26.8, not
+seen to help: in its one try in a car the iPhone left the bus after the signal): the controller is reset without its ports, and the iPhone's port gets USB's wake-up signal. The log says `the iPhone's
+wake-up was given` or `NOT WOKEN` and why, then `DATA MOVES` and `USB moves again` if it helped. Earlier attempts without the
+wake-up got the controller running 6 times, but the iPhone did not answer. If no data moves, the session ends and CarPlay
+connects again.
 
 If that does not help (`the USB link is dead`), the session ends and the next Connect, automatic
 or not, shows "Restarting USB..." while it switches the phone's port off and on, a second time for longer if needed
@@ -201,7 +179,7 @@ addresses.
 
 ### Decoder stage times
 
-`STAGET=1 tools/qnx630/build.sh cpl --out /cic-repo/build/stick-staget` builds a measuring stick: its DSP blobs also log, every
+`STAGET=1 tools/build.sh --out /cic-repo/build/stick-staget` builds a measuring stick: its DSP blobs also log, every
 300 pictures, where the decode time goes (wall time, averages per picture in 0.01 ms). The normal build is unchanged.
 
 ```
@@ -217,10 +195,6 @@ cycles of one clock read; a wait costs two. The `avc: tmp` line has, of `x`, the
 each of the three, and the P macroblocks since the line before that the assembly P path handed to the C parser: `ref`
 inter with more than one reference picture, `8x8` P_8x8, `intra` intra. `avc: nref` is logged when a stream's
 `num_ref_idx_l0_active` (of its P slices) is first seen and when it changes. (The numbers above are only an example.)
-
-The decoder's two optimisations, driven in cars since r1224p, are on unless their variable is `0` (each passed into the container by
-`tools/qnx630/build.sh`, see `com/c64avc/scripts/dsp_build.sh`): `C64_OPT_SCAN` (faster start code scan of each
-picture), `C64_OPT_L1P` (an L1P-friendlier order of the L2 code).
 
 Every build logs, with logging on, every 5 s of decoding, what handing the pictures to vdd (BMW's decoder task) and tvo costs:
 

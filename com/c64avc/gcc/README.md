@@ -1,7 +1,8 @@
-# Can the H.264 blob be built with GCC instead of TI's compiler?
+# The H.264 blob, built with GCC
 
-A feasibility study that became a working build. **It has run in one car, for a few minutes** ([below](#in-the-car)). The TI build
-(`../scripts/dsp_build.sh`) is unchanged and is still the one the stick uses.
+This is the build the stick uses (`tools/build.sh`). It began as a feasibility study, and the comparisons with TI's compiler below are from
+that time; the scripts for TI's compiler are gone since (last in commit 43023bf). **It has run in one car, for some drives, with one of
+the five DSP images** ([below](#in-the-car)).
 
 ## Answer
 
@@ -9,8 +10,7 @@ A feasibility study that became a working build. **It has run in one car, for a 
 written by us. In the simulator the result is bit-exact and, with estimated cache misses, a little faster than TI's build:
 0-6 % without weighted prediction, about 30 % with it; the picture conversion 2 % (widened) and 8 %. The version before
 this one ran in the car and was no faster than TI's. This one [ran there too](#in-the-car), for about a minute and a half: the
-conversion is faster than TI's, the decoding about the same. Until one has had a long drive,
-CI should reuse prebuilt TI blobs.
+conversion is faster than TI's, the decoding about the same.
 
 "Cycles" here come from a simulator. It has the core's rules and, with `-c`, a rough model of the caches: good for
 comparing two builds, not a statement about the car.
@@ -82,8 +82,8 @@ struct offset checks the assembly relies on. What they needed:
 
 **3. Do the 12 assembly files assemble?** One does as it is; the other 11 give about 1,055 errors, all syntax or operand
 order. `ti2gas.py` translates them mechanically and all 12 then assemble without errors, so no C fallbacks are needed.
-`compare_asm.py` finds all 3,978 execute packets the same as TI's; it caught 20 of 20 single-register changes made on
-purpose. It does not compare the 156 operands the linker fills in, nor constant tables. One performance difference: TI
+A comparison with TI's objects found all 3,978 execute packets the same; it caught 20 of 20 single-register changes made on
+purpose. It did not compare the 156 operands the linker fills in, nor constant tables. One performance difference: TI
 pads so that no branch target spans two fetch packets (one cycle each time), GNU as does not.
 
 **4. ABI (TI's COFF ABI against GCC's EABI).**
@@ -143,7 +143,7 @@ Picture conversion and library loops, cycles over TI's:
 
 `sim/loops.cpp` compares the loops with the compiled C on 4,644 cases a run: every byte order and conversion, broken widths,
 runs shorter than the overlap, weights and offsets at their limits, start codes at every place. Four runs, two of them with
-interrupts every 31 and 97 cycles, show no difference. `compare_asm.py` finds the padded assembly the same as asm6x's.
+interrupts every 31 and 97 cycles, show no difference. The padded assembly was the same as asm6x's.
 
 With interrupts injected about every 7 and every 97 cycles, the blob still decodes four clips
 correctly. Stack use on the decode path is at most 1,688 bytes (TI), 1,776 (GCC).
@@ -156,7 +156,7 @@ blob that ran in the car had it; `check.py` looks for it now.
 The first pixel of a row from `hscale_row_y` (Wide mode's scaler, `../shim/c64x/hscale.c`) is wrong in the **TI** blob.
 cl6x turns the clamp `if (i < 0) i = 0` in `one_ref` into an unsigned compare, so index -1 reads the last pixel of the
 row. In the test, 1280 to 720, pixel 0 was 208 where `hscale_row_ref` on the PC gives 197; GCC's blob gives 197. It is
-one column at the left edge. Not fixed on this branch; commit 89e3d92 (`claude/elegant-kare-a69be6`) fixes it for the TI build.
+one column at the left edge. The GCC build never had it.
 
 ## In the car
 
@@ -219,14 +219,13 @@ minutes of pictures, no decode errors. Shown per second on average, with the tim
 ```
 docker build -t c6x-gcc com/c64avc/gcc
 docker run --rm -v "$PWD:/repo:ro" -v "$OUT:/out" -e IMAGE=2363004 c6x-gcc /repo/com/c64avc/gcc/build.sh
-docker run --rm -v "$PWD:/repo:ro" -v "$OUT:/out" c6x-gcc python3 /repo/com/c64avc/gcc/sim/prepare.py gcc /out /out/sim
+docker run --rm -v "$PWD:/repo:ro" -v "$OUT:/out" c6x-gcc python3 /repo/com/c64avc/gcc/sim/prepare.py /out /out/sim
 c++ -std=c++17 -O2 -w com/c64avc/gcc/sim/{decode,c64sim}.cpp -o "$OUT/decode"
 "$OUT/decode" "$OUT/sim" clip.264 clip.yuv          # clip.yuv: ffmpeg -i clip.264 -pix_fmt yuv420p clip.yuv
 ```
 
 - `-e C_LOOPS=1` leaves out `kernels/`. `sim/loops.cpp` compares such a blob with a normal one.
-- `-e KERNELS_ASM=DIR` takes four files from cl6x's `-k` output instead, for comparing. Do not publish that blob.
-- `sim/prepare.py ti DIR OUT` prepares a TI blob; `sim/kernels.cpp` compares the conversion loops of two prepared blobs.
+- `-e STAGET=1`: the measuring build. `sim/kernels.cpp` compares the conversion loops of two prepared blobs.
 - After larger changes: `decode SIM CLIP -T TRACE` for a few clips, then `layout ld.map 50 TRACE... > gcc/layout.txt`.
 - Clips: H.264 without B frames, e.g. `ffmpeg -f lavfi -i testsrc2=size=800x480 -frames:v 12 -c:v libx264 -bf 0
   -pix_fmt yuv420p clip.264`.

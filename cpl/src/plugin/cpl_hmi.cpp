@@ -27,11 +27,7 @@ int unlink(const char*);
 int rename(const char*, const char*);
 int mkdir(const char*, int);
 int access(const char*, int);
-#ifdef CPL_UBIS
 #include <stdint.h>
-#else
-struct timespec { long tv_sec; long tv_nsec; };
-#endif
 int clock_gettime(int, struct timespec*);
 int nanosleep(const struct timespec*, struct timespec*);
 unsigned int sleep(unsigned int);
@@ -3126,6 +3122,7 @@ static int do_connect(void* app, int automatic) {
     }
     ahead = ao_ahead_claim() && ahead;
     g_usb_again = 0; g_dongle_again = 0; g_bye = 0;
+    if (!automatic && !g_sw_connecting) g_usb_agains = 0;   /* the user's own press, not a switch's or a changed setting's */
     if (!g_sw_connecting) sw_cancel("switch: another Connect came first");
     if (g_sw_connecting && g_sw_auto) clamp_delay_load();   /* nobody pressed Connect */
     else clamp_user();

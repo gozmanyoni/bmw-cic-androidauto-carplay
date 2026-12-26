@@ -13,7 +13,7 @@
  * delay slot, r0..r7 are unknown after it (SH ABI). The five calls above must follow one another exactly, with
  * the msg+8 == 12 compare before them, three different targets, and exactly one such run in the handler.
  * Anything else: no result, and CPPlugin installs no hook (BMW voice control unchanged).
- * Plain C, for the plugin (gcc 3.3.5 C++, SH4) and a host test. */
+ * Plain C, for the plugin (GCC C++, SH4) and a host test. */
 
 enum { PTT_UNK = 0, PTT_THIS, PTT_MSG, PTT_IMM, PTT_LIT, PTT_MSGBYTE };
 typedef struct { int kind; long v; } PttVal;

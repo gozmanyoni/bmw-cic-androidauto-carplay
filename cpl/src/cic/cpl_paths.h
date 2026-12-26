@@ -11,7 +11,7 @@
  * day on, N 2 or higher; nothing compares it): logged at start (libcicplay, CPPlugin), sent to the phone as the accessory's firmware version, written to
  * the stick's VERSION by cpl/tools/build.py (the installer's first line). Set
  * it for every stick. */
-#define CPL_VERSION "2026.12.26"
+#define CPL_VERSION "2026.12.26.9"
 #define CPL_DIR                                                                \
   "/mnt/hbdebug/cpl" /* HDD: binaries + MFi identity (installer) */
 #define CPL_LOGS_ON CPL_DIR "/logs.on" /* exists = logging enabled */
@@ -129,8 +129,8 @@
 #define CPL_USB_AGAIN_MAX                                                      \
   3 /* automatic Connects after a USB hang, in a row: see CPL_USB_AGAIN_OK_MS */
 #define CPL_USB_AGAIN_OK_MS                                                    \
-  300000 /* a session whose picture came this long before its end: the count  \
-            starts again (usb_again.h) */
+  60000 /* a session whose picture came this long before its end: the count   \
+           starts again (usb_again.h). So does a Connect the user pressed */
 #define CPL_USB_AGAIN_GIVE_UP_MS 30000
 /* The same if the phone was reported removed at the hang: once something has been
  * on the port again for this long, and the last session's display is closed. */

@@ -29,8 +29,8 @@ void cp_ehci_log_queues(int quick);
 int cp_ehci_async_stuck(int early);
 
 /* After cp_ehci_async_stuck() said 1: gets the controller going again while io-usb runs and the phone stays connected.
- * Its async schedule off and on from the head of its list; if that does not go off, halted and started, or a light reset,
- * the SOFs gone for well under 3 ms. moved (may be NULL) is asked before it and every 5 ms for up to 200 ms after
+ * A light reset, which leaves the ports alone, then the phone is woken: it sleeps once nothing has come from the host for
+ * 3 ms. Its port is suspended, gets the resume signal, and the lists go on; about 60 ms in all. moved (may be NULL) is asked before it and every 5 ms for up to 200 ms after
  * it: 1 = data has moved since the call, 0 = not yet, -1 = the phone is gone or a transfer ended with an error (then
  * nothing more is done). Logged with the port's register over that time, also into an open hang record.
  * 1 = it took up what waited, or data moves, 0 = neither, -1 = not tried (nothing was changed). */
@@ -39,6 +39,13 @@ int cp_ehci_fast_unwedge(int (*moved)(void *user), void *user);
 /* Once per process: puts the controller's PCI cache line size and latency timer back to the CIC's (00, 20) if it still has
  * the test values (08, 80) of an earlier version whose process was killed. Else nothing is written. Logged if so. */
 void cp_ehci_pci_stock(void);
+
+/* 1: the chip's two slow controllers (OHCI) rest, their state "suspend", while the iPhone is on the fast one (EHCI). At
+ * work each writes its frame number into memory every millisecond, also with nothing on its ports, over the same PCI
+ * interface as the EHCI's receives. A trial against the EHCI's hangs. One with something on a port is left at work, and
+ * something slow that is plugged in meanwhile only works after the session. 0: back to work. A session that was killed
+ * before that leaves them at rest until the next one ends or the CIC restarts. Logged. */
+void cp_ohci_rest(int rest);
 
 /* Something on an EHCI-owned port: 1, nothing: 0, not known: -1. */
 int cp_ehci_connected(void);
