@@ -24,7 +24,7 @@ static const char *const kCplCreditNames[] = {
     "K2xan",                      /* git: K2xan */
     "Kamil Pyszkowski",           /* git: Kamil Pyszkowski */
     "m-zeb",                      /* git: Marcin Z */
-    "n1k0lay",                    /* git: n1k0lay */
+    "n1k0lay",                    /* git: n1k0lay|Николай Дмитриев */
     "patrus28",                   /* git: patrus28 */
     "scrypt_tokens",
     "Smart-Zeppelin",             /* git: Smart-Zeppelin */
