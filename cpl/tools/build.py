@@ -11,7 +11,7 @@ are used.
 
 Modelled on aa/tools/build.py (AAPlugin's) and uses the same toolchain: the GNU ntosh-* tools
 of QNX Momentics 6.3.0 SP3 (gcc 3.3.5). CPL_UBIS=1 builds with the public GCC 13 toolchain instead
-(https://github.com/ubis/qnx6-sh4-toolchain, in /opt/qnx6-sh4 as in its container).
+(https://github.com/ubis/qnx6-sh4-toolchain, in QNX6_SH4, by default /opt/qnx6-sh4 as in its container).
 
 Requirements:
   * QNX_HOST / QNX_TARGET of the QNX Momentics 6.3.0 SP3 SH4 toolchain (not with CPL_UBIS=1)
@@ -252,13 +252,12 @@ class UbisTool(Tool):
     """CPL_UBIS=1: GCC 13 from https://github.com/ubis/qnx6-sh4-toolchain, called with gcc 3.3.5's command lines and the
     few options it needs on top."""
     def __init__(self):
-        root = Path('/opt/qnx6-sh4')
+        root = Path(os.environ.get('QNX6_SH4') or '/opt/qnx6-sh4')
         self.bin = root / 'bin'
         if not (self.bin / 'qnx6-sh4-gcc').exists():
-            raise SystemExit(f'CPL_UBIS=1: no ubis/qnx6-sh4-toolchain in {root}')
+            raise SystemExit(f'CPL_UBIS=1: no ubis/qnx6-sh4-toolchain in {root} (set QNX6_SH4)')
         self.env = os.environ.copy()
         self.libgcc = Path(self.run('ntosh-gcc-3.3.5', ['-print-libgcc-file-name']).strip())
-        self.libc = root / 'sysroot/usr/lib/libc.so.2'
 
     def run(self, tool, args):
         tool = tool.replace('ntosh-', 'qnx6-sh4-').replace('-3.3.5', '')
@@ -266,7 +265,7 @@ class UbisTool(Tool):
             args = ['-std=gnu++98', '-fno-threadsafe-statics'] + args
         if tool in ('qnx6-sh4-gcc', 'qnx6-sh4-g++'):
             # gcc 3.3.5 hardly used the aliasing rules, and ap_net_lwip.c bends them
-            args = ['-DCPL_UBIS', '-fno-strict-aliasing'] + args
+            args = ['-fno-strict-aliasing'] + args
         return super().run(tool, args)
 
 
@@ -467,14 +466,14 @@ def build_plugin(t, b):
         if p['soname'] == 'libc.so.2':
             continue
         libs.append(stub_lib(t, stubs, p['soname'], set(p['symbols'])))
+    out = b / 'CPPlugin.so'
     if isinstance(t, UbisTool):
-        # QNX 6.3.2's loader needs page-aligned segments. This ld aligns them to 128 bytes unless told (its gcc tells it).
-        libs = ['-z', 'max-page-size=4096'] + libs + [t.libgcc, t.libc]
+        # Through gcc: it adds the linker script, startup code and options QNX 6.3's loader needs, libgcc and libc.
+        t.run('ntosh-gcc-3.3.5', ['-m4', '-ml', '-shared', '-Wl,-z,defs', '-Wl,-soname,CPPlugin.so', '-o', out, o] + libs)
     else:
         libs += [t.target / 'shle/lib/libc.so.2',
                  t.host / 'usr/lib/gcc-lib/sh-unknown-nto-qnx6.3.0/3.3.5/pic/libgcc.a']
-    out = b / 'CPPlugin.so'
-    t.run('ntosh-ld', ['-EL', '-shared', '-soname', 'CPPlugin.so', '-z', 'defs', '-o', out, o] + libs)
+        t.run('ntosh-ld', ['-EL', '-shared', '-soname', 'CPPlugin.so', '-z', 'defs', '-o', out, o] + libs)
     # As libcicplay.so: HmiMain's loader needs only the dynamic symbols (pluginAppInfo and the imports).
     t.run('ntosh-strip', ['--strip-unneeded', out])
     # libc.so.2 exports the sfuncs and comes before libgcc.a, so an import would bind to HmiMain's PLT stub on B1107-501-1121A.
