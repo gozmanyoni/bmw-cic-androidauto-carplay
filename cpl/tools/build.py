@@ -44,6 +44,7 @@ import struct
 import subprocess
 import sys
 import zipfile
+from functools import cached_property
 from pathlib import Path
 
 sys.dont_write_bytecode = True   # importing aa/'s encdec_sh leaves no __pycache__
@@ -179,6 +180,10 @@ class Tool:
         self.gcc = Path(self.run('gcc', ['-print-libgcc-file-name']).strip())
         self.libc = root / 'sysroot/usr/lib/libc.so.2'
 
+    @cached_property
+    def compiler_id(self):
+        return str(self.bin.resolve()), self.run('gcc', ['--version']).strip()
+
     def run(self, tool, args):
         if tool in ('g++', 'gcc'):
             args = ['-fno-strict-aliasing'] + args    # ap_net_lwip.c bends those rules
@@ -205,10 +210,12 @@ def stub_lib(t, out, soname, names):
 
 def compile_all(t, srcs, obj, flags, deps=()):
     """deps: headers outside the sources' own trees that every object depends on (a change rebuilds them all)."""
+    # Separate objects as well as stamps: A -> B -> A must never reuse B's output.
+    key = '\0'.join((*t.compiler_id, *map(str, flags)))
+    obj = obj / hashlib.sha256(key.encode()).hexdigest()[:16]
     obj.mkdir(parents=True, exist_ok=True)
     newest_dep = max((d.stat().st_mtime for d in deps), default=0)
-    # Objects made with other flags (or paths) are rebuilt: a stamp per command line, written once they are all built.
-    stamp = obj / ('.flags-' + hashlib.sha256('\0'.join(map(str, flags)).encode()).hexdigest()[:16])
+    stamp = obj / '.built'
     objs = []
     for f in srcs:
         # mbed TLS and libcarplay have files of the same name in different directories
