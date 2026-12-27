@@ -57,6 +57,24 @@ SUM = '''    uint32_t k[] = { (uint32_t)pa, (uint32_t)pb, (uint32_t)pc, sum[0], 
     sum[0] = k[3]; sum[1] = k[4]; sum[2] = k[5]; sum[3] = k[6];
 }
 '''
+# sw / HUP_TILES without a division (sw: 720 or 800), and the row loop's call in place
+HUP_DIV = '''#undef HUP_TILE_S
+#define HUP_TILE_S(sw) (((sw) * 52429u) >> 18)
+'''
+PADS = '''    if (k == 0u) {
+        uint8_t *p = src + 2u * HUP_PAD;
+        uint32_t w = (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[1] << 24;
+        _mem8(src) = _itoll(w, w);
+        _mem8(src + 8) = _itoll(w, w);
+    }
+    if (k + 1u == HUP_TILES) {
+        uint8_t *p = src + 2u * (HUP_PAD + HUP_TILE_S(sw));
+        uint32_t w = (uint32_t)p[-4] | (uint32_t)p[-1] << 8 | (uint32_t)p[-2] << 16 | (uint32_t)p[-1] << 24;
+        _mem8(p) = _itoll(w, w);
+        _mem8(p + 8) = _itoll(w, w);
+    }
+    (void)i;
+'''
 ISF2L = '''    return ((t->ky ^ F2L_KY) | (t->yo ^ F2L_YO) | t->ey | t->fy | (t->a ^ F2L_KC) | t->b | t->c | (t->d ^ F2L_KC)) == 0;
 }
 '''
@@ -85,6 +103,12 @@ FASTFL = '''    if ((layout & ~7u) == YUVPACK_SRC_L2 && w && w <= YUVPACK_MAX_W 
         sum[0] = k[11]; sum[1] = k[12]; sum[2] = k[13]; sum[3] = k[14];
         return;
     }
+'''
+HUP = '''{
+    uint32_t k[] = { (uint32_t)s, 0x00200020u, (uint32_t)t, (uint32_t)d };
+    extern void k_hup(uint32_t *k, int32_t n);
+    k_hup(k, (int32_t)(PAIRS / 2u));
+}
 '''
 HS_Y = '''            (void)j;
             {
@@ -281,6 +305,11 @@ EDITS = {
         ('static void rows_do(', '\nvoid yuvpack_rows(', '1c07c860', 'after', ''),
         ('    rows_do(y, uv, y_strd, uv_strd, w, rows, dst, dst_strd, t, layout, sum, 1);', '\n}', '3c5bbc62', 'before', FASTFL),
     ],
+    'hup.c': [
+        ('static void tab_make(uint32_t sw)', '\n{', 'a99d46bc', 'replace', 'static __attribute__((noinline)) void tab_make(uint32_t sw)'),
+        ('#define PAIRS (HUP_TILE_D / 2u)', '\n#ifdef _TMS320C6X', '75e0b5c5', 'before', HUP_DIV),
+        ('{\n    uint32_t j;\n    #pragma MUST_ITERATE(64, 64, 64)', '\nvoid hup_tile(', '546777f6', 'replace', HUP),
+        ('    if (k == 0u) {\n        uint8_t *p = src', '    row_do(src,', '0d93f49b', 'replace', PADS)],
     'hscale.c': [
         ('            #pragma MUST_ITERATE(1, HSCALE_PIECE, 1)\n            for (j = 0; j < n; j++) {\n'
          '                long long e = _mem8_const(&tb[2 * j]);\n                dd[j]',

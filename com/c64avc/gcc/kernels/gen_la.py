@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write kernels.la: the hot loops' bodies in linear assembly, for sched.cpp. usage: gen_la.py > kernels.la
 
-Written from our own C (shim/c64x/yuvpack.c, hscale.c, src/c64avc_mc.c, libc), whose macro names are used here.
+Written from our own C (shim/c64x/yuvpack.c, hup.c, hscale.c, src/c64avc_mc.c, libc), whose macro names are used here.
 The language: one C64x instruction per line, names instead of registers, no units and no order in time.
   kernel NAME         starts one
   in / ptr / var      the live-ins, in the order of the array k: constants, pointers, values carried from one iteration to
@@ -95,6 +95,24 @@ def gx(order):
         E(f'stdw w{r}0, *q{r}++(16) @s0\nstdw w{r}2, *q{r}(8) @s1')
 
 
+def hup():
+    """row_do. The rounding and the shift are done on packed halfwords: |weights| sum to 80 at most, so 16 bits do."""
+    E('kernel k_hup\nin s r32\nptr t d\n'
+      'lddw *t++(32), w0\nlddw *t(8), c0\nlddw *t(16), w1\nlddw *t(24), c1')
+    for i in '01':
+        E(f'extu c{i}.h, 22, 22, oa{i}\nextu c{i}.h, 12, 22, ob{i}\nshru c{i}.h, 20, oc{i}')
+        for v in 'abc':
+            E(f'ldndw *s(o{v}{i}), {v}{i}x')
+        E(f'packh4 a{i}x.h, a{i}x.l, ya{i}\npackh4 b{i}x.h, b{i}x.l, yb{i}\npackl4 c{i}x.h, c{i}x.l, u{i}\n'
+          f'shl c{i}.l, 8, wv{i}\n'
+          f'dotpsu4 w{i}.l, ya{i}, da{i}\ndotpsu4 w{i}.h, yb{i}, db{i}\n'
+          f'dotpu4 u{i}, c{i}.l, dp{i}\ndotpu4 u{i}, wv{i}, dq{i}')
+        for x, y, z in (('db', 'dq', 'h'), ('da', 'dp', 'l')):
+            E(f'pack2 {x}{i}, {y}{i}, {x}e{i}\nadd2 {x}e{i}, r32, {x}f{i}\nshr2 {x}f{i}, 6, {x}g{i}')
+    # _spacku4(_pack2(yb1, q1), _pack2(ya1, p1)) and the same for 0
+    E('spacku4 dbg1, dag1, o.h\nspacku4 dbg0, dag0, o.l\nstdw o, *d++(8)')
+
+
 def hscale():
     E('kernel k_hs_y\nin s r64\nptr ta tb d\n'
       'ldw *ta++(8), w\nldw *tb++(8), o\nadd s, o, p\nldnw *p(0), v\ndotpu4 v, w, m\nadd m, r64, n\nshru n, 7, b\nstb b, *d++(1)')
@@ -174,6 +192,7 @@ for sw in (False, True):
         fl(o, sw)
 for o in range(4):
     gx(o)
+hup()
 hscale()
 for w in (4, 8, 16):
     wp(w)

@@ -33,6 +33,10 @@ int main(int argc, char **argv)
     both("hscale 1280 -> 720 table + luma row", 720, "pixel", D, 720, [&](Sim &m) { m.call(sym("hscale_init"), {T, 1280, 720}); m.cyc += 0; m.call(sym("hscale_row_y"), {Y, D, T}); });
     both("hscale luma row again", 720, "pixel", D, 720, [&](Sim &m) { m.call(sym("hscale_row_y"), {Y, D, T}); });
     both("hscale chroma row", 720, "pixel", D, 4096, [&](Sim &m) { m.call(sym("hscale_row_uv"), {UV, D, D + 2048, T}); });
+    if (A.s.count("hup_tile") && B.s.count("hup_tile")) for (u32 sw : {720u, 800u}) {      /* only with shim/c64x/hup.c */
+        both(sw == 720 ? "hup_tile 720 (first call: tables)" : "hup_tile 800 (first call: tables)", 256, "pixel", D, 512, [&](Sim &m) { m.call(sym("hup_tile"), {sw, 1, Y, D}); });
+        both("hup_tile again", 256, "pixel", D, 512, [&](Sim &m) { m.call(sym("hup_tile"), {sw, 2, Y, D}); });
+    }
     both("memcpy 1504 B, unaligned", 1504, "byte", D, 1600, [&](Sim &m) { m.call(sym("memcpy"), {D + 3, Y + 1, 1504}); });
     both("memset 1500 B, unaligned", 1500, "byte", D, 1600, [&](Sim &m) { m.call(sym("memset"), {D + 3, 0x5a, 1500}); });
     printf(bad ? "%d DIFFERENT\n" : "all the same\n", bad);

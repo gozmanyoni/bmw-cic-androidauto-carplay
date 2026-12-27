@@ -35,8 +35,8 @@ SECTIONS
         . = ALIGN(32);
         @TEXT@
         /* the row conversion of the car's format together: 16 KB of code without L1P conflicts */
-        *yuvpack.o(.text.yuvpack_rows_sum .text.rows_do .text.rows_do.* .text.fl_0)
-        *(.text.k_fl_0 .text.k_sum)
+        *rgbout.o(.text.conv_wide) *hup.o(.text.hup_span .text.hup_tile .text.row_do) *yuvpack.o(.text.yuvpack_rows_sum .text.rows_do .text.rows_do.* .text.fl_0)
+        *(.text.k_fl_0 .text.k_hup .text.k_sum)
         *c64avc_deblk_c64x.o(.c64avc_hot._dbk_luma_*_bs4)     /* no room for them in L2, as in the TI build */
         *(.text .text.*)
         . = ALIGN(8);

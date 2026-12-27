@@ -43,7 +43,7 @@ Without `DSP_PREBUILT=1`, `build.py` works as always: it does not accept these b
 | `ti2gcc.py`, `include/`, `libc_gcc.c` | TI's pragmas, intrinsics and `memcpy` for GCC |
 | `ti2gas.py`, `align.py` | the assembly of `../src/c64x` in GNU syntax; padding so that no branch target spans two fetch packets, as TI's assembler does |
 | `blob_gcc.ld.in`, `layout.txt` | the linker script, with the addresses of `../shim/blob/blob_c64avc.cmd`, and the order of the functions |
-| `kernels/` | 27 loops in assembly (below) |
+| `kernels/` | 28 loops in assembly (below) |
 | `sim/` | a simulator of the C64x core and the tests that run on it |
 | `compare_asm.py` | compares the assembled `../src/c64x` with TI's objects, for who has them |
 
