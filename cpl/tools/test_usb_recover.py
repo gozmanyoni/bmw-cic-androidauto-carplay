@@ -44,7 +44,7 @@ struct ident { unsigned vendor, device, dclass, subclass, protocol; };
 typedef struct { unsigned path, devno, generation, config, iface, alternate; struct ident ident; } usbd_device_instance_t;
 struct usbd_connection;
 struct qdev { usbd_device_instance_t inst; int gone, unsticks; int64_t reconfig_until, unstick_end; void *dev; };
-static char g_msg[400], g_line[400];
+static char g_msg[600], g_line[600];
 static pthread_mutex_t g_mx = PTHREAD_MUTEX_INITIALIZER, g_cb_lock = PTHREAD_MUTEX_INITIALIZER, g_rec_lock = PTHREAD_MUTEX_INITIALIZER;
 static usbd_device_instance_t g_inst[32], g_dead_inst;
 static int g_ninst, g_unrecovered, g_dead, g_hung_gone, g_unstick_on, g_down, g_lost;
