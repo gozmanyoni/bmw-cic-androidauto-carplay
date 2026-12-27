@@ -2121,6 +2121,8 @@ static void *worker(void *arg)
     if (cp_usb_qnx_dead() && cp_rtl_qnx_present())
         (void)cp_usb_qnx_forget_unplugged();
     wireless = !cp_usb_qnx_dead() && !cp_usb_qnx_apple_present() && cp_rtl_qnx_probe(400);
+    if (wireless)
+        cp_usb_qnx_hung_over();
     pthread_mutex_lock(&g_lock);
     g_wireless_mode = wireless;
     g_bt_peer[0] = '\0';

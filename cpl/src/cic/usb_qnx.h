@@ -32,11 +32,14 @@ int cp_usb_qnx_apple_present(void);
 int cp_usb_qnx_dead(void);
 /* The session has let go of its phone. If USB hung, the port goes off and on now, on a thread, not only in the next
  * cp_usb_qnx_open(), which waits for what is left of it. Until the phone is back (7 s at most after the power) it counts
- * as attached and the link as dead, and its return is not told to the watch: nobody plugged it in. */
+ * as attached and the link as dead, and its return is not told to the watch: nobody plugged it in. All that ends when
+ * the port stays empty with its power on: then the phone was unplugged. */
 void cp_usb_qnx_closed(void);
 /* 1 if the last session ended as cp_usb_qnx_dead() says, also once that switching has brought the phone back. Until the
- * next cp_usb_qnx_open(). */
+ * next cp_usb_qnx_open(), until the phone is unplugged, 30 s at most. */
 int cp_usb_qnx_hung(void);
+/* A session without the cable starts: how the last one ended says nothing about its end. */
+void cp_usb_qnx_hung_over(void);
 /* A step of the recovery after a hang, if there is one going on: with the first picture its log line comes. */
 void cp_usb_qnx_mark(enum usb_rec_step step);
 /* For a caller that found another device (the wireless dongle) listed by io-usb while cp_usb_qnx_dead(). When the port
