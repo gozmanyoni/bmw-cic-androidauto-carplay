@@ -1975,6 +1975,8 @@ static void *worker(void *arg)
     /* A hung USB (the cable's session ended that way) is put right by the wired open, never by the wireless one. */
     wireless = !cp_usb_qnx_dead() && !(cp_usb_qnx_hung() && cp_usb_qnx_plugged()) &&
                !cp_usb_qnx_apple_present() && cp_rtl_qnx_probe(400);
+    if (wireless)
+        cp_usb_qnx_hung_over();
     pthread_mutex_lock(&g_lock);
     g_wireless_mode = wireless;
     g_transport = wireless ? 2 : 1;

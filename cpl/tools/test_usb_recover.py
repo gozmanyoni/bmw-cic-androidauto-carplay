@@ -19,7 +19,7 @@ def take(start):
 defs = "\n".join(re.search(rf"^#define {n}\b.*$", src, re.M).group(0) for n in (
     "PORT_OFF_MS", "PORT_BACK_MS", "PORT_OFF_LONG_MS", "PORT_BACK_LONG_MS", "MAX_INST", "REC_LATE_MS", "STALL_MS", "STALL_ERR_MS",
     "UNSTICK_REMOVED_MS", "REC_TEXT", "QUICK_LEAVE_MS", "QUICK_BACK_MS", "QUICK_MODE_MS", "QUICK_BUSY_MS", "QUICK_HOLD_MS", "QUICK_TICK_MS",
-    "QUICK_MOVE_MS", "UNSTICK_MOVE_MS", "UNSTICK_MAX", "UNSTICK_AGAIN_MS", "UNSTICK_BOTH_MS"))
+    "QUICK_MOVE_MS", "WATCH_MS", "WATCH_EMPTY_MS", "WATCH_TICK_MS", "UNSTICK_MOVE_MS", "UNSTICK_MAX", "UNSTICK_AGAIN_MS", "UNSTICK_BOTH_MS"))
 head = r"""
 #undef NDEBUG
 #include <assert.h>
@@ -61,7 +61,14 @@ static unsigned g_quick_removals, g_changes;
 static struct usb_rec g_rec;
 static void (*g_arrived)(void *);
 static void *g_arrived_user;
+static unsigned g_watch_id;
 static int64_t now_ms(void) { return g_now; }
+#define WATCH_TICK_MS 250
+enum { CLOSED_WATCH, CLOSED_PORT, CLOSED_QUICK };
+/* closed_main()'s watch of the port, beside the rest */
+static int w_on; static unsigned w_id; static int64_t w_since, w_empty;
+static int watch_step(unsigned id, int64_t since, int64_t *empty);
+static void watch_port(unsigned id) { w_on = 1; w_id = id; w_since = g_now; w_empty = 0; }
 
 /* The phone on its port: what io-usb lists, when that changes, whether this process is connected to it. */
 static int connected, listed, plugged, n_cycle, n_restart, n_arrived, late_ms, sick;
@@ -76,6 +83,7 @@ static void sleep_ms(int ms)
 {
     int64_t end = g_now + ms;
     for (; g_now < end; g_now++) {
+        if (w_on == 1 && g_now % WATCH_TICK_MS == 0) { w_on = 2; w_on = watch_step(w_id, w_since, &w_empty); }  /* 2: it sleeps itself */
         if (want_at && g_now >= want_at) { want_at = 0; g_quick_want = 1; }
         usbd_device_instance_t d = phone(listed_cfg);
         if (gone_at && g_now >= gone_at) { gone_at = 0; if (listed && connected) on_remove(NULL, &d); listed = 0; }
@@ -154,7 +162,7 @@ static struct qdev q;
 static void hang(int watch)
 {
     memset(&g_rec, 0, sizeof g_rec);
-    g_line[0] = 0;
+    g_line[0] = 0; w_on = 0;
     g_now = 10000; connected = watch; listed = plugged = 1; listed_cfg = 6; gone_at = back_at = 0;
     n_cycle = n_restart = n_arrived = late_ms = sick = 0;
     g_inst[0] = phone(6); g_ninst = watch; g_early = EARLY_NONE; g_quick = QUICK_NONE; want_at = ncm = held = busy_until = mute = no_return = n_asked = 0; g_unrecovered = g_hung_gone = g_lost = 0;
@@ -240,6 +248,46 @@ int main(void)
         assert(!cp_usb_qnx_apple_present());
         if (w) { assert(!cp_usb_qnx_dead()); back_at = g_now + 1; sleep_ms(5); assert(n_arrived == 1); }
 
+        /* nothing reconnects, and something else is on the port at the next open: its power stays on */
+        hang(w); g_open = NULL;
+        cp_usb_qnx_closed(); back_at = 0; plugged = 0; sleep_ms(3500);
+        assert(!w_on && g_early == EARLY_NONE && !cp_usb_qnx_hung() && !cp_usb_qnx_apple_present());
+        plugged = 1; step = TRIED_NONE;
+        assert(reopen(&step) == 0 && n_cycle == 1 && !n_restart);
+
+        /* plugged in again within the 7 s: a plug-in */
+        hang(w); g_open = NULL;
+        cp_usb_qnx_closed(); back_at = 0; plugged = 0; sleep_ms(2600);
+        if (w) { plugged = 1; back_at = g_now + 1; sleep_ms(5); assert(n_arrived == 1); }
+
+        /* the port reads empty for 1.5 s with the phone plugged in: not unplugged */
+        hang(w); g_open = NULL;
+        cp_usb_qnx_closed(); plugged = 0; sleep_ms(1500); plugged = 1; sleep_ms(500);
+        assert(w_on && g_early == EARLY_ON && cp_usb_qnx_hung() == 1);
+        step = TRIED_NONE;
+        assert(reopen(&step) == 0 && n_cycle == 1 && has_new() && !n_arrived);
+
+        /* back, and unplugged later; back, and left there; back, and a wireless session starts */
+        hang(w); g_open = NULL; cp_usb_qnx_closed(); sleep_ms(9000); assert(cp_usb_qnx_hung());
+        plugged = 0; gone_at = g_now; sleep_ms(3000); assert(!cp_usb_qnx_hung() && !w_on);
+        if (w) {
+            hang(w); g_open = NULL; cp_usb_qnx_closed(); sleep_ms(WATCH_MS + 1000); assert(!cp_usb_qnx_hung() && !w_on);
+            hang(w); g_open = NULL; cp_usb_qnx_closed(); sleep_ms(9000); assert(cp_usb_qnx_hung() == 2);
+            cp_usb_qnx_hung_over(); assert(!cp_usb_qnx_hung()); sleep_ms(500); assert(!w_on);
+        }
+
+        /* plugged in but not back, and Connect only after 20 s: the longer switching still comes */
+        hang(w); g_open = NULL; sick = 1; cp_usb_qnx_closed(); sleep_ms(20000); assert(w_on);
+        step = TRIED_NONE;
+        assert(reopen(&step) == 0 && has_new() && n_cycle == 2 && !n_restart);
+
+        /* removed at the hang and nothing to switch: only watched; a new session's hang is not the old watch's business */
+        hang(w); g_open = NULL; g_dead = 0; g_hung_gone = 1; cp_usb_qnx_closed();
+        assert(!n_cycle && w_on && cp_usb_qnx_hung() == 2);
+        g_open = &q; sleep_ms(WATCH_TICK_MS + 1); assert(!w_on && g_hung_gone);
+        hang(w); g_open = NULL; g_dead = 0; g_hung_gone = 1; cp_usb_qnx_closed(); plugged = 0; sleep_ms(2600);
+        assert(!cp_usb_qnx_hung() && !w_on);
+
         /* no hang: nothing is switched */
         hang(w); g_open = NULL; g_dead = 0;
         cp_usb_qnx_closed();
@@ -263,6 +311,10 @@ int main(void)
         /* nobody asks: let go after a while */
         quick(w, 1, 1, 2, 100000); cp_usb_qnx_closed();
         assert(!held && g_quick == QUICK_NONE && g_now < 13300 + QUICK_HOLD_MS + 100 && !n_cycle);
+
+        /* unplugged while it is held, or after that: the hang is over */
+        quick(w, 1, 1, 2, 100000); cp_usb_qnx_closed(); assert(w_on && cp_usb_qnx_hung() == 2);
+        plugged = 0; gone_at = g_now; sleep_ms(2600); assert(!w_on && !cp_usb_qnx_hung() && !cp_usb_qnx_apple_present());
 
         /* BMW's own client has it for a while; or for long: the next session's to see to */
         quick(w, 1, 1, 2, 4000); busy_until = 12500; cp_usb_qnx_closed();
@@ -349,7 +401,7 @@ funcs = [r"^static int same_dev\(", r"^static int quick_on\(", r"^static int ear
          r"^static void rec_late\(", r"^static void on_insert\(", r"^static int stalled_ms\(", r"^static void on_remove\(",
          r"^static int still_dead\(", r"^static int still_unrecovered\(", r"^static int phone_back\(", r"^static int switch_port\(",
          r"^static int port_back\(", r"^static int cycle_port\(", r"^static int table_has\(", r"^static int pick_phone\(", r"^static int quick_look\(",
-         r"^static struct qdev \*quick_phone\(", r"^static void \*early_main\(", r"^static void \*quick_main\(", r"^void cp_usb_qnx_closed\("]
+         r"^static struct qdev \*quick_phone\(", r"^static void \*early_main\(", r"^static void \*quick_main\(", r"^static int watch_step\(", r"^static void \*closed_main\(", r"^void cp_usb_qnx_closed\(", r"^void cp_usb_qnx_hung_over\("]
 code = head + defs + "\n" + "\n".join(map(take, funcs))
 code += re.search(r"^enum \{ TRIED_NONE.*$", src, re.M).group(0) + "\n" + take(r"^static int recover_usb\(")
 code += "\n".join(map(take, [r"^int cp_usb_qnx_dead\(", r"^int cp_usb_qnx_hung\(", r"^int cp_usb_qnx_apple_present\("]))

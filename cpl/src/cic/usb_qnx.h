@@ -40,8 +40,11 @@ void cp_usb_qnx_closed(void);
 void cp_usb_qnx_mark(enum usb_rec_step step);
 /* How USB hung in the last session, 0 if not: 1 = cp_usb_qnx_dead(), 2 = and the phone was reported removed then, at the
  * hang or within 10 s of the attempt to get the controller going. 3 = the quick recovery is at work or holds the phone
- * ready; it becomes 1 if that gives up. Until the next cp_usb_qnx_open(). */
+ * ready; it becomes 1 if that gives up. Until the next cp_usb_qnx_open(), until the phone is unplugged (the port
+ * empty for 2 s with its power on); 2 for some 30 s at most. */
 int cp_usb_qnx_hung(void);
+/* A session without the cable starts: how the last one ended says nothing about its end. */
+void cp_usb_qnx_hung_over(void);
 /* Is anything on a USB port, by the controllers' registers, whether io-usb lists it or not? Also 1 if not known. */
 int cp_usb_qnx_plugged(void);
 /* Not 0 if that did not help in the last cp_usb_qnx_open(). 1: io-usb is down, or cannot be reached, probably until the
