@@ -10,7 +10,7 @@ used with the iDrive controller and the car's own speakers. No extra screen or v
 
 This fork works mainly on CarPlay: a smoother full-screen picture, recovery when USB stops, and settings on the CIC's screen.
 
-**Current CarPlay version: 2026.12.27.4** ([what changed](cpl/CHANGELOG.md)). It reconnects sooner after a USB hang and has a guard against restart loops. A test build with
+**Current CarPlay version: 2026.12.27.5** ([what changed](cpl/CHANGELOG.md)). It reconnects sooner after a USB hang and has a guard against restart loops. A test build with
 the same USB code ran in one car for about a minute of pictures, with one USB hang: CarPlay was back by itself after 9.9 seconds. See [Tested on](#tested-on).
 
 > [!CAUTION]

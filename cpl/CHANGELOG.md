@@ -2,6 +2,14 @@
 
 A version is the date of the build, plus a number when there is more than one build that day.
 
+## 2026.12.27.5
+
+- **USB: an iPhone unplugged after a hang is noticed.** The port is watched for up to 30 s after a hang; empty for 2 s, the iPhone was
+  unplugged and the hang is over. Not tested in a car. Until now:
+  - the next Connect could switch off the power of whatever was plugged in instead;
+  - after a change to the Wi-Fi dongle, the next Connect still tried the cable;
+  - Auto-open missed an iPhone that was plugged in again within about 7 s.
+
 ## 2026.12.27.4
 
 - **USB: a quick recovery after a hang**, meant to bring the picture back in about 9 to 10 s instead of 13 to 17. In the one hang in a car so

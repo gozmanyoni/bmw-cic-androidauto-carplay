@@ -117,6 +117,12 @@
 #define QUICK_TICK_MS 25
 /* How long a write whose controller runs again after a light reset is watched: its phone does not answer any more. */
 #define QUICK_MOVE_MS 400
+/* After a hang and what follows it (closed_main) the port is watched this long, as long as the plugin tries to connect again
+ * (CPL_USB_AGAIN_GIVE_UP_MS). Empty with its power on for WATCH_EMPTY_MS: the phone was unplugged. Not at once: with a
+ * phone plugged in it has read empty right after the power came back, too. */
+#define WATCH_MS 30000
+#define WATCH_EMPTY_MS 2000
+#define WATCH_TICK_MS 250
 /* A Connect that comes later than this after a hang is no recovery any more: no "USB recovery" line. */
 #define REC_LATE_MS 60000
 #define REC_TEXT 480
@@ -194,8 +200,9 @@ static unsigned g_unstick_n;
 static int64_t g_unstick_at;                /* under g_mx: when the last attempt on the controller began, 0: none, or
                                              * its outcome is told */
 /* The phone was reported removed at a hang or just after it: g_dead is 0 then, yet the session ended by the hang, not
- * by somebody's hand. Until the next open. */
+ * by somebody's hand. Until the next open or watch_step(). */
 static volatile int g_hung_gone;
+static unsigned g_watch_id;                 /* under g_mx: closed_main()'s last thread */
 static void (*g_restart_hook)(int up);
 /* cp_usb_qnx_closed()'s switching of the port, under g_mx: EARLY_RUNS while the power is off, then EARLY_ON, since
  * g_early_on, until the phone is listed again or an open has looked. What on_remove() and on_insert() had counted before
@@ -975,6 +982,64 @@ static void *early_main(void *arg)
 
 static void *quick_main(void *arg);
 
+/* One look at the port after a hang. since: when the watch began, empty: since when the port is empty, 0 = it is not. When
+ * the phone was unplugged, and at the latest after WATCH_MS, the hang is over: a replug counts as one, the next open leaves
+ * whatever else is on the port alone and may be a wireless one, and a later session's end is no hang. 0 = nothing left to
+ * watch. */
+static int watch_step(unsigned id, int64_t since, int64_t *empty)
+{
+    int64_t now = now_ms();
+    int nothing = nothing_plugged_in(), over, dead;
+    if (!nothing)
+        *empty = 0;
+    else if (!*empty)
+        *empty = now;
+    pthread_mutex_lock(&g_mx);
+    if (id != g_watch_id || g_open || g_early == EARLY_RUNS || quick_on() ||
+        (g_early == EARLY_NONE && !g_hung_gone && !g_dead)) {
+        pthread_mutex_unlock(&g_mx);
+        return 0;                        /* settled, or another session has the phone */
+    }
+    nothing = nothing && now - *empty >= WATCH_EMPTY_MS;
+    over = nothing || now - since >= WATCH_MS;
+    if (over) {
+        g_early = EARLY_NONE;
+        g_hung_gone = 0;
+    }
+    if (nothing)
+        g_unrecovered = 0;               /* else whatever is on the port at the next open loses its power */
+    dead = g_dead;
+    pthread_mutex_unlock(&g_mx);
+    if (nothing) {
+        if (dead && conn_get() == 0) {   /* nobody may have been connected to io-usb as it left */
+            (void)still_dead();
+            conn_put();
+        }
+        LOGI(TAG, "the iPhone was unplugged after the USB hang%s", g_dead ? ", but io-usb still lists it" : "");
+    }
+    return !over;
+}
+
+static void watch_port(unsigned id)
+{
+    int64_t since = now_ms(), empty = 0;
+    while (watch_step(id, since, &empty))
+        sleep_ms(WATCH_TICK_MS);
+}
+
+/* cp_usb_qnx_closed()'s thread. arg: the watch's number * 4, and what comes before it. */
+enum { CLOSED_WATCH, CLOSED_PORT, CLOSED_QUICK };
+static void *closed_main(void *arg)
+{
+    unsigned what = (unsigned)(uintptr_t)arg;
+    if (what % 4 == CLOSED_QUICK)
+        quick_main(NULL);
+    else if (what % 4 == CLOSED_PORT)
+        early_main(NULL);
+    watch_port(what / 4);
+    return NULL;
+}
+
 /* The phone needs about 4.6 s from the port's power on until io-usb lists it. So the port is switched as soon as the hung
  * session has let go of the phone, on a thread of its own, while the session and its picture are still being closed; not
  * before that, as nothing may be attached then and the OHCIs have to be back at work. */
@@ -982,7 +1047,8 @@ void cp_usb_qnx_closed(void)
 {
     pthread_attr_t a;
     pthread_t t;
-    int go, quick;
+    int go, quick, watch;
+    unsigned what;
     pthread_mutex_lock(&g_mx);
     /* Not for a session that went on after all, and ends well much later. */
     quick = g_quick == QUICK_RESET && !g_open && g_early != EARLY_RUNS &&
@@ -994,13 +1060,18 @@ void cp_usb_qnx_closed(void)
         g_quick_want = 0;
     if (g_quick != QUICK_RUNS && g_quick != QUICK_HOLDS)
         g_quick = quick ? QUICK_RUNS : QUICK_NONE;
+    /* Removed at the hang: it comes back by itself, only the watch is needed. */
+    watch = !go && !quick && g_hung_gone && !g_open && g_early != EARLY_RUNS && !quick_on();
+    if (go || quick || watch)
+        g_watch_id++;
+    what = g_watch_id * 4 + (quick ? CLOSED_QUICK : go ? CLOSED_PORT : CLOSED_WATCH);
     pthread_mutex_unlock(&g_mx);
     cp_usb_qnx_mark(USB_REC_LET_GO);
-    if (!go && !quick)
+    if (!go && !quick && !watch)
         return;
     pthread_attr_init(&a);
     pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
-    if (pthread_create(&t, &a, quick ? quick_main : early_main, NULL) != 0)
+    if (pthread_create(&t, &a, closed_main, (void *)(uintptr_t)what) != 0 && !watch)
         g_early = g_quick = EARLY_NONE;
     pthread_attr_destroy(&a);
 }
@@ -3171,6 +3242,15 @@ int cp_usb_qnx_hung(void)
     return quick ? 3 : cp_usb_qnx_dead() ? 1 : g_hung_gone ? 2 : 0;
 }
 
+void cp_usb_qnx_hung_over(void)
+{
+    pthread_mutex_lock(&g_mx);
+    g_hung_gone = 0;
+    if (g_early == EARLY_ON)
+        g_early = EARLY_NONE;
+    pthread_mutex_unlock(&g_mx);
+}
+
 int cp_usb_qnx_plugged(void)
 {
     return !nothing_plugged_in();
@@ -3247,6 +3327,10 @@ int cp_usb_qnx_dead(void)
 int cp_usb_qnx_hung(void)
 {
     return 0;
+}
+
+void cp_usb_qnx_hung_over(void)
+{
 }
 
 int cp_usb_qnx_plugged(void)
