@@ -2,10 +2,10 @@
 
 A version is the date of the build, plus a number when there is more than one build that day.
 
-## 2026.12.27.2
+## 2026.12.27.4
 
-- **USB: a quick recovery after a hang**, meant to bring the picture back in about 9 to 10 s instead of 13 to 17. **Not tried in a car yet.** The
-  hangs themselves are as before.
+- **USB: a quick recovery after a hang**, meant to bring the picture back in about 9 to 10 s instead of 13 to 17. In the one hang in a car so
+  far it took 9.9 s. The hangs themselves are as before.
   - The stopped controller is reset at once. Until now BMW's driver did that itself, but only after waiting 3 s for the iPhone's first
     answer. The iPhone should then come back without its port's power being switched, about 1 s later.
   - The change to the iPhone's CarPlay mode is made while the old session is still closing, and the next Connect starts as soon as the old
