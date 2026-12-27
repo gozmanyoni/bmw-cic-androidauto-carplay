@@ -10,8 +10,8 @@ used with the iDrive controller and the car's own speakers. No extra screen or v
 
 This fork works mainly on CarPlay: a smoother full-screen picture, recovery when USB stops, and settings on the CIC's screen.
 
-**Current CarPlay version: 2026.12.26.14** ([what changed](cpl/CHANGELOG.md)). It reconnects sooner after a USB hang and has a guard against restart loops. It ran in one car
-for about 70 seconds of pictures, with one USB hang: CarPlay was back by itself after 13.4 seconds. See [Tested on](#tested-on).
+**Current CarPlay version: 2026.12.27.4** ([what changed](cpl/CHANGELOG.md)). It reconnects sooner after a USB hang and has a guard against restart loops. A test build with
+the same USB code ran in one car for about a minute of pictures, with one USB hang: CarPlay was back by itself after 9.9 seconds. See [Tested on](#tested-on).
 
 > [!CAUTION]
 > **Unofficial software for a car's head unit, with no warranty and no guarantee of any kind.** It may not work, it may stop working, and it can
@@ -95,6 +95,7 @@ This fork has been tested on **one unit**, with an iPhone. All sessions with log
 
 | Build | Picture | Result in the car |
 |---|---|---|
+| 2026.12.27.3 (test build: 2026.12.27.4 with newly scheduled loops in the DSP decoder) | Sharp, 25 offered | 2 sessions, 56 seconds of pictures: 22 pictures a second, no decode errors; 1 USB hang, CarPlay was back by itself after 9.9 seconds with the quick recovery. The second session ended when the iPhone was unplugged. |
 | **2026.12.26.14** | Balanced, 40 offered | One session, about 70 seconds of pictures: 1 USB hang, CarPlay was back by itself after 13.4 seconds; no crash of the CIC's interface; the loop guard did not get in the way. Its switching off has been tried only in an emulator. |
 | **2026.12.26.11** | Balanced, 40 offered | 2 sessions, 1.6 minutes of pictures with the one DSP decoder for every CIC: 33 to 37 pictures a second for most of it, no decode errors, no crash; 1 USB hang, CarPlay was back after about 23 seconds |
 | **2026.12.25.2** | Balanced | 2 sessions, 2.4 minutes, new Settings menu: 26 to 29 pictures a second in motion, 0 USB hangs |
@@ -105,7 +106,7 @@ This fork has been tested on **one unit**, with an iPhone. All sessions with log
 
 **Not proven yet:**
 
-- A cure for the USB hangs: they still happen, once in the 1.6 minutes of 2026.12.26.11 and once in the 70 seconds of 2026.12.26.14. Both times CarPlay came back by itself.
+- A cure for the USB hangs: they still happen, once in the 1.6 minutes of 2026.12.26.11, once in the 70 seconds of 2026.12.26.14 and once in the 56 seconds of 2026.12.27.3. Each time CarPlay came back by itself.
 - Sharp for longer than a few seconds, and Smooth at 30 pictures a second.
 - That the first button reads Open while connected. Opening CarPlay again in a running session worked; the logs do not record the label.
 - The fallback to a small picture: tried on a computer only, the car has not needed it.

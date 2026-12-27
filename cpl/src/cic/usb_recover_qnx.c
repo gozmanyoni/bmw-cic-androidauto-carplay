@@ -3,9 +3,10 @@
  * In the hang no transfer completes while io-usb's threads are all idle and the EHCI controller runs without an
  * error: io-usb waits for completions that never come.
  *
- * First, within the session, the controller alone (cp_ehci_fast_unwedge). For the rest of this the session has ended.
+ * First, within the session, the controller alone (cp_ehci_fast_unwedge). For the rest of this the session has ended. A light
+ * reset there is most often all that is needed: the phone then comes back by itself (quick_main() in usb_qnx.c).
  *
- * Then the port's power, off and on (cp_ehci_port_cycle): io-usb's port thread polls the ports every 100 ms and
+ * If not, the port's power, off and on (cp_ehci_port_cycle): io-usb's port thread polls the ports every 100 ms and
  * takes a connect change as an unplug and a replug. usbd_reset_device() would be no more than that and waits for
  * io-usb. If that does not help, once more for longer. Only starting io-usb resets the whole controller
  * (devu-ehci.so's EHCI_GResetHC, called by ehci_controller_init), so that comes last.
@@ -775,7 +776,7 @@ void cp_ehci_log_queues(int quick)
  *
  * The controller stands still in a queue of the async list, that queue's transfer active, no error bit set, while it
  * goes on sending SOFs. The queues are in memory and in order: what has to go is the state inside the controller. Three
- * ways, all while io-usb runs and the phone stays connected; by itself only the first is tried (FAST_LAST):
+ * ways, all while io-usb runs and the phone stays connected; by itself only the first is tried, and (c) for the quick recovery:
  *
  * (a) The async schedule off (ASE, then ASS follows), its list pointer set to the list's head, and on. SOFs go on.
  * (b) The controller halted and started (RUN, HCHalted), its registers given back.
@@ -938,12 +939,14 @@ void cp_ohci_rest(int rest)
 
 /* What to do in the section, in this order from call to call. */
 enum { FAST_LIST = 1, FAST_HALT = 2, FAST_LIGHT = 4, FAST_FINISH = 8 };
-/* The last step taken by itself. In the cars none of the steps ever made data move again (7 hangs), and the phone was
- * gone about 0.1 s after them: after the first one the session ends, for the quickest way to a new one. The others stay
- * as the first step's own way out, when the schedule does not go off. */
-#ifndef FAST_LAST
-#define FAST_LAST FAST_LIST
-#endif
+/* In the cars none of the steps ever made data move again, and the first one (the list off and on) never did anything. A
+ * light reset got the controller itself going 5 times out of 5 (CPLOGS_OLD2/9, 25 December 2026): the phone's transfers
+ * ended with "no answer", it was reported removed 30 to 80 ms later and listed again about 1 s after that. Without it that
+ * takes 4 to 5 s, whatever is done to the port: BMW's driver gives the phone's first control transfer to the controller that
+ * stands still, waits some 3 s for it and only then does the same reset (EHCI_WaitEndControl, ehci_controller_light_reset).
+ * So with reset the light reset follows the first step. Halted and started is left out: once out of twice it stopped again.
+ * It stays the first step's own way out, when the schedule does not go off. */
+static unsigned g_reset_ports;           /* the ports that had something on them at the last light reset, bits */
 
 struct fast {
     volatile uint32_t *r, *token;        /* the registers, and the token of the queue it stands in */
@@ -1278,8 +1281,9 @@ static void fast_log(const struct fast *f, const struct watch *w)
                w->taken >= 0 ? "it runs again, no data yet" : "STILL STUCK", w->port, w->ms, w->reads, port);
 }
 
-int cp_ehci_fast_unwedge(int (*moved)(void *user), void *user)
+int cp_ehci_fast_unwedge(int reset, int (*moved)(void *user), void *user)
 {
+    const int last = reset ? FAST_LIGHT : FAST_LIST;
     struct fast f;
     struct watch w;
     volatile uint32_t *page = NULL;
@@ -1308,7 +1312,8 @@ int cp_ehci_fast_unwedge(int (*moved)(void *user), void *user)
         cp_hangrec(CP_LOG_WARN, TAG, "EHCI: left alone, its list has no head");
         goto out;
     }
-    for (step = FAST_LIST; step <= FAST_LAST; step <<= 1) {
+    g_reset_ports = 0;
+    for (step = FAST_LIST; step <= last; step = FAST_LIGHT) {
         int m = moved ? moved(user) : 0;
         if (m) {
             cp_hangrec(CP_LOG_WARN, TAG, "EHCI: no %sstep, %s", rc < 0 ? "" : "further ",
@@ -1332,11 +1337,14 @@ int cp_ehci_fast_unwedge(int (*moved)(void *user), void *user)
         munmap_device_memory((void *)page, 0x1000);
         fast_watch(&f, qh, td, moved, user, &w);
         fast_log(&f, &w);
+        if (f.did & FAST_LIGHT)
+            for (i = 0; i < (int)f.ports; i++)
+                g_reset_ports |= (f.port0[i] & PORT_CONNECTED) << i;
         if (w.taken >= 0 || w.moved > 0)
             rc = 1;                      /* also if nothing was done here: then something else got it going */
         else if (!f.refused)
             rc = 0;
-        if (w.moved || f.refused || (f.did & FAST_LIGHT))
+        if (w.moved || f.refused || (f.did & FAST_LIGHT) || step == FAST_LIGHT)
             break;
         if (rc == 1) {                   /* it took that one up, but no data came: has it stopped again? Whatever stuck_early()
                                           * finds this does, too, and also a stop before a bulk IN has got anything */
@@ -1345,8 +1353,6 @@ int cp_ehci_fast_unwedge(int (*moved)(void *user), void *user)
             cp_hangrec(CP_LOG_WARN, TAG, "EHCI: it has stopped again");
             rc = 0;
         }
-        if (f.did & FAST_HALT)
-            step = FAST_HALT;            /* the first step went on to it */
     }
 out:
     ehci_close(f.r, pci);
@@ -1402,6 +1408,14 @@ int cp_ehci_port_cycle(int off_ms)
             cut |= 1u << i;
         }
     }
+    for (i = 0; !cut && i < ehci_ports(r); i++)
+        if (g_reset_ports & 1u << i) {
+            uint32_t v = r[op + PORTSC + i];
+            LOGW(TAG, "EHCI port %u: nothing on it since the light reset (%08x), switched all the same", i, (unsigned)v);
+            r[op + PORTSC + i] = v & ~(PORT_CHANGES | PORT_POWER | PORT_OWNER);
+            cut |= 1u << i;
+        }
+    g_reset_ports = 0;
     if (!cut)
         LOGW(TAG, "EHCI: nothing connected to switch off");
     else
@@ -1678,8 +1692,9 @@ void cp_ehci_log_queues(int quick)
     (void)quick;
 }
 
-int cp_ehci_fast_unwedge(int (*moved)(void *user), void *user)
+int cp_ehci_fast_unwedge(int reset, int (*moved)(void *user), void *user)
 {
+    (void)reset;
     (void)moved;
     (void)user;
     return -1;

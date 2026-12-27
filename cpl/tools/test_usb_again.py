@@ -40,6 +40,9 @@ int main(void)
     assert(cpl_usb_again_go(2, 4999, 1000, 1) == 0 && cpl_usb_again_go(2, 5000, 1000, 1) == 1);
     assert( cpl_usb_again_go(2, 9000, -1, 0) == 0);
     assert(cpl_usb_again_go(1, 30001, 5000, 0) == -1 && cpl_usb_again_go(2, 30001, 5000, 0) == -1);
+    /* the quick recovery: as soon as the display is closed */
+    assert(cpl_usb_again_go(3, 499, -1, 0) == 0 && cpl_usb_again_go(3, 500, -1, 0) == 1 && cpl_usb_again_go(3, 4999, -1, 1) == 0);
+    assert(cpl_usb_again_go(3, 30001, -1, 0) == -1);
     return 0;
 }
 """

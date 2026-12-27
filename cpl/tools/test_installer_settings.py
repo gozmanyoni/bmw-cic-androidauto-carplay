@@ -95,6 +95,12 @@ with tempfile.TemporaryDirectory() as tmp:
     install(car, usb)
     assert (car / "nosvs.on").exists() and not (car / "usbfs.on").exists()
     (stick / "nosvs.on").unlink()
+    (stick / "quickrec.off").write_text("")
+    install(car, usb)
+    assert (car / "quickrec.off").exists()
+    (stick / "quickrec.off").unlink()
+    install(car, usb)
+    assert not (car / "quickrec.off").exists()
 
     # the test car: what the takeover needs stays for CarPlay, and the buttons
     for name, text in (("maxfps.txt", "25\n"), ("drive.txt", "1\n"), ("name.txt", "BMW\n"), ("buttons.txt", "own\n"), ("res.txt", "800x320@30\n")):
