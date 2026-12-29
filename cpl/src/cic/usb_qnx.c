@@ -172,6 +172,9 @@ static int g_down;                          /* io-usb was ended and not started 
 enum { EARLY_NONE, EARLY_RUNS, EARLY_ON };
 static int g_early;
 static int64_t g_early_on;
+/* under g_mx: the port stayed empty after that, so the phone counts as unplugged. It may only have been slow: its next insert
+ * within PORT_BACK_MS of g_early_on is no plug-in. */
+static int g_early_slow;
 static int g_hung;                          /* under g_mx: that switching was for the last session. Until the next open or early_step() */
 static pthread_mutex_t g_rec_lock = PTHREAD_MUTEX_INITIALIZER;
 static struct usb_rec g_rec;                /* under g_rec_lock: the recovery going on, for its log line */
@@ -259,7 +262,9 @@ static void on_insert(struct usbd_connection *c, usbd_device_instance_t *in)
             fresh = 0;
     if (g_ninst < MAX_INST)
         g_inst[g_ninst++] = *in;
-    own = early_away();
+    own = early_away() || (g_early_slow && now_ms() - g_early_on < PORT_BACK_MS);
+    if (fresh)
+        g_early_slow = 0;
     /* Back from cp_usb_qnx_closed()'s switching. One listed as it hung is from before, its removal still to come. */
     if (fresh && g_early == EARLY_ON && in->path == g_dead_inst.path && (!g_dead || in->config != g_dead_inst.config)) {
         g_early = EARLY_NONE;
@@ -696,8 +701,9 @@ static int cycle_port(int full, int (*cancelled)(void))
 }
 
 /* One look at the port that was switched on again at on. empty: since when it is empty, 0 = it is not. When the phone was
- * unplugged, and at the latest after EARLY_WATCH_MS, the hang is over: a replug counts as one, whatever else is on the port
- * at the next open keeps its power, and a later session's end is no hang. 0 = nothing left to watch. */
+ * unplugged, and at the latest after EARLY_WATCH_MS, the hang is over: a replug counts as one (but see g_early_slow),
+ * whatever else is on the port at the next open keeps its power, and a later session's end is no hang. 0 = nothing left to
+ * watch. */
 static int early_step(int64_t on, int64_t *empty)
 {
     int64_t now = now_ms();
@@ -713,6 +719,7 @@ static int early_step(int64_t on, int64_t *empty)
     }
     over = (nothing && now - *empty >= EARLY_EMPTY_MS) || now - on >= EARLY_WATCH_MS;
     if (over) {
+        g_early_slow = nothing && g_early == EARLY_ON;
         g_early = EARLY_NONE;
         g_hung = 0;
     }
@@ -760,6 +767,7 @@ void cp_usb_qnx_closed(void)
     go = g_dead && !g_lost && !g_open && g_early != EARLY_RUNS;
     if (go) {
         g_early = EARLY_RUNS;
+        g_early_slow = 0;
         g_hung = 1;
     }
     pthread_mutex_unlock(&g_mx);
