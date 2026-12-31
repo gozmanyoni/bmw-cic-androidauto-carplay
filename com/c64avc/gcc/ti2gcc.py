@@ -27,6 +27,9 @@ if kernels:
 FUNC, DATA = {}, {}
 if os.path.basename(src) == 'c64avc_dec.c':
     FUNC['find_start_code'] = ['noipa']         # stays a function of its own, which sim/loops.cpp calls
+    text, n = re.subn(r'(extern int c64avc_setjmp\([^)]*\));', r'\1 __attribute__((returns_twice));', text)
+    if n != 1:
+        raise SystemExit(f'{src}: no declaration of c64avc_setjmp()')
 
 
 def pragma(m):
@@ -59,6 +62,8 @@ for name, attrs in FUNC.items():
 for name, attrs in DATA.items():
     # the declarator: name, its array bounds, then "," ";" or "="
     pat = re.compile(rf'^((?:static|const|volatile|uint|int|blob|[a-z]\w*)\b(?:[^;\n(]|__attribute__\(\([^;\n]*?\)\))*?\b{name}\b(?:\[[^\]]*\])*)(?=\s*[,;=])', re.M)
+    if not pat.search(text):
+        pat = re.compile(rf'^(\}} {name})(?=;)', re.M)      # struct { ... } name;
     if not pat.search(text):
         raise SystemExit(f'{src}: no definition of {name}')
     text = pat.sub(lambda m: m[1] + f' __attribute__(({", ".join(attrs)}))', text, count=1)

@@ -11,7 +11,7 @@ instructions are the same. The differences handled:
   [ B0]                      no blank inside a predicate
   _name                      ELF C symbols have no leading underscore (a local label that would clash keeps one)
   .sect ".s:sub" / .clink    .section .s.sub,"ax"
-  .asg / .if $isdefed / NAME .macro a, b    evaluated / expanded here
+  .asg / NAME .set n / .if $isdefed / NAME .macro a, b    evaluated / expanded here
   ADD .L1 A3,2,A4            TI swaps operands to fit the encoding; GNU as wants them in encoding order
   *A6(8)                     *+A6(8)
 """
@@ -145,6 +145,11 @@ def main():
             v = rename(m[1])
             out.append(f'        .section {m[2]}.{v},"aw",@nobits\n        .balign {m[4] or 1}\n{v}:\n        .space {m[3]}\n'
                        '        .previous')
+            continue
+        m = re.match(r'(\w+)\s+\.set\s+(\S+)$', s)
+        if m and not cur:
+            asg[m[1]] = m[2]
+            out.append('')
             continue
         m = re.match(r'(\w+)\s+\.macro\s*(.*)', s)
         if m:

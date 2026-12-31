@@ -59,6 +59,8 @@ renewed (`python3 kernels/glue.py FILE.c` prints it). TI's build is not affected
 ## What was tested
 
 On a PC, in the simulator, with blobs of this tree. TI's blob was built with cl6x 7.4.24 for comparison.
+The comparisons with TI's blob and the sizes are from before `milestone` of 30 December 2026 was merged; what was run again
+after it is [below](#after-the-merge).
 
 - All five images build, fit their memory, and pass `blob_patch.py` and the checks of `build.py`. The blob for 2363004 has
   1,085,600 bytes (TI: 1,085,728). The x86_64 and the arm64 container give the same bytes.
@@ -80,6 +82,12 @@ This compares two builds. It does not say how fast they are in the car.
 `hscale_row_y` (Wide mode) is the one difference from TI's blob: for 1280 to 720 the first pixel of a row is 137 in TI's blob and
 128 in GCC's and in the same C on the PC. TI's compiler seems to turn the clamp of a negative index in `one_ref` into
 an unsigned compare.
+
+<a id="after-the-merge"></a>**After the merge** of `milestone` of 30 December 2026: all five images build (2363004: 1,085,344 bytes). Six clips decode as
+in FFmpeg, three of them also with an interrupt about every 7 and every 97 cycles, and two clips on each of the other images.
+The two new error paths, on 2363004: when the row hook reports that the L2 code is lost, the call returns with
+an error and the pictures from the next I picture on are right; when a QDMA's end is never seen, the bounded wait
+gives up, counts it and the decoder goes on. `kernels/check.py` and `sim/loops.cpp`: no fault, no difference.
 
 **In a car**, on 26 December 2026, with DSP image 2363004: this tree's blob showed CarPlay for about 45 s at 1280x480, about
 23 pictures/s with the limit at 25. In the attempt before that there was no picture, as the decoder got no PPS; the cause is not

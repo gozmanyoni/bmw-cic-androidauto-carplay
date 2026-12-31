@@ -54,6 +54,8 @@ SECTIONS
     /* run address after the load copy and its zero terminator: blob_init clears .data and .bss before it copies */
     .data ALIGN(ADDR(.const) + SIZEOF(.const) + SIZEOF(.data) + 16, 128) : AT(ADDR(.const) + SIZEOF(.const)) { blob_bss_start = .; *(.data .data.* .fardata .fardata.* .neardata*) . = ALIGN(8); }
     .bss ALIGN(ADDR(.data) + SIZEOF(.data), 128) (NOLOAD) : { *(.bss .bss.* .far .far.* COMMON) blob_bss_end = .; } > BLOB
+    /* pcim's state: zero in the file, and outside what blob_init clears: the IPC hooks use it before that runs */
+    .pcimstate ALIGN(ADDR(.bss) + SIZEOF(.bss), 8) : AT(ADDR(.pcimstate)) { *(.pcimstate) . = ALIGN(8); } > BLOB
     c64hot_load = LOADADDR(.c64avc_hot);     c64hot_run = ADDR(.c64avc_hot);     c64hot_size = SIZEOF(.c64avc_hot);
     c64hot2_load = LOADADDR(.c64avc_hot2);   c64hot2_run = ADDR(.c64avc_hot2);   c64hot2_size = SIZEOF(.c64avc_hot2);
     c64l2c_load = LOADADDR(.c64avc_l2const); c64l2c_run = ADDR(.c64avc_l2const); c64l2c_size = SIZEOF(.c64avc_l2const);
