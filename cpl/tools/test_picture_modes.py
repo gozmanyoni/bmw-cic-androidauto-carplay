@@ -10,13 +10,14 @@ import os
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 HERE = ROOT / 'tools'
 
 CASES = [('hup',), ('vwait',), ('plan',), ('choice',), ('default',), ('stretch', '1'), ('stretch', '2'),
-         *((('small', m, why)) for m in '12' for why in '01234'), ('mirror',)]
+         *((('small', m, why)) for m in '12' for why in '01234'), ('mirror',), ('handler',)]
 
 
 def main():
@@ -29,25 +30,22 @@ def main():
             args = sys.argv[2:4] + [os.path.abspath(p) for p in sys.argv[4:]]
             raise SystemExit(subprocess.run([exe, 'render', *args], cwd=d).returncode)
 
-        def run(*case):
-            r = subprocess.run([exe, *case], cwd=d, capture_output=True, text=True)
+        def run(where, *case):             # each group of cases in a directory of its own: the CIC's disk and RAM
+            where.mkdir(exist_ok=True)
+            r = subprocess.run([exe, *case], cwd=where, capture_output=True, text=True)
             print(('ok    ' if r.returncode == 0 else 'FAILED') + ' ' + ' '.join(case), r.stdout.strip(), flush=True)
             return r.returncode == 0
 
-        def fresh():                       # a restart of the CIC: its RAM is gone, its disk is not
-            (Path(d) / 'quad.state').unlink(missing_ok=True)
+        def hang():                        # in this order, with restarts of the CIC: its RAM is gone, its disk is not
+            where, good = Path(d) / 'hang', []
+            for case in (('hang',), ('after_hang', '1'), ('after_hang', '2')):
+                (where / 'quad.state').unlink(missing_ok=True)
+                good.append(run(where, *case))
+            return all(good)
 
-        good = []
-        for case in CASES:
-            fresh()
-            (Path(d) / 'dsp.img').unlink(missing_ok=True)
-            good.append(run(*case))
-        fresh()
-        good.append(run('hang_early'))
-        (Path(d) / 'quad.mark').unlink(missing_ok=True)
-        for case in (('hang',), ('after_hang', '1'), ('after_hang', '2')):
-            fresh()
-            good.append(run(*case))
+        with ThreadPoolExecutor(8) as pool:
+            jobs = [pool.submit(hang)] + [pool.submit(run, Path(d) / '-'.join(c), *c) for c in CASES + [('hang_early',)]]
+            good = [j.result() for j in jobs]
     raise SystemExit(0 if all(good) else 1)
 
 

@@ -36,6 +36,7 @@ void cp_log(enum cp_log_level level, const char *tag, const char *fmt, ...)
 }
 void il_flip(uint64_t now, uint64_t arrival) { (void)now; (void)arrival; }
 int video_dsp_request_key_frame(enum key_frame_reason why) { (void)why; return 1; }
+int dsp_vring_reader_pid(const char *name, uint32_t *pid) { (void)name; *pid = 0; return 1; }     /* no cicaalive */
 
 /* ---------------- hup: the definition of hup.h in plain C ---------------- */
 static int lim(int v, int hi) { return v < 0 ? 0 : v > hi ? hi : v; }
@@ -234,6 +235,10 @@ static int gf_make(gf_handle *out, int w, int h, unsigned fmt, unsigned bpp)
     *out = &g_surf[i];
     return 0;
 }
+/* libgf takes a lock that all processes share: no call of it may come from a signal handler. */
+static __thread int g_in_handler;
+#define LIBGF CHECK(!g_in_handler)
+
 static int f_create(gf_handle *s, gf_handle d, int w, int h, unsigned f, void *p, unsigned fl) { (void)d; (void)p; (void)fl; return gf_make(s, w, h, f, 4); }
 static int f_create_layer(gf_handle *s, gf_handle *l, int n, int i, int w, int h, unsigned f, void *p, unsigned fl)
 {
@@ -252,7 +257,7 @@ static void f_info(gf_handle h, void *info)
     o->stride = s->stride;
     o->paddr_lo = VRAM_CPU + s->off;
 }
-static void f_free(gf_handle h) { ((struct surf *)h)->len = 0; }
+static void f_free(gf_handle h) { LIBGF; ((struct surf *)h)->len = 0; }
 /* The stretch's surfaces that are there. */
 static int quad_surfs(void)
 {
@@ -261,22 +266,23 @@ static int quad_surfs(void)
         n += g_surf[i].len && g_surf[i].fmt == Q_ARGB8888;
     return n;
 }
-static int f_zone(gf_handle d, int z) { (void)d; g_zone = z; return 0; }
-static int f_dev(gf_handle *d, const char *n, void *i) { (void)n; (void)i; *d = &g_zone; return 0; }
-static int f_mem(gf_handle d, void *i) { (void)d; (void)i; return 0; }
-static int f_mem2(gf_handle d, unsigned *i) { (void)d; (void)i; return 0; }
+static int f_zone(gf_handle d, int z) { LIBGF; (void)d; g_zone = z; return 0; }
+static int f_dev(gf_handle *d, const char *n, void *i) { LIBGF; (void)n; (void)i; *d = &g_zone; return 0; }
+static int f_mem(gf_handle d, void *i) { LIBGF; (void)d; (void)i; return 0; }
+static int f_mem2(gf_handle d, unsigned *i) { LIBGF; (void)d; (void)i; return 0; }
 static volatile uint32_t *f_map(uint64_t pa, uint32_t len) { (void)len; return vram + (pa - VRAM_CPU) / 4; }
-static int f_ctx(gf_handle *c) { *c = &g_ctx; return 0; }
-static int f_ctx_surf(gf_handle c, gf_handle s) { (void)c; (void)s; return 0; }
-static void f_ctx_int(gf_handle c, int v) { (void)c; (void)v; }
-static void f_color(gf_handle c, unsigned v) { (void)c; g_color = v; }
-static int f_begin(gf_handle c) { (void)c; return 0; }
-static void f_end(gf_handle c) { (void)c; }
+static int f_ctx(gf_handle *c) { LIBGF; *c = &g_ctx; return 0; }
+static int f_ctx_surf(gf_handle c, gf_handle s) { LIBGF; (void)c; (void)s; return 0; }
+static void f_ctx_int(gf_handle c, int v) { LIBGF; (void)c; (void)v; }
+static void f_color(gf_handle c, unsigned v) { LIBGF; (void)c; g_color = v; }
+static int f_begin(gf_handle c) { LIBGF; (void)c; return 0; }
+static void f_end(gf_handle c) { LIBGF; (void)c; }
 static int f_list(gf_handle c, struct l1q_list *l) { (void)c; l->base = g_list; l->count = &g_count; l->room = &g_room; return 0; }
 static void put(uint32_t w) { g_list[g_count++] = w; g_room--; }
 
 static int f_blit2(gf_handle c, gf_handle src, gf_handle dst, int x1, int y1, int x2, int y2, int dx, int dy)
 {
+    LIBGF;
     struct surf *s = src, *d = dst;
     (void)c; (void)dx; (void)dy;
     put(0xf101010cu);
@@ -289,6 +295,7 @@ static int f_blit2(gf_handle c, gf_handle src, gf_handle dst, int x1, int y1, in
 }
 static int f_rect(gf_handle c, int x1, int y1, int x2, int y2)
 {
+    LIBGF;
     (void)c; (void)x1;
     put(0xffff0000u);                            /* not a command of the chip's: the marker, in this test's own words */
     put((Q.src[0].da + (unsigned)y1 * L1Q_STRIDE) / 4);
@@ -309,6 +316,7 @@ static uint32_t half(uint32_t s, uint32_t d)
 
 static int f_flush(gf_handle c)
 {
+    LIBGF;
     int i = 0, blend = 0, alf = 0xff;
     unsigned x, y;
     (void)c;
@@ -350,14 +358,14 @@ static int f_flush(gf_handle c)
     return 0;
 }
 
-static void f_v4(gf_handle l, int a, int b, int c, int d) { (void)l; (void)a; (void)b; (void)c; (void)d; }
-static void f_v0(gf_handle l) { (void)l; }
-static void f_v1(gf_handle l, const void *a) { (void)l; (void)a; }
-static int f_attach(gf_handle *l, gf_handle d, int i, void *p) { (void)d; (void)i; (void)p; *l = &g_zone; return 0; }
-static int f_attach_u(gf_handle *l, gf_handle d, int i, unsigned p) { (void)d; (void)i; (void)p; *l = &g_zone; return 0; }
-static void f_bind(gf_handle a, gf_handle b) { (void)a; (void)b; }
-static int f_upd(gf_handle l, unsigned f) { (void)l; (void)f; return 0; }
-static int f_show(int *c, int n, int d) { (void)c; (void)n; (void)d; return 0; }
+static void f_v4(gf_handle l, int a, int b, int c, int d) { LIBGF; (void)l; (void)a; (void)b; (void)c; (void)d; }
+static void f_v0(gf_handle l) { LIBGF; (void)l; }
+static void f_v1(gf_handle l, const void *a) { LIBGF; (void)l; (void)a; }
+static int f_attach(gf_handle *l, gf_handle d, int i, void *p) { LIBGF; (void)d; (void)i; (void)p; *l = &g_zone; return 0; }
+static int f_attach_u(gf_handle *l, gf_handle d, int i, unsigned p) { LIBGF; (void)d; (void)i; (void)p; *l = &g_zone; return 0; }
+static void f_bind(gf_handle a, gf_handle b) { LIBGF; (void)a; (void)b; }
+static int f_upd(gf_handle l, unsigned f) { LIBGF; (void)l; (void)f; return 0; }
+static int f_show(int *c, int n, int d) { LIBGF; (void)c; (void)n; (void)d; return 0; }
 
 static void car(void)
 {
@@ -613,6 +621,29 @@ static void test_after_hang(int start)
         shows(1, 1280, 480);
 }
 
+/* The fatal signal handler while stretched pictures are drawn: the mailbox and the worker are stopped, without libgf. */
+static void test_handler(void)
+{
+    struct timespec t0, t1;
+    int n;
+    car();
+    connect_mode(CPL_PIC_BALANCED, 800, 320);
+    CHECK(run(1000) == CPL_RGBST_SHOWING);
+    shows(1, 1280, 480);
+    CHECK(cpr_mailbox()[CPR_H_ENABLE] && Q.up);
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    g_in_handler = 1;
+    emergency(SIGTERM);
+    g_in_handler = 0;
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    CHECK((t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000 < 500);
+    CHECK(!cpr_mailbox()[CPR_H_ENABLE] && Q.stop && !Q.inlock);
+    usleep(50000);
+    n = g_flushes;
+    usleep(200000);
+    CHECK(g_flushes == n);                       /* nothing is drawn after it */
+}
+
 /* Screen mirroring in a stretched mode: its picture as in the default one. */
 static void test_mirror(void)
 {
@@ -670,6 +701,7 @@ int main(int argc, char **argv)
     else if (!strcmp(t, "hang_early")) test_hang_early();
     else if (!strcmp(t, "after_hang")) test_after_hang(m);
     else if (!strcmp(t, "mirror")) test_mirror();
+    else if (!strcmp(t, "handler")) test_handler();
     else if (!strcmp(t, "render") && argc == 6) render(argv + 2);
     else CHECK(!"such a case");
     fflush(stdout);
